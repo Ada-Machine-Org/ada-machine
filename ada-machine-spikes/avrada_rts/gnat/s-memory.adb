@@ -44,7 +44,9 @@ package body System.Memory is
    --  pragma Import (Intrinsic, builtin_malloc, "__builtin_malloc");
 
    procedure c_free (Ptr : System.Address);
-   pragma Import (Intrinsic, c_free, "__builtin_free");
+   pragma Import (C, c_free, "free");
+   --  Plain C import like malloc above, not the "__builtin_free"
+   --  intrinsic: GNAT-LLVM leaves that as an undefined symbol.
 
    -----------
    -- Alloc --

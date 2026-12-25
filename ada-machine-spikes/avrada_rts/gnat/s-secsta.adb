@@ -96,8 +96,10 @@ package body System.Secondary_Stack is
 
    procedure SS_Allocate
      (Addr         : out Address;
-      Storage_Size : SSE.Storage_Count)
+      Storage_Size : SSE.Storage_Count;
+      Alignment    : SSE.Storage_Count := Standard'Maximum_Alignment)
    is
+      pragma Unreferenced (Alignment);  --  always Maximum_Alignment, see spec
       use type System.Storage_Elements.Storage_Count;
 
       Max_Align   : constant SS_Ptr := SS_Ptr (Standard'Maximum_Alignment);

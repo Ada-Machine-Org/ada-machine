@@ -57,9 +57,12 @@ package System.Secondary_Stack is
 
    procedure SS_Allocate
      (Addr         : out System.Address;
-      Storage_Size : SSE.Storage_Count);
+      Storage_Size : SSE.Storage_Count;
+      Alignment    : SSE.Storage_Count := Standard'Maximum_Alignment);
    --  Allocate enough space for a Storage_Size bytes object with Maximum
    --  alignment. The address of the allocated space is returned in Addr.
+   --  Alignment matches GNAT's own runtime profile (GNAT-LLVM passes it);
+   --  it is ignored, as every allocation is already maximally aligned.
 
    type Mark_Id is private;
    --  Type used to mark the stack for mark/release processing
