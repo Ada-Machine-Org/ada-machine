@@ -35,6 +35,12 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+pragma Restrictions (No_Delay);
+--  This runtime owns no tick (README §10.1), so there is nothing a delay
+--  statement could wait on: reject it at its place instead of failing at
+--  link time on a missing Ada.Calendar.Delays.Delay_For. Use a HAL busy
+--  wait (e.g. ATmega328P.Delays) or Machine.Blocking.Delays.
+
 pragma Restrictions (No_Exception_Propagation);
 --  Only local exception handling is supported in this profile
 
