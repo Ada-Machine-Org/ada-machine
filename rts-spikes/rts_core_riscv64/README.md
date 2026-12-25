@@ -55,6 +55,11 @@ of evidence for the next section: which of these six names actually
 live under `gnat` and which live only under `gnarl` is exactly the line
 between "used everywhere" and "used only by the tasking kernel".
 
+**One file deliberately differs from the toolchain's.** `context_switch.S`
+restores `fs0`..`fs11` from the incoming context; GNAT 15.3.1 and 16.1.0 ship
+it reading the outgoing one (RTS-PRODUCTION.md A4, FPU_CONTEXT). Keep our copy
+on a GCC bump. `tests/fpu_context_test` fails if the change is lost.
+
 ## What is actually in here
 
 Reading the six populated files, and cross-checking which of the

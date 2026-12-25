@@ -1,0 +1,29 @@
+name = "fpu_context_test"
+description = "A4 test: __gnat_context_switch preserves the FPU registers"
+long-description = """
+RTS-PRODUCTION.md A4. Links rts_core_riscv64's own context_switch.S into a
+light image and switches between two hand-made contexts, checking that each side
+gets back ITS integer and floating-point callee-saved registers. A light image
+because no tasking image reaches main under QEMU (PLIC_INIT). Prints
+TEST fpu_context_test: PASS or FAIL.
+
+Same configuration as hello_mpfs (so the same libgnat build): hard-float U54.
+"""
+version = "0.1.0-dev"
+licenses = "Apache-2.0 WITH LLVM-exception"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+executables = ["fpu_context_test"]
+
+[[depends-on]]
+light_mpfs = "*"
+
+[[pins]]
+light_mpfs = { path = "../../light_mpfs" }
+
+[configuration.values]
+light_mpfs.Harts_Mask     = 2
+light_mpfs.Memory_Profile = "lim"
+light_mpfs.ITIM_Ways      = 2
+light_mpfs.DTIM_Ways      = 0

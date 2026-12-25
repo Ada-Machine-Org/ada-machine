@@ -1,0 +1,35 @@
+with "runtime_build.gpr";
+with "target_options.gpr";
+with "config/fpu_context_test_config.gpr";
+
+project Fpu_Context_Test is
+   for Target use Runtime_Build'Target;
+   for Runtime ("Ada") use Runtime_Build'Runtime ("Ada");
+   for Languages use ("Ada", "Asm_Cpp");
+
+   --  context_switch.S is the file under test, compiled from tier 2 itself and
+   --  not from a copy. Source_Files keeps the rest of that directory (System.BB
+   --  units that belong to the tasking runtimes) out of this light image.
+   for Source_Dirs use ("src", "../common", "../../rts_core_riscv64/src");
+   for Source_Files use
+     ("fpu_context_test.adb", "probe.ads", "switch_probe.S",
+      "test_report.ads", "test_report.adb",
+      "context_switch.S");
+   for Object_Dir use "obj";
+   for Exec_Dir use "bin";
+   for Main use ("fpu_context_test.adb");
+
+   package Builder renames Target_Options.Builder;
+
+   package Compiler is
+      --  riscv_def.h, which context_switch.S includes, is a tier-3 file.
+      for Default_Switches ("Asm_Cpp") use
+        ("-I" & Project'Project_Dir & "../../rts_support_mpfs/src");
+   end Compiler;
+
+   package Linker is
+      for Switches ("Ada") use
+        Runtime_Build.Linker_Switches & Runtime_Build.Defsyms
+        & ("-Wl,--gc-sections");
+   end Linker;
+end Fpu_Context_Test;

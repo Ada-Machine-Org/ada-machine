@@ -13,6 +13,7 @@ smoke` checks what three of them *print*; this directory checks what the runtime
 | `protected_test` | light-tasking | an entry barrier released by another task; one released from the alarm interrupt (a `Timing_Event` handler); a cancelled event |
 | `exceptions_test` | embedded | raise across frames, re-raise, `Exception_Name`/`Message`/`Information`, `Reraise_Occurrence`, predefined checks, finalization during propagation |
 | `textio_test` | light | `Ada.Text_IO` output (asserted by the host against `console.expected`) and a line of **input** fed through the serial port (`console.in`) |
+| `fpu_context_test` | light | `__gnat_context_switch` (tier 2's own `context_switch.S`, called directly between two hand-made contexts) gives each side its own `fs0`..`fs11` back; the integer registers are the control. Not the scheduler: no tasking image reaches main under QEMU |
 | `console_test`, `console_mmuart2_test`, `_3_`, `_4_` | light, `Console => mmuart1..4` | that the `Console` configuration value selects the UART: the verdict must appear on QEMU's serial 1..4 (= MMUART1..4) **and no output on any other port** (MMUART0 is `textio_test`'s) |
 
 Each prints `TEST <name>: START`, one line per check, and `TEST <name>: PASS` or
