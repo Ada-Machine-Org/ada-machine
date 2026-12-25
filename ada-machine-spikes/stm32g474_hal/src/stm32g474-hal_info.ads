@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  stm32g474-hal_info.ads -- §6.1: static description of what this HAL
 --  crate implements (spike 4 subset, not the full STM32G474 surface), in
 --  the standardized Machine.HAL_Info shape (it carried ad-hoc Has_X

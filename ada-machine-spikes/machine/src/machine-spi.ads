@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  SPI class vocabulary. Chip select is NOT part of the class: it is a
 --  Machine.GPIO.Generic_Digital_Out wired by whoever owns the bus topology
 --  (optionally via the Generic_Chip_Select polarity wrapper, a child below).

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* Host unit test of bme280-chip.c's register logic (no Wokwi needed).
  * Includes the chip source directly (compiled from a copy in a directory
  * without the fetched wokwi-api.h, see the Makefile) against a stub API,

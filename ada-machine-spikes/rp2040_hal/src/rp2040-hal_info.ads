@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  rp2040-hal_info.ads -- §6.1: static description of what this HAL crate
 --  implements (spike subset, not the full RP2040 surface), in the
 --  standardized Machine.HAL_Info shape. Mirrors tests/conformance.ads:

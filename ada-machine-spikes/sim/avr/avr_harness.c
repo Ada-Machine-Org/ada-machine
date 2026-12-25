@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* avr_harness.c -- run a spike2_avr test-mode ELF in simavr against a
  * simulated BME280 and report the on-target verdict (TODO.md #15 Step 3).
  *

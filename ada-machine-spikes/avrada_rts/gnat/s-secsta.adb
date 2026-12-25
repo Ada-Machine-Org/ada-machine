@@ -29,6 +29,10 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Modified for Ada Machine (fork of avrada_rts 2.0.1, see README.md):
+--  2026-12-25: SS_Allocate takes (and ignores) GNAT's
+--  Alignment parameter.
+
 --  This is the HI-E version of this package
 
 with Ada.Unchecked_Conversion;

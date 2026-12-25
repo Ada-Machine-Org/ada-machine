@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Mock_Regmap -- an in-memory stand-in for a real I2C/SPI regmap
 --  binding (§15.4), implementing exactly the Machine.Regmap.Generic_Device
 --  formal shape so BME280 (the shared bme280 crate, §11) instantiates over it unchanged.

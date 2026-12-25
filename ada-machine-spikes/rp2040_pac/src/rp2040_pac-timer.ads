@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040 TIMER -- free-running 1 MHz 64-bit counter, base 0x4005_4000.
 --  TIMERAWH/TIMERAWL are the un-latched raw halves (read-only); the safe
 --  64-bit read pattern (reread-on-rollover) lives in the HAL body, not

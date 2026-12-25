@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Test-mode hook, normal build: nothing. Enabled is a static constant, so
 --  `if Test_Run.Enabled then ...` in main.adb folds away and no test code
 --  is compiled (see ../../test_support/test_mode.gpr).

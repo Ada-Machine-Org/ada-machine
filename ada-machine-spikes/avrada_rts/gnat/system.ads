@@ -35,6 +35,9 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Modified for Ada Machine (fork of avrada_rts 2.0.1, see README.md):
+--  2026-12-25: pragma Restrictions (No_Delay).
+
 pragma Restrictions (No_Delay);
 --  This runtime owns no tick (README §10.1), so there is nothing a delay
 --  statement could wait on: reject it at its place instead of failing at

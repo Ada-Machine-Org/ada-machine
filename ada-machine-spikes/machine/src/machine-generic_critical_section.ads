@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  §14.4: a few instructions of atomicity for an adapter/driver against
 --  its own ISR pump (machine_async's completion state). The portable
 --  mechanism differs per target -- PRIMASK masking on Cortex-M, the

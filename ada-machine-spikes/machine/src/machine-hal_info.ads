@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  The standardized shape a <mcu>_hal's own <Root>.HAL_Info fills in
 --  (§6.1), replacing per-HAL ad-hoc `Has_X : Boolean` stubs with one
 --  contract type so the field set is uniform across every HAL. One

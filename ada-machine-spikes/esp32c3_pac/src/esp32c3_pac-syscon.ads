@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ESP32-C3 SYSCON (a.k.a. APB_CTRL), base 0x6002_6000 -- checked against
 --  esp-idf's soc/esp32c3 reg_base.h (DR_REG_SYSCON_BASE) and syscon_reg.h
 --  (SYSCON_RND_DATA_REG = base + 0x0B0). Curated to the one register

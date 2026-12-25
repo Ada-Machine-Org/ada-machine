@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  The never-blocking L2 data phase: command/data FIFO primitives,
 --  chained on Bus_Status. A FIFO-less controller (AVR TWI) presents
 --  itself as a depth-1 FIFO.

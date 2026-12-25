@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Stepping_Clock -- a clock for Machine.Blocking.Delays (TODO/issue #4):
 --  every read advances true time by 1/10 tick, and Now returns the whole
 --  ticks, so a delay can start at any phase inside a tick. Elapsed counts

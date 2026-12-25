@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Recording_Log_Sink -- a host-side stand-in for a UART-backed log
 --  sink: records emitted events in memory instead of draining bytes
 --  over a UART, so a driver's logging formals double as test probes

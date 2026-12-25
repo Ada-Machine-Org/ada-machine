@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with RP2040_PAC.Timer; use RP2040_PAC.Timer;
 with Interfaces; use Interfaces;
 

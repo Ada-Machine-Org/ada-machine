@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Blocking I2C master transactions over the never-blocking L2 data phase.
 with Machine.I2C.Generic_Master, Machine.Generic_Clock,
      Machine.Blocking.Generic_I2C_Master;

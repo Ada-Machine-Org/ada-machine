@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Test-mode hook, test build (ADA_MACHINE_TEST_MODE=on): run the shared
 --  test_support runner over this crate's wiring, then halt.
 package Test_Run

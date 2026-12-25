@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Mock_I2C_Target -- host stand-in for Machine.I2C.Generic_Target's
 --  formals (§15.4-style mock, spike 4's Appendix D). Scripted one bus
 --  event at a time by the test driver (Begin_Transaction/Feed_Byte/

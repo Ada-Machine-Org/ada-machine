@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ATmega328P -- L2 root package (§6.1): child packages carry the
 --  standardized names/profiles of the portable convention (.SPI,
 --  .Delays, .GPIO, ...) plus whatever native surface this spike needs.

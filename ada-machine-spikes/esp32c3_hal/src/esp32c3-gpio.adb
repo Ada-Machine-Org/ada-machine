@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ESP32C3_PAC.GPIO; use ESP32C3_PAC.GPIO;
 with Interfaces; use Interfaces;
 

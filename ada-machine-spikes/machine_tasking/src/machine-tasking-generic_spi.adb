@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with Ada.Synchronous_Task_Control;
 with Machine.SPI;
 with Machine.Generic_Critical_Section;

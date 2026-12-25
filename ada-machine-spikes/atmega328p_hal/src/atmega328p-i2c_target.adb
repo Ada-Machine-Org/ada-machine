@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ATmega328P_PAC.TWI; use ATmega328P_PAC.TWI;
 with Interfaces; use Interfaces;
 

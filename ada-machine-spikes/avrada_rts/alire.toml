@@ -5,7 +5,9 @@ version = "2.0.1"
 authors = ["Adacore", "Rolf Ebert"]
 maintainers = ["Rolf Ebert <rolf.ebert@gcc.gmx.de>"]
 maintainers-logins = ["RREE"]
-licenses = "GPL-2.0-or-later WITH GCC-exception-3.1"
+#  Per-file licences: see README.md ("Licences"). The GPL-2 files also carry
+#  the GNAT exception, which Alire's SPDX list cannot express.
+licenses = "GPL-3.0-or-later WITH GCC-exception-3.1 AND GPL-2.0-or-later AND BSD-3-Clause"
 website = "https://sourceforge.net/projects/avr-ada/"
 tags = ["avr", "embedded", "rts"]
 

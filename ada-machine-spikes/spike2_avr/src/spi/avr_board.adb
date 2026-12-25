@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ATmega328P.GPIO;
 with System.GCC_Builtins;
 with Machine.GPIO; use Machine.GPIO;

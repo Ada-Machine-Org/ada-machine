@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  L3c SPI adapter, variant 2 (per machine_tasking's manifest): awaits
 --  block-level DMA completion through a protected status flag, polled
 --  under a genuine Ada.Real_Time deadline (Timeout_Ms), not a

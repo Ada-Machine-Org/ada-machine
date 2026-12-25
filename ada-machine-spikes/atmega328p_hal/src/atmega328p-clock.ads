@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  atmega328p-clock.ads -- Machine.Generic_Clock over Timer0, needed only
 --  because Machine.Blocking.I2C (unlike Generic_Delays) takes a Clock formal
 --  for its timeouts. §10.1's "AVR ZFP owns no tick -- a tick would

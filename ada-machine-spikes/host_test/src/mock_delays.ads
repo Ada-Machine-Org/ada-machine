@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Mock_Delays -- host stand-in for Machine.Blocking.Generic_Delays'
 --  formals. No real waiting needed: Mock_Regmap's status register
 --  already reads "not measuring", so Measure's poll loop exits on its

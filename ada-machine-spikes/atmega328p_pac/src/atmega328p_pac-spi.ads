@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ATmega328P SPI -- SPCR/SPSR/SPDR, data-space addresses per the
 --  datasheet register summary. No FIFO: SPDR is a single-byte shift
 --  register (Appendix B's "depth-1 FIFO" data point).

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  atmega328p-spi.ads -- the L2 SPI of spike 2 (Appendix B), plus contracts
 --  added beyond the prose description (§6.6/§7.1). "Busy" (the depth-1-FIFO
 --  bookkeeping, Appendix B finding 2) is package-private state touched from

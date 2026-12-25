@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* bme280_model.h -- a software BME280 for the simavr harness (one model, both
  * buses; TODO.md #15 Step 3).
  *

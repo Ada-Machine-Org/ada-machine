@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body Mock_I2C_Target
   with SPARK_Mode,
        Refined_State => (State => (Addr_Pending, Read_Dir, Stop_Pending,

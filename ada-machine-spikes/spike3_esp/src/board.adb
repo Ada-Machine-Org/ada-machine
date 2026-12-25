@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with Machine.SPI;
 with Machine.GPIO; use Machine.GPIO;
 

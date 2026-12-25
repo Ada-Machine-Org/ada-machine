@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ESP32C3_PAC.UART0; use ESP32C3_PAC.UART0;
 with Interfaces; use Interfaces;
 

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  esp32c3.ads -- root of the ESP32-C3 L2 (mirrors RP2040/ATmega328P's
 --  own root: pure declarations, the child packages carry the substance).
 --  A subtype declaration and no "with" clauses: Pure holds, not just

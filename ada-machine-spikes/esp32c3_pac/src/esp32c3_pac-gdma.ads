@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ESP32-C3 GDMA (general DMA), base 0x6003_F000 (DR_REG_GDMA_BASE).
 --  §15.2's synergy point made concrete: Descriptor below is exactly "a
 --  representation clause'd record in a statically allocated buffer" that

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Spike 4 main: STM32G474 (Nucleo-G474RE) as an I2C target exposing a
 --  settable epoch and hardware RNG words (Appendix D). No runtime
 --  console on this floor (§10.3 is a full runtime feature this spike

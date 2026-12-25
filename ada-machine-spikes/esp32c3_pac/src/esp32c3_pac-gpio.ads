@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ESP32-C3 GPIO matrix, base 0x6000_4000 (DR_REG_GPIO_BASE). Unlike
 --  RP2040's SIO (one register per operation kind already split by the
 --  hardware) this block mixes level and output-enable in the same

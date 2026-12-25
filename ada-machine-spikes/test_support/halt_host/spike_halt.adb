@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Host stand-in body: the host crates are never run (host_test is the
 --  one program that runs), so a plain endless loop suffices. No inline
 --  assembly, so it builds on any native host.

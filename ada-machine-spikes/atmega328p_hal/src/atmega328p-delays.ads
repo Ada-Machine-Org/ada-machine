@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  atmega328p-delays.ads -- spike 2 (Appendix B): calibrated busy-wait;
 --  F_CPU is an Alire crate configuration variable, folded at compile time.
 --  Global contracts added beyond the literal excerpt (§6.6).

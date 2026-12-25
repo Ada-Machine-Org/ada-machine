@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Blocking UART writes over the never-blocking L2 data phase (§8.1),
 --  mirroring Machine.Blocking.I2C/.SPI.
 with Machine.UART.Generic_Port, Machine.Generic_Clock,

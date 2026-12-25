@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body Stepping_Clock
   with SPARK_Mode => Off
 is

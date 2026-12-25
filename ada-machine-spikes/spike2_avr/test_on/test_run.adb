@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with Machine.Log;
 with Spike_Halt;
 with Spike_Test_Runner;

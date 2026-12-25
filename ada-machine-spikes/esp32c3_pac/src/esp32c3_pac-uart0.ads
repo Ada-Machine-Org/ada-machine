@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ESP32-C3 UART0, base 0x6000_0000 (DR_REG_UART_BASE). Curated to what
 --  esp32c3_hal needs for a polled byte-at-a-time data phase (§6.2),
 --  same curation policy as ESP32C3_PAC.SPI2: only the registers/bits the

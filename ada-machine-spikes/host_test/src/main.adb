@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  host_test main: instantiates the portable BME280 driver (the bme280 crate, §11)
 --  over Mock_Regmap/Mock_Delays and checks its output against the
 --  well-known Bosch reference vector (dig_T1=27504 ... adc_T=519888 ->

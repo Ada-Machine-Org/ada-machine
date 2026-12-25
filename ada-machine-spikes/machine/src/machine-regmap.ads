@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Bus-neutral register-access vocabulary: external devices exposing a
 --  register map behind I2C/SPI. Remote registers are transactional data.
 package Machine.Regmap

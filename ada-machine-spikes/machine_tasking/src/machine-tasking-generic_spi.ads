@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  L3c SPI adapter, variant 1 (per machine_tasking's manifest): wraps
 --  machine_async's interrupt-driven core with a Suspension_Object await,
 --  replacing Generic_Await's busy-spin with a real task suspension.

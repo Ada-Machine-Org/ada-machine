@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  esp32c3-rng.ads -- the ESP32-C3's hardware RNG as Machine.RNG.Generic_Source
 --  (TODO.md #11): the second, structurally different RNG data point after
 --  STM32G474's. STM32's RNG has an enable bit, a data-ready flag and

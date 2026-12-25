@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  board.ads -- spike 3's wiring (Appendix C), same shape as spikes 1 & 2
 --  (Appendices A & B): pure
 --  declarations reading like the schematic. The novel piece relative to

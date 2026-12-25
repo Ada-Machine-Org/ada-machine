@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Mock_Uart -- host stand-in for an L2 UART port (Machine.UART.
 --  Generic_Port's formal shape): TX bytes are collected in memory so a
 --  test can write the exact byte stream a board would put on the wire

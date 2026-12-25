@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  esp32c3-spi2.ads -- GP-SPI2, two data-phase shapes over the same
 --  hardware (§8.2: DMA stays an <mcu>_hal implementation detail, the
 --  portable adapter shape doesn't change):

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with Ada.Text_IO; use Ada.Text_IO;
 with Machine.Generic_Clock, Machine.Blocking.Delays;
 with Stepping_Clock;

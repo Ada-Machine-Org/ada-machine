@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ATmega328P Timer/Counter0 -- only the registers ATmega328P.Clock actually
 --  touches (free-running overflow counting in Normal mode): TCCR0A/B select
 --  the mode and prescaler, TIMSK0 enables the overflow interrupt. TCNT0/OCR0*/

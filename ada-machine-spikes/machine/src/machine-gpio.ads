@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  GPIO class vocabulary. Signatures live beneath as generic children.
 --  Level is binary by construction (D8): a digital output is two-state;
 --  Hi-Z/open-drain are configuration/direction concerns kept out of the

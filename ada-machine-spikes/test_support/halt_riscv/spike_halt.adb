@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RISC-V (ESP32-C3): clear mstatus.MIE, then `wfi` forever. Not linked
 --  into anything yet (spike3_esp is a host stand-in until its runtime
 --  exists, TODO.md #15) -- it replaces halt_host in spike3_esp.gpr then.

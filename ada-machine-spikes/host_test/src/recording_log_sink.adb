@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body Recording_Log_Sink
   with SPARK_Mode,
        Refined_State => (State => (Events, Args, Cnt))

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  atmega328p-i2c.ads -- AVR TWI as Machine.I2C.Generic_Master (TODO.md P0
 --  #1: validating the never-blocking push/pop shape against a register-event
 --  state machine, not RP2040's DW_apb_i2c command FIFO). TWI has no FIFO and

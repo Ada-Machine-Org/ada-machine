@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  The never-blocking L2 data phase: the UART equivalent of
 --  Machine.I2C.Generic_Master / Machine.SPI.Generic_Master (§6.3).
 generic

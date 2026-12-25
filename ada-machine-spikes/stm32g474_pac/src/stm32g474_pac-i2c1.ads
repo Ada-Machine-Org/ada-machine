@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  STM32G474 I2C1 -- base 0x4000_5400 (APB1PERIPH_BASE + 0x5400, confirmed
 --  against the CMSIS device header). This is the "I2C v2" IP shared with
 --  F0/F3/F7/G0/L0/L4/L5/H7 -- ADDR/DIR/TXIS/RXNE/NBYTES-style, not the

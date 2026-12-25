@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Wokwi (RP2040) simulation of spike1_pico's test-mode ELF against a custom
 # BME280 chip (TODO.md #15 Step 3).
 #

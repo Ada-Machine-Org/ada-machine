@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Self-test for decode_log.py, no hardware needed.
 
 Usage: test_decode_log.py <path to host_test/bin/dump_log_stream>

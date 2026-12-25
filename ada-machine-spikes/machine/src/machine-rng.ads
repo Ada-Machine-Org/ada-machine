@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RNG class vocabulary (new in spike 4; promoted to the §6.3 v1 list in
 --  TODO.md #11 once a second, structurally different source -- the bare
 --  ESP32-C3 data register, no ready/health flags -- instantiated it

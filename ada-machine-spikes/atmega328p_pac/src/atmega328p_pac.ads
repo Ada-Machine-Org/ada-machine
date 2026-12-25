@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ATmega328P_PAC -- root of the curated register bindings (§9 AVR note;
 --  §16 keeps the device namespace separate from ATmega328P.* portable
 --  convention packages in atmega328p_hal). No subprograms, no

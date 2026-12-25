@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  STM32G474 RCC -- base 0x4002_1000 (confirmed against the CMSIS device
 --  header: AHB1PERIPH_BASE + 0x1000). Curated to exactly the enable
 --  registers spike 4 needs (GPIOA/GPIOB/RNG on AHB2, TIM2/I2C1 on APB1)

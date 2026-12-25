@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  AVR: `cli` then `sleep` forever, built from the HAL's existing
 --  primitives (no new inline assembly): Critical_Section.Enter is the
 --  SREG-save-and-`cli`, Delays.Sleep_Idle arms SMCR.SE and executes

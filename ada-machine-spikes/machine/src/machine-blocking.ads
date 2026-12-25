@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Root of the blocking execution model. Owned by the spec crate (it
 --  hosts contracts); the implementation children (Machine.Blocking.I2C,
 --  .Delays, ...) come from crate machine_blocking.

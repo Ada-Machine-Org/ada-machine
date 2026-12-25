@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Deferred-formatting logging vocabulary: ids + scalars, no strings.
 with Machine_Config;
 package Machine.Log

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Judge a wokwi-cli serial capture of spike1_pico's test-mode ELF.
 
 Usage: check_capture.py CAPTURE EXPECTED-VERDICT   ("PASS" or "FAIL <code>")

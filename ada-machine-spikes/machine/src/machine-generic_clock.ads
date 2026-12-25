@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Monotonic time signature.
 generic
    type Ticks is mod <>;                    --  monotonic counter, >= 2**32

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Register map over an I2C device: address byte, then data.
 with Machine.I2C, Machine.Blocking.Generic_I2C_Master,
      Machine.Regmap.Generic_Device;

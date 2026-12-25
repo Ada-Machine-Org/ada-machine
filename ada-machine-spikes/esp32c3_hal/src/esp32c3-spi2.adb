@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with Machine; use Machine;
 with Machine.SPI;
 with ESP32C3_PAC.SPI2; use ESP32C3_PAC.SPI2;

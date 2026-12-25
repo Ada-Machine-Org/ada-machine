@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040 I2C0 -- DesignWare DW_apb_i2c instance, base 0x4004_4000
 --  (I2C1 at 0x4004_8000 is not bound here: spike 1 uses I2C0 only,
 --  §9 rule 1 -- curate the data actually needed, regenerate to widen).

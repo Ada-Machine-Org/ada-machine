@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Ravenscar/Jorvik delays: real "delay until" against Ada.Real_Time,
 --  rather than machine_blocking.Delays' busy-wait over a native Clock
 --  (§6.5). Ada.Real_Time.Clock is a standard facility of every tasking

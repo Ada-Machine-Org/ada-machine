@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040 RESETS -- base 0x4000_c000. Bits Appendix A's I2C0/GPIO/UART0
 --  paths need to bring themselves out of reset: I2C0, IO_BANK0,
 --  PADS_BANK0, UART0 (bit numbers per the RP2040 datasheet's

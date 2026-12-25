@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with "../machine/machine.gpr";
 with "../stm32g474_pac/stm32g474_pac.gpr";
 with "config/stm32g474_hal_config.gpr";

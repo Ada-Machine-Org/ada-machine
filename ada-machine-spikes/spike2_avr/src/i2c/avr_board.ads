@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  avr_board.ads -- spike 2's I2C wiring variant (Appendix B, TODO.md P0
 --  #1): the same Machine.Blocking.I2C + bme280 spike 1 uses over RP2040's
 --  command FIFO, here driven by ATmega328P.I2C's TWI state machine instead

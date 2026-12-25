@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  STM32G474 GPIOB -- base 0x4800_0400 (AHB2PERIPH_BASE + 0x0400,
 --  confirmed against the CMSIS device header). Curated to exactly what
 --  I2C1's own native pin muxing needs for PB6 (SCL) / PB7 (SDA), done

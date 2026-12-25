@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040 -- L2 root package (§6.1): child packages carry the standardized
 --  names/profiles of the portable convention (.Clock, .GPIO, .I2C0, ...)
 --  plus the native full-feature surface (not all present in this spike).

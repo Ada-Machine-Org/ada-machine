@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  What register-map drivers (L4) program against; implemented by the
 --  I2C/SPI bindings of crate machine_regmap.
 generic

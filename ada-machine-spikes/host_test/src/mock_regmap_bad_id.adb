@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body Mock_Regmap_Bad_Id
   with SPARK_Mode
 is

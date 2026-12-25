@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Non-shipped conformance unit (§6.1): instantiates the Machine
 --  signatures this HAL claims against its own packages.
 with Machine.SPI.Generic_Master;

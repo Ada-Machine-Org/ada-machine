@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* bme280-chip.c -- a BME280 I2C slave as a Wokwi custom chip (WASM), for the
  * RP2040 simulation of spike1_pico (TODO.md #15 Step 3).
  *

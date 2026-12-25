@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  avr_board.ads -- spike 2's wiring (Appendix B): declarations, the one
 --  exported vector symbol, and the bus-specific setup main.adb (shared
 --  with the I2C variant) calls before using Env_Sensor.

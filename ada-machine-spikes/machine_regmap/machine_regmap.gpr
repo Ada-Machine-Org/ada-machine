@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with "../machine/machine.gpr";
 with "config/machine_regmap_config.gpr";
 project Machine_Regmap is

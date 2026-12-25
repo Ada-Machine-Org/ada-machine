@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  STM32G474 -- L2 root package (§6.1): child packages carry the
 --  standardized names/profiles of the portable convention (.Clock,
 --  .GPIO, .I2C1, .RNG). A type declaration and no "with" clauses here:

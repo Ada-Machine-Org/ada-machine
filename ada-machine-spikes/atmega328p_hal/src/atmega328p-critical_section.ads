@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  atmega328p-critical_section.ads -- the concrete §14.4 critical
 --  section for spike 2 (Appendix B): the I-bit in SREG, classic AVR's
 --  only "disable everything" primitive (no priority-based masking to

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Spike_Test_Runner -- test-mode body shared by the BME280 spikes
 --  (TODO.md #15 Step 2): initialise the sensor, run Cycles measurement
 --  cycles, judge each, write one fixed ASCII verdict line to the UART and

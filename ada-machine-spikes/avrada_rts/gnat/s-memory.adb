@@ -29,6 +29,10 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Modified for Ada Machine (fork of avrada_rts 2.0.1, see README.md):
+--  2026-12-25: c_free imports C "free" instead of the
+--  __builtin_free intrinsic.
+
 --  This is the stripped down version for AVR-Ada without threads
 
 pragma Restrictions (No_Elaboration_Code);

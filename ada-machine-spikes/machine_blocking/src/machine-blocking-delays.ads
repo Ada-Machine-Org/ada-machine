@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Busy-wait delays over any monotonic clock.
 with Machine.Generic_Clock, Machine.Blocking.Generic_Delays;
 generic

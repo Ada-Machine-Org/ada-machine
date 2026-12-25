@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  atmega328p-i2c_target.ads -- AVR TWI in *target* (slave) mode as
 --  Machine.I2C.Generic_Target (TODO.md #11): the second, structurally
 --  different target-mode controller, after STM32G474's I2C v2 flag block.

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  rp2040-gpio.ads -- §6.4's shape (shown verbatim in the architecture
 --  doc), with Global contracts added naming the backing PAC registers
 --  (an addition beyond the literal §6.4 excerpt, in the spirit of §6.6).

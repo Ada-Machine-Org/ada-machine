@@ -29,6 +29,9 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Modified for Ada Machine (fork of avrada_rts 2.0.1, see README.md):
+--  2026-12-25: SS_Allocate takes GNAT's Alignment parameter.
+
 --  Version for use in HI-E mode
 
 with System.Parameters;

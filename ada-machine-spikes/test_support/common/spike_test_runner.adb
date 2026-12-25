@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body Spike_Test_Runner
   with SPARK_Mode
 is

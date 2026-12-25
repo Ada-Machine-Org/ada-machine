@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Ada Machine: root of the portable contract. Holds only the shared
 --  vocabulary; peripheral classes are child packages (Machine.I2C, ...).
 package Machine

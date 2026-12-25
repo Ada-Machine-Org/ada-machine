@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with "../../machine/machine.gpr";
 with "../stm32g474_hal.gpr";
 project Conformance is

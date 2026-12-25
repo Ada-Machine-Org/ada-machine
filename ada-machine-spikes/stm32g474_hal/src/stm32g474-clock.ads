@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  stm32g474-clock.ads -- §6.5: L2 exposes reading time, never owning an
 --  interrupt. Driven by TIM2 as a free-running counter, no timekeeping
 --  interrupt at all (unlike RP2040.Clock's always-on hardware TIMER,

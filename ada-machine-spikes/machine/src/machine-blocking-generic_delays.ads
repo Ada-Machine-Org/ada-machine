@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Delaying is inherently blocking, so the delays contract lives under
 --  the blocking model.
 generic

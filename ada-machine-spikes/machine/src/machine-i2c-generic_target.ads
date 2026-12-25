@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  The never-blocking L2 data phase for I2C *target* (slave) mode --
 --  the mirror image of Generic_Master (spike 1-3 only ever drove the
 --  MCU as bus master; spike 4 is the first to put it on the other side

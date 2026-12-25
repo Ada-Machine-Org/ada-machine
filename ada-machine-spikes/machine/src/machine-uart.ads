@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  UART class vocabulary. Signatures live beneath as generic children.
 package Machine.UART
   with Pure, SPARK_Mode

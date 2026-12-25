@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Mock_Regmap_Bad_Id -- exercises BME280's Wrong_Chip_Id fault path
 --  (Machine.Regmap.Generic_Device's shape, same as Mock_Regmap) so that
 --  Recording_Log_Sink has something to record: every register reads as

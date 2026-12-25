@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with "../esp32c3_hal/esp32c3_hal.gpr";
 
 --  Compile-only check: no sources of its own, so gprbuild compiles the

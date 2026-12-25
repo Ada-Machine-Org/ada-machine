@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  esp32c3-gpio.ads -- §6.4's shape, as in RP2040.GPIO, with Global
 --  contracts naming the backing PAC registers.
 with ESP32C3_PAC.GPIO;

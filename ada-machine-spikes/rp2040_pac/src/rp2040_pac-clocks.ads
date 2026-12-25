@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040 CLOCKS -- base 0x4000_8000 (pico-sdk addressmap.h CLOCKS_BASE).
 --  Curated to the one register spike 1 needs: CLK_PERI_CTRL (offset 0x48),
 --  the clock generator feeding UART0/1 and SPI0/1. Offsets and bits checked

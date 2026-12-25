@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  The never-blocking L2 data phase for a hardware RNG. Deliberately the
 --  narrowest possible formal set (§6.3 "narrow formals"): one native
 --  word at a time, no byte-run convenience -- a caller wanting N bytes

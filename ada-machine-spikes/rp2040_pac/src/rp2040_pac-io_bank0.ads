@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040 IO_BANK0 -- per-pin function-select registers, base 0x4001_4000.
 --  Each pin occupies an 8-byte pair (STATUS then CTRL); FUNCSEL lives in
 --  CTRL[4:0]. Only FUNCSEL is named: full IRQ-override / pad-override

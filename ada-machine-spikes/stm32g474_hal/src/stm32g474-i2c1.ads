@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  stm32g474-i2c1.ads -- spike 4's target-mode L2 (Appendix D): the
 --  never-blocking data phase conforming Machine.I2C.Generic_Target, over
 --  the modern "I2C v2" IP (ADDR/DIR/TXIS/RXNE/ICR) -- deliberately not

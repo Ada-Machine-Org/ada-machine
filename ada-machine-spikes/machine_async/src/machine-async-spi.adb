@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body Machine.Async.SPI
   with SPARK_Mode
 is

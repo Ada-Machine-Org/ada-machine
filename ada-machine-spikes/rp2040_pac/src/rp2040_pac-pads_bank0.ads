@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040 PADS_BANK0 -- per-pin pad control (pull up/down, input enable,
 --  schmitt, drive strength, output disable), base 0x4001_c000. Word 0 is
 --  VOLTAGE_SELECT (not a pin register); GPIO0's word starts at +0x04.

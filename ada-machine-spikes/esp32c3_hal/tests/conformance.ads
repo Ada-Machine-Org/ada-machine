@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Non-shipped conformance unit (§6.1): instantiates every relevant
 --  Machine signature against ESP32C3's own packages. If this compiles,
 --  the crate conforms -- CI-only, not part of the library sources.

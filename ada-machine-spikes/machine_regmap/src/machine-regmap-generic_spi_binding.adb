@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body Machine.Regmap.Generic_SPI_Binding
   with SPARK_Mode
 is

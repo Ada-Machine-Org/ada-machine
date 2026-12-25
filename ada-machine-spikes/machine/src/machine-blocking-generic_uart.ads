@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  The blocking execution model's UART contract (§8.1): writes all
 --  frames of Data or times out, chained (§7.1) on line kinds + Timed_Out.
 with Machine.UART;

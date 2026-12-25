@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with System.Machine_Code; use System.Machine_Code;
 
 package body ATmega328P.Critical_Section

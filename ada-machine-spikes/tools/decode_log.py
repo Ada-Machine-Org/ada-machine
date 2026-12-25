@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Decode the raw UART stream of an Ada Machine spike (Python 3, stdlib only).
 
 Usage:  decode_log.py [--quiet] [FILE | -]      (default: stdin)

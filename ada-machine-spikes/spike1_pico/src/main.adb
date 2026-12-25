@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Spike 1 main: RP2040 (Pico), BME280 over I2C0, blocking (Appendix A).
 --  No runtime console on this floor (§10.3 is a full runtime feature
 --  this spike doesn't pull in) -- status is a GP25 (onboard LED) blink

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040 SIO -- single-cycle IO block: the fast GPIO data path (no APB
 --  arbitration), base 0xd000_0000. Atomic SET/CLR/XOR aliases make
 --  Set_High/Set_Low/Toggle single-instruction stores (§2 zero-cost goal;

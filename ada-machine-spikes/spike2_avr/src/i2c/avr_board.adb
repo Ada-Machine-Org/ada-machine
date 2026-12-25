@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ATmega328P.Clock;
 with System.GCC_Builtins;
 

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  A log sink is the §10.3 diagnostic channel wearing a different hat:
 --  these spikes have no runtime FIFO to reuse, so the pragmatic
 --  transport is a direct blocking drain over the L2 UART port -- no

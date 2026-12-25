@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  rp2040-i2c0.ads -- the L2 I2C of spike 1 (Appendix A), plus Global/Post contracts added
 --  beyond the literal excerpt (§6.6/§7.1: the chained skip-semantics
 --  postcondition is the one contract worth stating uniformly at every

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ATmega328P USART0 -- UCSR0A/B/C, UBRR0L/H, UDR0, data-space addresses
 --  per the datasheet register summary (same direct-address style as
 --  ATmega328P_PAC.SPI/TWI). No FIFO: UDR0 is double-buffered on the TX

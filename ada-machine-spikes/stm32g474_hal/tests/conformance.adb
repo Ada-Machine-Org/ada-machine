@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with STM32G474.GPIO;
 with Machine.GPIO; use Machine.GPIO;
 

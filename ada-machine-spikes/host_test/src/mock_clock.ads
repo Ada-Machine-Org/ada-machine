@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Mock_Clock -- host stand-in for Machine.Generic_Clock's formals.
 --  Test-settable so the epoch-write test can advance time by an exact,
 --  known amount instead of racing the wall clock.

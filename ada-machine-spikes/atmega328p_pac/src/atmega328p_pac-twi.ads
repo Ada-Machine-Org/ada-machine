@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ATmega328P TWI (I2C) -- TWBR/TWSR/TWAR/TWDR/TWCR, data-space addresses per
 --  the datasheet register summary (already memory-mapped, no +0x20 I/O-space
 --  offset needed -- unlike PORTB/SPI below 0x40). No FIFO: one hardware action

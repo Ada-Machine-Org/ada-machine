@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body ESP32C3.RNG
   with SPARK_Mode
 is

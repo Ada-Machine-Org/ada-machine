@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with RP2040_PAC.UART0;      use RP2040_PAC.UART0;
 with RP2040_PAC.Resets;     use RP2040_PAC.Resets;
 with RP2040_PAC.IO_Bank0;   use RP2040_PAC.IO_Bank0;

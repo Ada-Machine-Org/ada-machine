@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Spike 2 main (Appendix B): shared between the SPI and I2C bus
 --  variants (spike2_avr.gpr's BME280_BUS switch) -- AVR_Board.Setup does
 --  each variant's own bus-specific bring-up, so this stays bus-agnostic

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Mock_RNG -- host stand-in for Machine.RNG.Generic_Source's formals.
 --  Always ready; the test pre-loads the next word Get_Word hands back,
 --  so a test can prove Time_RNG_Target's Latch_Snapshot drew the word

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  STM32G474 RNG -- base 0x5006_0800 (confirmed against the CMSIS device
 --  header: an AHB2-region peripheral, alongside OTG_FS/ADC/AES on the
 --  L4/G4-family memory map -- the classic 3-register RNG block, present

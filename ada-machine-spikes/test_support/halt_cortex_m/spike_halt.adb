@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Cortex-M (RP2040, STM32G4): mask interrupts, then `wfi` forever. No
 --  `bkpt`: without a debugger attached it escalates to a HardFault.
 --  Inline assembly is outside the SPARK subset, hence SPARK_Mode Off on

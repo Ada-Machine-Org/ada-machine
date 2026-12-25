@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  esp32c3-uart0.ads -- the L2 UART of spike 3, mirroring
 --  esp32c3-spi2.ads's polled data-phase shape (Global/Post contracts
 --  beyond the §6.2 literal excerpt for the same reasons as that

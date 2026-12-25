@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # simavr harness for spike2_avr's test-mode ELFs (TODO.md #15 Step 3).
 #
 #   make            build avr_harness

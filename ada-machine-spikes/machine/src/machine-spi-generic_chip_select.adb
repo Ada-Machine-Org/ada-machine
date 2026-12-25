@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body Machine.SPI.Generic_Chip_Select
   with SPARK_Mode
 is

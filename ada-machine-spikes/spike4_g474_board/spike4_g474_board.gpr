@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with "runtime_build.gpr";
 with "../machine/machine.gpr";
 with "../time_rng_target/time_rng_target.gpr";

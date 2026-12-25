@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Portable Bosch BME280 driver. Generic over the bus-neutral register
 --  map signature: the same driver serves I2C and SPI wirings. Bus
 --  address / chip select live in the binding, where topology is known.

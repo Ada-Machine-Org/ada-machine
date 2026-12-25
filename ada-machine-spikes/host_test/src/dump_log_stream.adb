@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  dump_log_stream -- produces REAL encoded UART bytes for the host-side
 --  decoder's self-test (tools/decode_log.py, tools/test_decode_log.py):
 --  Machine.Blocking.Log_Sink instantiated over Mock_Uart, plus the shared

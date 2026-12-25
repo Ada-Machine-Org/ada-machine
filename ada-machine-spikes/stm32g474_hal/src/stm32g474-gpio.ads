@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  stm32g474-gpio.ads -- §6.4's shape, curated to GPIOA only (this
 --  spike's status LED, PA5, is the only user -- §9 rule 1). Output only:
 --  never configured as input, never read back.

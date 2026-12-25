@@ -30,6 +30,10 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Modified for Ada Machine (fork of avrada_rts 2.0.1, see README.md):
+--  2026-07-20, 2026-07-23: Last_Chance_Handler writes the fault
+--  report to Console_FIFO and parks (cli + sleep) instead of resetting.
+
 --  README §14.3: fault reports are written through the same §10.3
 --  diagnostic sink every other producer uses (Console_FIFO), then the
 --  handler parks -- see Park below for why that replaced the old

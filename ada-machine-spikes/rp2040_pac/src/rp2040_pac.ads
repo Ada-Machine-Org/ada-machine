@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040_PAC -- root of the curated register bindings (svd2ada-style
 --  naming: the device namespace stays separate from RP2040.* portable
 --  convention packages in rp2040_hal, §9/§16). No subprograms, no

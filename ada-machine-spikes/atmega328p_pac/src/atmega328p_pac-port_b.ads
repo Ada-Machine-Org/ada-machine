@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ATmega328P PORTB -- data-space (memory-mapped I/O) addresses, per the
 --  datasheet register summary. SPI's hardware pins (SCK=PB5, MISO=PB4,
 --  MOSI=PB3, /SS=PB2) live here; chip selects for spike 2's regmap

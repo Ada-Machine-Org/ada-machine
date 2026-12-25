@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Root of the tasking-profile execution model (L3c, §8.3): protected
 --  objects wrapping the event plumbing -- interrupt handlers as protected
 --  procedures, entries/suspension objects for completion, "delay until"

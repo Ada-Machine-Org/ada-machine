@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  rp2040-uart0.ads -- the L2 UART of spike 1, mirroring rp2040-i2c0.ads
 --  (Global/Post contracts beyond the §6.2 literal excerpt for the same
 --  reasons: the chained skip-semantics postcondition is the one contract

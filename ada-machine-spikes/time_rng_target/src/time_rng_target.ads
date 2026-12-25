@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Time_RNG_Target -- spike 4's device-side responder (Appendix D): the
 --  inverse of Machine.Regmap.Generic_Device. Regmap is "master reads a
 --  remote device's registers"; this crate makes the local MCU *be* that

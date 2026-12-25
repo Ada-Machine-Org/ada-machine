@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ATmega328P_PAC.Timer0; use ATmega328P_PAC.Timer0;
 with System.Machine_Code; use System.Machine_Code;
 

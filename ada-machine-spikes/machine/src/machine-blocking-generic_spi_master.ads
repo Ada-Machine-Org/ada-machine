@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  The blocking execution model's SPI master contract (chip select
 --  excluded, as in Machine.SPI).
 with Machine.SPI;

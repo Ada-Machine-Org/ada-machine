@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Register map over an SPI device, BME280-style convention: bit 7 of
 --  the register address is 1 for read, 0 for write.
 with Machine.SPI, Machine.Blocking.Generic_SPI_Master,

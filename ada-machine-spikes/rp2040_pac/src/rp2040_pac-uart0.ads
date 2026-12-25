@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  RP2040 UART0 -- ARM PL011 instance, base 0x4003_4000 (UART1 at
 --  0x4003_8000 is not bound here: §9 rule 1, curate the data actually
 --  needed, regenerate to widen).

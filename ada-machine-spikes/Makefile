@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Makefile for ada-machine-spikes: (re-)builds every crate.
 #
 # Each crate directory carries its own alire.toml with [[pins]] to its

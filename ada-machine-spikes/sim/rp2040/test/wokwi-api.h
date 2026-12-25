@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* Host-side stub of the parts of Wokwi's wokwi-api.h that bme280-chip.c uses,
  * for test_bme280_chip.c. i2c_init and attr_init record what the chip
  * registers; the test then drives the callbacks like Wokwi's I2C master. */

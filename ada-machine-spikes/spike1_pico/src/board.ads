@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  board.ads -- spike 1's wiring (Appendix A): pure declarations; reads
 --  like the schematic.
 with Machine.Generic_Clock, Machine.I2C.Generic_Master, Machine.UART.Generic_Port;

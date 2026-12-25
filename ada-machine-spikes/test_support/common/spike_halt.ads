@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Spike_Halt -- "stop here for good" after a test-mode verdict. The spec
 --  is shared; the body is picked per target by the project file
 --  (test_support/halt_host, halt_cortex_m, halt_avr, halt_riscv).

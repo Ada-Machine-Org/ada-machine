@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Build-time test-mode switch shared by every spike (TODO.md #15 Step 2).
 --
 --  Why a GPR external and not an Alire configuration variable: the board

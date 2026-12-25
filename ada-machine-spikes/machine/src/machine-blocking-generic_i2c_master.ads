@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  The blocking execution model's I2C master contract: whole bounded
 --  transactions that complete (or fail) before returning.
 with Machine.I2C;

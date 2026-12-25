@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Spike 3 main: ESP32-C3, BME280 over SPI, DMA-driven under a tasking
 --  runtime. No status LED wired for this port. Spike 2's main.adb holds
 --  its last Device_Status in a local "with Volatile" for debugger/probe

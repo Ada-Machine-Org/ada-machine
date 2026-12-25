@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  STM32G474 GPIOA -- base 0x4800_0000 (AHB2PERIPH_BASE + 0x0000, confirmed
 --  against the CMSIS device header). Curated to exactly what the status
 --  LED (PA5, the Nucleo-G474RE convention) needs: mode-select and the

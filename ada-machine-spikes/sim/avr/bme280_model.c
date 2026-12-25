@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* bme280_model.c -- see bme280_model.h */
 #include "bme280_model.h"
 #include <string.h>

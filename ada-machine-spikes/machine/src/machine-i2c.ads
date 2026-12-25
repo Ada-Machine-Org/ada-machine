@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  I2C class vocabulary. Signatures live beneath as generic children.
 package Machine.I2C
   with Pure, SPARK_Mode

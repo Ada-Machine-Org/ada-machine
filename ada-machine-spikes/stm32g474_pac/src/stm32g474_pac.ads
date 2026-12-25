@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  STM32G474_PAC -- root of the curated register bindings (svd2ada-style
 --  naming: the device namespace stays separate from STM32G474.* portable
 --  convention packages in stm32g474_hal, §9/§16). No subprograms, no

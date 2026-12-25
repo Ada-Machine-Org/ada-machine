@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  STM32G474 TIM2 -- base 0x4000_0000 (APB1PERIPH_BASE + 0x0000, confirmed
 --  against the CMSIS device header). TIM2 is one of G474's 32-bit
 --  general-purpose timers; curated to exactly what STM32G474.Clock needs

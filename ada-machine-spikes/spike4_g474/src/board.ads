@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  board.ads -- spike 4's wiring (Appendix D): pure declarations; reads
 --  like the schematic. First board in this repo where the MCU is wired
 --  as an I2C *target* rather than a master.

@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Interrupt-driven SPI transfers: transfer-oriented, access-free.
 --  The adapter owns the buffers (no access types => no caller buffers);
 --  the application attaches On_Interrupt to the SPI vector.

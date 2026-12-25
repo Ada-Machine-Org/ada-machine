@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ATmega328P_HAL_Config;
 with ATmega328P_PAC.Sleep; use ATmega328P_PAC.Sleep;
 with System.Machine_Code; use System.Machine_Code;

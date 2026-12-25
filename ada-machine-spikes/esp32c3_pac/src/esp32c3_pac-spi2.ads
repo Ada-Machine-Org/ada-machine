@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  ESP32-C3 GP-SPI2, base 0x6002_4000 (DR_REG_SPI2_BASE). Curated to what
 --  esp32c3_hal needs for both paths: a polled single-byte data phase
 --  (SPI_CMD/SPI_MS_DLEN/SPI_W0, matching Machine.SPI.Generic_Master's

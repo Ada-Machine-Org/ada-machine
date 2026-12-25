@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  rp2040-clock.ads -- §6.5: L2 exposes reading time, never owning it.
 with RP2040_PAC.Timer;
 

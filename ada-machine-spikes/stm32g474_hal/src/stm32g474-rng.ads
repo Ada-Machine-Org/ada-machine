@@ -1,3 +1,4 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  stm32g474-rng.ads -- the never-blocking L2 data phase over STM32G474's
 --  hardware RNG (RM0440 ch. 26), conforming Machine.RNG.Generic_Source.
 --  Health-check faults (seed/clock error) map to Rng_Status directly
