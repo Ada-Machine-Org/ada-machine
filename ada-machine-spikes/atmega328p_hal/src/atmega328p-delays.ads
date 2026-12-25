@@ -6,10 +6,14 @@ with ATmega328P_PAC.Sleep;
 package ATmega328P.Delays
   with Preelaborate, SPARK_Mode
 is
+   --  Inline_Always: see Spin in the body (keeps the AVR-only inline
+   --  assembler out of the host stand-in build, which never calls these).
    procedure Delay_Us (Us : Natural)
-     with Global => null;      --  a pure busy-loop on a local counter
+     with Inline_Always,
+          Global => null;      --  a pure busy-loop on a register counter
    procedure Delay_Ms (Ms : Natural)
-     with Global => null;
+     with Inline_Always,
+          Global => null;
    procedure Sleep_Idle
      with Inline_Always,       --  SLEEP (idle); wakes on any IRQ
           Global => (In_Out => ATmega328P_PAC.Sleep.SMCR);
