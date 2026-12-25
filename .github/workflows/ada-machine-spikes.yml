@@ -5,8 +5,11 @@ on:
   pull_request:
 
 jobs:
+  # Every job has a timeout-minutes well above its normal run time, so a hung
+  # step fails in minutes instead of GitHub's 6 h default.
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -55,6 +58,7 @@ jobs:
 
   cross:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -136,6 +140,7 @@ jobs:
   # in simavr against a simulated BME280 (ada-machine-spikes/sim/avr).
   sim-avr:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     needs: cross
     steps:
       - name: Checkout
@@ -154,13 +159,17 @@ jobs:
       # only package 1.6, whose TWI model differs (the I2C cases fail there).
       # gcc-avr/avr-libc provide the device headers simavr's cores are built
       # from; the harness links libsimavr.a statically via SIMAVR_PREFIX.
+      # apt-get once hung on an unreachable mirror until GitHub's 6 h job
+      # limit: bounded retries/timeouts in apt, and a step limit as backstop.
       - name: Build simavr v1.7 from source
+        timeout-minutes: 10
         env:
           SIMAVR_REF: v1.7
           SIMAVR_COMMIT: 1d227277b3d0039f9faef9ea62880ca3051b14f8
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libelf-dev gcc-avr avr-libc
+          APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
+          sudo apt-get $APT_OPTS update
+          sudo apt-get $APT_OPTS install -y libelf-dev gcc-avr avr-libc
           git clone --depth 1 --branch "$SIMAVR_REF" \
             https://github.com/buserror/simavr.git "$RUNNER_TEMP/simavr-src"
           test "$(git -C "$RUNNER_TEMP/simavr-src" rev-parse HEAD)" = "$SIMAVR_COMMIT"
@@ -208,6 +217,7 @@ jobs:
   # same `make run` used locally.
   sim-rp2040:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs: cross
     env:
       HAVE_WOKWI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN != '' }}
@@ -229,7 +239,7 @@ jobs:
       - name: Install wokwi-cli
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL -o "$RUNNER_TEMP/bin/wokwi-cli" \
+          curl -fsSL --retry 3 --connect-timeout 30 -o "$RUNNER_TEMP/bin/wokwi-cli" \
             "https://github.com/wokwi/wokwi-cli/releases/download/${WOKWI_CLI_VERSION}/wokwi-cli-linuxstatic-x64"
           echo "${WOKWI_CLI_SHA256}  $RUNNER_TEMP/bin/wokwi-cli" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/wokwi-cli"
