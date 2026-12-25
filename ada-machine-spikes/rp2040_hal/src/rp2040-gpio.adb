@@ -1,4 +1,5 @@
 with RP2040_PAC.SIO;        use RP2040_PAC.SIO;
+with RP2040_PAC.Resets;     use RP2040_PAC.Resets;
 with RP2040_PAC.IO_Bank0;   use RP2040_PAC.IO_Bank0;
 with RP2040_PAC.Pads_Bank0; use RP2040_PAC.Pads_Bank0;
 with Interfaces; use Interfaces;
@@ -23,7 +24,21 @@ is
       A : constant RP2040_PAC.Pads_Bank0.Pin_Index :=
         RP2040_PAC.Pads_Bank0.Pin_Index (Pin);
       Pad : Unsigned_32 := PAD_IE or PAD_SCHMITT;   --  input path always on
+      Wanted    : constant Unsigned_32 := RESET_IO_BANK0 or RESET_PADS_BANK0;
+      Reset_Now : Unsigned_32;
+      Done_Now  : Unsigned_32;
    begin
+      --  Bring IO_BANK0 and PADS_BANK0 out of reset (idempotent), same
+      --  sequence as RP2040.UART0.Enable. The chip holds them in reset
+      --  after power-up and neither the boot ROM nor the runtime releases
+      --  IO_BANK0: without this the writes below have no effect.
+      Reset_Now := RESET;
+      RESET     := Reset_Now and not Wanted;
+      loop
+         Done_Now := RESET_DONE;
+         exit when (Done_Now and Wanted) = Wanted;
+      end loop;
+
       case P is
          when Floating  => null;
          when Pull_Up   => Pad := Pad or PAD_PUE;

@@ -2,6 +2,7 @@
 --  doc), with Global contracts added naming the backing PAC registers
 --  (an addition beyond the literal §6.4 excerpt, in the spirit of §6.6).
 with RP2040_PAC.SIO, RP2040_PAC.IO_Bank0, RP2040_PAC.Pads_Bank0;
+with RP2040_PAC.Resets;
 
 package RP2040.GPIO
   with Preelaborate, SPARK_Mode
@@ -17,7 +18,9 @@ is
    --  Output's "the whole object is (re)written" claim would overclaim
    --  (same lesson as ESP32C3.SPI2/GPIO's own Global aspects).
    procedure Configure (Pin : Pin_Id; Dir : Direction; P : Pull := Floating)
-     with Global => (In_Out => (RP2040_PAC.Pads_Bank0.Pads,
+     with Global => (Input  => RP2040_PAC.Resets.RESET_DONE,
+                     In_Out => (RP2040_PAC.Resets.RESET,
+                                RP2040_PAC.Pads_Bank0.Pads,
                                 RP2040_PAC.IO_Bank0.Pins,
                                 RP2040_PAC.SIO.GPIO_OE_SET,
                                 RP2040_PAC.SIO.GPIO_OE_CLR));
