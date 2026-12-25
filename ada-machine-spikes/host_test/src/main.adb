@@ -23,6 +23,7 @@ with Interfaces;
 with Machine.I2C.Generic_Target, Machine.RNG.Generic_Source, Machine.Generic_Clock;
 with Mock_I2C_Target, Mock_RNG, Mock_Clock;
 with Time_RNG_Target;
+with Delay_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -237,6 +238,17 @@ begin
    begin
       Check ("Settable epoch: advances from the written value (10000 -> 10100)",
              Got'Image, "10100", Got = 10_100);
+   end;
+
+   --  Machine.Blocking.Delays over a clock read at every phase of a tick
+   --  (issue #4).
+   declare
+      Delays_Ok : Boolean;
+   begin
+      Delay_Checks.Run (Delays_Ok);
+      if not Delays_Ok then
+         Failed := True;
+      end if;
    end;
 
    if Failed then
