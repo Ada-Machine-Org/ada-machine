@@ -1,5 +1,12 @@
 --  see http://gcc.gnu.org/onlinedocs/gcc/AVR-Built_002din-Functions.html
 
+--  Modified for Ada Machine (fork of avrada_rts 2.0.1, see README.md):
+--  2026-12-26: nop, sei, cli, sleep, wdr and swap are inline assembler in
+--  the new body (GNAT-LLVM has no __builtin_avr_* builtins). fmul, fmuls,
+--  fmulsu, delay_cycles, map8 and map16 stay GCC intrinsics: they are
+--  compiler builtins (partly evaluated at compile time) with no portable
+--  equivalent, so code using them builds with GCC only.
+
 with Interfaces;
 
 package System.GCC_Builtins is
@@ -34,12 +41,6 @@ private
    pragma Inline_Always (wdr);
    pragma Inline_Always (swap);
 
-   pragma Import (Intrinsic, nop, "__builtin_avr_nop");
-   pragma Import (Intrinsic, sei, "__builtin_avr_sei");
-   pragma Import (Intrinsic, cli, "__builtin_avr_cli");
-   pragma Import (Intrinsic, sleep, "__builtin_avr_sleep");
-   pragma Import (Intrinsic, wdr, "__builtin_avr_wdr");
-   pragma Import (Intrinsic, swap, "__builtin_avr_swap");
    pragma Import (Intrinsic, fmul, "__builtin_avr_fmul");
    pragma Import (Intrinsic, fmuls, "__builtin_avr_fmuls");
    pragma Import (Intrinsic, fmulsu, "__builtin_avr_fmulsu");

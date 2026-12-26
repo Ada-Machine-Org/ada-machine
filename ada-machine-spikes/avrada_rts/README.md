@@ -19,6 +19,7 @@ since. Changes against 2.0.1:
 | 2026-12-25 | `gnat/system.ads`; `gnat/a-caldel.ads` (removed) | `pragma Restrictions (No_Delay)`: this runtime has no tick |
 | 2026-12-25 | `gnat/s-secsta.ads`, `.adb`, `gnat/s-memory.adb` | GNAT-LLVM portability: `SS_Allocate`'s `Alignment` parameter, `free` as a C import |
 | 2026-12-25 | `COPYING3`, `COPYING` (added), `alire.toml` | licence texts and a licence entry matching the files |
+| 2026-12-26 | `gnat/s-gccbui.ads`, `gnat/s-gccbui.adb` (added) | `nop`, `sei`, `cli`, `sleep`, `wdr`, `swap` as inline assembler instead of `__builtin_avr_*` (GNAT-LLVM); the remaining builtins stay GCC-only |
 
 The modified Ada files say so in a comment below their header.
 
