@@ -20,12 +20,20 @@ is
    --  CPOL/CPHA numbering: 0 = (0, 0), 1 = (0, 1), 2 = (1, 0), 3 = (1, 1).
    --  Clock_Hz is an upper bound: an L2 picks the fastest divider that
    --  does not exceed it.
+   --
+   --  Format is wire framing on the same full-duplex data phase (§8.6):
+   --  Motorola SPI or TI synchronous serial (a one-clock frame pulse per
+   --  word). Mode applies to Motorola only; the PL022 ignores SPO/SPH in
+   --  TI format. Microwire is NOT a value here: it is half-duplex with a
+   --  control phase, a different data phase (README §8.6, §19 Q13).
    type Mode_Number is range 0 .. 3;
    type Bit_Order is (MSB_First, LSB_First);
+   type Frame_Format is (Motorola, TI_SSP);
    type Hertz is range 1 .. 2 ** 31 - 1;
    type Config is record
-      Mode     : Mode_Number := 0;
-      Clock_Hz : Hertz       := 1_000_000;
-      Order    : Bit_Order   := MSB_First;
+      Mode     : Mode_Number  := 0;
+      Clock_Hz : Hertz        := 1_000_000;
+      Order    : Bit_Order    := MSB_First;
+      Format   : Frame_Format := Motorola;
    end record;
 end Machine.SPI;

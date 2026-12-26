@@ -14,6 +14,8 @@ is
    type Descriptor is record
       Has_GPIO       : Boolean := False;  --  Digital_Out/In (Machine.GPIO)
       Has_UART       : Boolean := False;  --  Machine.UART.Generic_Port
+      Has_UART_Modem_Lines : Boolean := False;
+                                          --  Machine.UART.Generic_Modem_Lines
       Has_SPI        : Boolean := False;  --  Machine.SPI.Generic_Master
       Has_I2C        : Boolean := False;  --  Machine.I2C.Generic_Master
       Has_Clock      : Boolean := False;  --  Machine.Generic_Clock

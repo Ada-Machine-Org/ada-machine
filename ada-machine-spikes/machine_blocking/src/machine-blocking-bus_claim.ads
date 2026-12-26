@@ -16,7 +16,10 @@
 --
 --  Configuration: the arbiter remembers the active Config (starting at
 --  Initial_Config, the state the bus was enabled in) and calls Apply only
---  when the claimant asks for a different one.
+--  when the claimant asks for a different one -- and only after Is_Idle,
+--  so a peripheral with several interfaces (README §8.6 Tier B) is never
+--  switched under a frame still in flight. If it does not become idle in
+--  time, Acquire gives the claim back and reports Timed_Out.
 with Machine.Generic_Critical_Section, Machine.Generic_Clock,
      Machine.Generic_Bus_Claim;
 generic
@@ -32,8 +35,16 @@ generic
    Initial_Config : Config;         --  the configuration the bus is enabled in
    with procedure Apply (Cfg : Config) is null;
                                     --  reconfigure the L2 peripheral; default:
-                                    --  one configuration only, nothing to do
-   Timeout_Ms : Natural := 100;     --  Acquire's wait; 0 = Busy at once
+                                    --  one configuration only, nothing to do.
+                                    --  For a peripheral with several
+                                    --  interfaces (§8.6 Tier B) this is
+                                    --  "Disable the old, Enable (Cfg) the new"
+   with function Is_Idle return Boolean is Machine.Blocking.Always_Idle;
+                                    --  shifter idle? Apply runs only once this
+                                    --  holds: the last holder's final frame may
+                                    --  still be shifting out after Release
+   Timeout_Ms : Natural := 100;     --  Acquire's wait (claim + idle);
+                                    --  0 = Busy at once
 package Machine.Blocking.Bus_Claim
   with SPARK_Mode
 is

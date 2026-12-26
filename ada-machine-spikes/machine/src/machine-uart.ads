@@ -13,8 +13,10 @@ is
 
    --  Event plumbing for L3b (§6.2): L2 exposes Enable_Event/
    --  Disable_Event/Pending_Event/Clear_Event over these; unused by the
-   --  blocking adapters in these spikes.
-   type Event is (Tx_Ready, Rx_Ready, Error);
+   --  blocking adapters in these spikes. Modem_Change: one of the inputs
+   --  of Generic_Modem_Lines (CTS, DSR, DCD) changed, or RI went from
+   --  asserted to not asserted (trailing edge only, as on the 16550).
+   type Event is (Tx_Ready, Rx_Ready, Error, Modem_Change);
    type Event_Set is array (Event) of Boolean;
 
 end Machine.UART;

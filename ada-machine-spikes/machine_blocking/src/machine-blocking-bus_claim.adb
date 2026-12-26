@@ -36,13 +36,45 @@ is
       Got := not Was;
    end Take;
 
-   --  Only the holder gets here, so Active_Config needs no guard.
-   procedure Configure (Cfg : Config) is
+   --  A single store of a Boolean is atomic on every target, so no
+   --  critical section is needed to give the bus back.
+   procedure Release is
    begin
-      if Cfg /= Active_Config then
-         Apply (Cfg);
-         Active_Config := Cfg;
+      Claimed := False;
+      Held    := False;
+   end Release;
+
+   --  Only the holder gets here, so Active_Config needs no guard. Waits for
+   --  Is_Idle before reconfiguring; Wait = False means "do not wait" (the
+   --  Try_Acquire form): not idle then is reported at once.
+   procedure Configure (Cfg    : Config;
+                        Wait   : Boolean;
+                        Start  : Clock.Ticks;
+                        Limit  : Clock.Ticks;
+                        Ok     : out Boolean)
+   is
+      Idle_Now : Boolean;
+      Now      : Clock.Ticks;
+   begin
+      Ok := True;
+      if Cfg = Active_Config then
+         return;
       end if;
+      loop
+         Idle_Now := Is_Idle;
+         exit when Idle_Now;
+         if not Wait then
+            Ok := False;
+            return;
+         end if;
+         Now := Clock.Now;
+         if Now - Start >= Limit then
+            Ok := False;
+            return;
+         end if;
+      end loop;
+      Apply (Cfg);
+      Active_Config := Cfg;
    end Configure;
 
    procedure Acquire (Cfg : Config; Status : in out Status_Kind) is
@@ -68,11 +100,16 @@ is
          end if;
       end loop;
       Held := True;
-      Configure (Cfg);
+      Configure (Cfg, Timeout_Ms /= 0, Start, Limit, Got);
+      if not Got then                        --  never became idle: give it
+         Release;                            --  back, nothing was changed
+         Status := (if Timeout_Ms = 0 then Busy_Status else Timed_Out_Status);
+      end if;
    end Acquire;
 
    procedure Try_Acquire (Cfg : Config; Status : in out Status_Kind) is
-      Got : Boolean;
+      Got  : Boolean;
+      Zero : constant Clock.Ticks := 0;
    begin
       if Status /= Ok_Status then
          return;
@@ -83,16 +120,12 @@ is
          return;
       end if;
       Held := True;
-      Configure (Cfg);
+      Configure (Cfg, False, Zero, Zero, Got);
+      if not Got then
+         Release;
+         Status := Busy_Status;
+      end if;
    end Try_Acquire;
-
-   --  A single store of a Boolean is atomic on every target, so no
-   --  critical section is needed to give the bus back.
-   procedure Release is
-   begin
-      Claimed := False;
-      Held    := False;
-   end Release;
 
    function Is_Claimed return Boolean is
       Now : constant Boolean := Claimed;
