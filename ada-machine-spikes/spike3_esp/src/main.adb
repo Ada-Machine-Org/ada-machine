@@ -10,10 +10,10 @@
 --  (in Board, say) is the option if probe visibility is wanted later.
 with ESP32C3.SPI2;
 with ESP32C3.GPIO;
-with ESP32C3.UART0;
 with Machine.Log;
 with Machine.Tasking.Delays;
 with Board;
+with Platform;
 with Test_Run;
 
 procedure Main
@@ -28,8 +28,10 @@ begin
    ESP32C3.GPIO.Configure (10, ESP32C3.GPIO.Output);
    ESP32C3.GPIO.Set_High (10);
 
+   --  Platform bring-up first (peripheral clocks, pin routing, UART0 on the
+   --  host; see platform.ads), then the native SPI2 configuration.
+   Platform.Initialize;
    ESP32C3.SPI2.Enable ((Divisor => 4, Mode => 0));
-   ESP32C3.UART0.Enable ((Baud_Hz => 115_200));
 
    --  Test mode (ADA_MACHINE_TEST_MODE=on): run the measurement cycles,
    --  write the ADA-MACHINE-TEST verdict line and halt. Enabled is a static

@@ -1,0 +1,65 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with "runtime/build_libgnat.gpr";
+with "runtime/build_libgnarl.gpr";
+with "../machine/machine.gpr";
+with "../machine_tasking/machine_tasking.gpr";
+with "../machine_regmap/machine_regmap.gpr";
+with "../bme280/bme280.gpr";
+with "../esp32c3_hal/esp32c3_hal.gpr";
+with "config/spike3_esp_board_config.gpr";
+with "../test_support/test_mode.gpr";
+
+--  Board crate: the real ESP32-C3 build of spike3_esp as an ESP-IDF
+--  application. The sources are the host crate's own (nothing is copied);
+--  only the runtime wiring and platform_idf/ (the Platform unit's target
+--  variant) differ. The result is not an executable but app_main.o, a
+--  relocatable object ESP-IDF's CMake build links into the image (see
+--  main/CMakeLists.txt, README.md). Modelled on godunko/esp32c3_template.
+project Spike3_ESP_Board is
+
+   for Target use "riscv64-elf";
+   for Runtime ("Ada") use "runtime";
+
+   --  Test mode (ADA_MACHINE_TEST_MODE, see ../test_support/test_mode.gpr);
+   --  ESP-IDF halt: suspend the task (vTaskSuspend), see halt_idf.
+   case Test_Mode.Mode is
+      when "off" =>
+         for Source_Dirs use ("../spike3_esp/src", "config", "platform_idf",
+                              "../spike3_esp/test_off");
+      when "on" =>
+         for Source_Dirs use ("../spike3_esp/src", "config", "platform_idf",
+                              "../spike3_esp/test_on",
+                              "../test_support/common",
+                              "../test_support/halt_idf");
+   end case;
+   for Object_Dir use ".objs" & Test_Mode.Dir_Suffix;
+   for Main use ("main.adb");
+
+   package Builder is
+      for Executable ("main.adb") use "app_main.o";
+      for Global_Configuration_Pragmas use "ravenscar.adc";
+   end Builder;
+
+   package Binder is
+      for Switches ("Ada") use
+        ("-D4k",
+         --  Default secondary stack size = 4 KiB. The runtime allocates
+         --  secondary stacks statically, so the size must be given.
+         "-Q2",
+         --  Two additional default-sized secondary stacks for tasks that
+         --  ESP-IDF creates itself and that call Ada subprograms.
+         "-Mapp_main");
+         --  Name of the binder-generated main: ESP-IDF calls app_main.
+   end Binder;
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        Spike3_Esp_Board_Config.Ada_Compiler_Switches;
+   end Compiler;
+
+   package Linker is
+      --  Relocatable object, the IDF link does the final link.
+      for Default_Switches ("Ada") use ("-Wl,-r", "-nostdlib");
+   end Linker;
+
+end Spike3_ESP_Board;

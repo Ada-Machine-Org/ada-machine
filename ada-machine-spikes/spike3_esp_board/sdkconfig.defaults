@@ -1,0 +1,15 @@
+CONFIG_IDF_TARGET="esp32c3"
+CONFIG_COMPILER_CXX_EXCEPTIONS=y
+CONFIG_LIBC_NEWLIB=y
+# 1 ms FreeRTOS tick. espidf_gnat_runtime builds Ada.Real_Time.Clock and
+# `delay until` on xTaskGetTickCount/vTaskDelay, so the tick is their
+# resolution (default 100 Hz = 10 ms, too coarse for Delay_Us and the SPI
+# polling period of 1 ms).
+CONFIG_FREERTOS_HZ=1000
+# Quiet IDF logging: UART0 doubles as the log/verdict channel of the test
+# mode (the application writes its records straight to the console UART).
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+# Flash size of Wokwi's simulated ESP32-C3 (4 MB by default), so the image's
+# header matches the simulated flash (sim/esp32c3).
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

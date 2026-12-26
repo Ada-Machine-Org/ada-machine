@@ -1,0 +1,20 @@
+diff --git a/gnat_rts_sources/include/rts-sources/gnarl/common/a-reatim.adb b/gnat_rts_sources/include/rts-sources/gnarl/common/a-reatim.adb
+index ade6745..0b72c4e 100644
+--- a/gnat_rts_sources/include/rts-sources/gnarl/common/a-reatim.adb
++++ b/gnat_rts_sources/include/rts-sources/gnarl/common/a-reatim.adb
+@@ -309,8 +309,14 @@ is
+    -----------
+ 
+    function Clock return Time is
++      --  espidf_gnat_runtime's Monotonic_Clock returns a Duration (seconds),
++      --  not an OSI.Time: converting it straight to Time would count whole
++      --  seconds while Time counts 1 / OSI.Ticks_Per_Second second units.
++      D : constant Duration :=
++        System.Task_Primitives.Operations.Monotonic_Clock;
+    begin
+-      return Time (System.Task_Primitives.Operations.Monotonic_Clock);
++      return
++        Time (Mul_Div (To_Integer (D), OSI.Ticks_Per_Second, Duration_Units));
+    end Clock;
+ 
+    ------------------

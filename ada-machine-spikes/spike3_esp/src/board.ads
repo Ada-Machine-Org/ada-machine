@@ -13,6 +13,7 @@ with Machine.Regmap.Generic_SPI_Binding;
 with Machine.Tasking.Delays, Machine.Tasking.Generic_DMA_SPI, BME280;
 with Machine.UART.Generic_Port, Machine.Blocking.Log_Sink, Machine.Log;
 with ESP32C3.SPI2, ESP32C3.GPIO, ESP32C3.UART0;
+with Platform;
 
 package Board
   with SPARK_Mode
@@ -71,23 +72,30 @@ is
    --  avr_board.ads's SPI_Interrupt (which bridges ATmega328P.SPI's ISR
    --  to Machine.Async.SPI.On_Interrupt the same way).
    --
-   --  Left unattached here (no pragma Attach_Handler): doing so for real
-   --  needs an Ada.Interrupts.Interrupt_ID for ESP32-C3's SPI2 DMA-done
-   --  source, which in turn needs the interrupt matrix programmed
-   --  (ETS_SPI2_INTR_SOURCE / ETS_DMA_CH0_INTR_SOURCE routed onto a CPU
-   --  interrupt line, per esp32c3_hal's own research notes) by a
-   --  light-tasking runtime for ESP32-C3 that does not exist anywhere in
-   --  this repo or its dependencies (§10's runtime-compatibility gate --
-   --  see esp32c3_hal/alire.toml). This protected object is the
-   --  documentation/wiring artifact for where that attachment goes, same
-   --  spirit as spike1_pico/spike2_avr never performing an actual cross
-   --  build.
+   --  The attachment itself is platform business and lives in Platform: an
+   --  Attach_Handler to the SPI2 interrupt source needs the runtime's
+   --  interrupt support (full System.Interrupts), which the native
+   --  stand-in's Ravenscar/Sequential configuration cannot bind. On the real
+   --  target (spike3_esp_board, espidf_gnat_runtime) Platform's body
+   --  declares the attached protected procedure; it calls On_Interrupt
+   --  below. The host stand-in never attaches or runs anything.
+   --
+   --  Priorities: this object and machine_tasking's Completion behind
+   --  DMA_SPI.Signal_Complete keep the default ceiling (System.Priority'Last),
+   --  below the interrupt priority of the attached handler that calls them.
+   --  Ada requires a ceiling >= the caller's priority, so on a runtime that
+   --  enforces it against the interrupt's priority this chain is a ceiling
+   --  violation; espidf_gnat_runtime compares the *task's* priority
+   --  (s-taprop__freertos.adb, Write_Lock) and does not notice. Declaring
+   --  Interrupt_Priority here makes GNATprove report exactly that for
+   --  Completion; the fix belongs in machine_tasking (an Interrupt_Priority
+   --  on Completion), recorded in README Appendix C/TODO #15, not done here.
    protected DMA_Handler is
       procedure On_Interrupt;
    end DMA_Handler;
 
    --  Native configuration stays native (D8): main calls
+   --    Platform.Initialize;    (clocks / console ownership, per platform)
    --    ESP32C3.SPI2.Enable ((Divisor => 4, Mode => 0));
-   --    ESP32C3.UART0.Enable ((Baud_Hz => 115_200));
    --  before first use of Env_Sensor / Sink.
 end Board;

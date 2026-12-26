@@ -9,13 +9,14 @@ with "../test_support/test_mode.gpr";
 
 project Spike3_ESP is
    --  Test mode (ADA_MACHINE_TEST_MODE, see ../test_support/test_mode.gpr).
-   --  Host stand-in halt for now; switch to ../test_support/halt_riscv
-   --  once this is linked for the ESP32-C3.
+   --  Host stand-in halt; the real ESP32-C3 build (../spike3_esp_board) uses
+   --  ../test_support/halt_idf. platform_host/ is the host variant of the
+   --  Platform unit, platform_idf/ in the board crate the target one.
    case Test_Mode.Mode is
       when "off" =>
-         for Source_Dirs use ("src", "config", "test_off");
+         for Source_Dirs use ("src", "config", "test_off", "platform_host");
       when "on" =>
-         for Source_Dirs use ("src", "config", "test_on",
+         for Source_Dirs use ("src", "config", "test_on", "platform_host",
                               "../test_support/common",
                               "../test_support/halt_host");
    end case;
@@ -41,10 +42,6 @@ project Spike3_ESP is
         Spike3_Esp_Config.Ada_Compiler_Switches;
    end Compiler;
 
-   --  A real build inherits Runtime ("Ada") from a light-tasking runtime
-   --  for ESP32-C3 (RV32IMC); no such crate exists yet, here or upstream
-   --  (§10's runtime-compatibility gate for machine_tasking) -- out of
-   --  scope here, same as spike1_pico/spike2_avr never cross-building
-   --  (no toolchain for their targets in this environment either; see
-   --  host_test for what IS run).
+   --  A real build is ../spike3_esp_board: ESP-IDF + espidf_gnat_runtime
+   --  (Jorvik on FreeRTOS), same sources, own Runtime ("Ada").
 end Spike3_ESP;

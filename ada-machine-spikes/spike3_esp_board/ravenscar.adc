@@ -1,0 +1,8 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+--  The host crate's ravenscar.adc minus Partition_Elaboration_Policy
+--  (Sequential): espidf_gnat_runtime's System.Interrupts installs attached
+--  handlers only when the policy is not Sequential (s-interr__espidf.adb,
+--  Install_Restricted_Handlers) and never installs them later, so under
+--  Sequential Board.DMA_Handler's interrupt would silently never be attached.
+--  The Ravenscar profile itself is accepted by the Jorvik runtime.
+pragma Profile (Ravenscar);
