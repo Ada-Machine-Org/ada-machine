@@ -3,9 +3,9 @@
 --  variants (spike2_avr.gpr's BME280_BUS switch) -- AVR_Board.Setup does
 --  each variant's own bus-specific bring-up, so this stays bus-agnostic
 --  and fully in SPARK (both variants' Setup no longer need inline asm --
---  System.GCC_Builtins.Sei replaces it). No status LED wired for either
---  port; Status isn't Volatile any more either (SPARK forbids an
---  effectively volatile object that isn't at library level, same
+--  ATmega328P.Critical_Section.Enable_Interrupts wraps it). No status LED
+--  wired for either port; Status isn't Volatile any more either (SPARK
+--  forbids an effectively volatile object that isn't at library level, same
 --  restriction that already keeps Delays.Spin's local counter out of
 --  SPARK) -- it was only ever a debugger/probe-visibility aid, not a
 --  correctness requirement: Status is read every loop iteration by

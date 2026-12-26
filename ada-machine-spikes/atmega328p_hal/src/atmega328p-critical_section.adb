@@ -32,4 +32,9 @@ is
            Volatile => True);
    end Leave;
 
+   procedure Enable_Interrupts is
+   begin
+      Asm ("sei", Volatile => True);
+   end Enable_Interrupts;
+
 end ATmega328P.Critical_Section;

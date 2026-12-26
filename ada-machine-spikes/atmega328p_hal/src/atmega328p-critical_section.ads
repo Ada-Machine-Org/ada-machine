@@ -42,6 +42,14 @@ is
    procedure Leave (Prev : Mask_State)
      with Inline_Always, Global => (Output => State);
 
+   --  Set the I-bit: the application's global interrupt enable at start-up
+   --  (D5: attaching and enabling interrupts is the application's
+   --  decision). Inline assembler like Enter/Leave, rather than
+   --  System.GCC_Builtins.Sei: that is an internal runtime unit, and
+   --  GNAT-LLVM has no __builtin_avr_sei (issue #7).
+   procedure Enable_Interrupts
+     with Inline_Always, Global => (Output => State);
+
 private
    type Mask_State is new Interfaces.Unsigned_8;  --  the raw SREG byte
 end ATmega328P.Critical_Section;

@@ -1,6 +1,5 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ATmega328P.GPIO;
-with System.GCC_Builtins;
 with Machine.GPIO; use Machine.GPIO;
 
 package body AVR_Board
@@ -37,11 +36,10 @@ is
                               MSB_First => True));
       ATmega328P.SPI.Enable_Interrupt;
       ATmega328P.USART0.Enable ((Baud_Hz => 9_600));
-      System.GCC_Builtins.Sei;  --  global interrupt enable (D5: the
-                                --  application's decision, not the
-                                --  runtime's, on this ZFP floor) -- the
-                                --  GCC intrinsic, not inline asm, so this
-                                --  stays in SPARK (§6.6).
+      --  Global interrupt enable (D5: the application's decision, not the
+      --  runtime's, on this ZFP floor). The HAL's SPARK-visible wrapper
+      --  keeps this unit in SPARK.
+      ATmega328P.Critical_Section.Enable_Interrupts;
    end Setup;
 
    procedure Log_Event (E : Machine.Log.Event_Id;

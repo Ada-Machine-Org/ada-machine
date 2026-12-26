@@ -11,7 +11,8 @@ with Machine.Generic_Clock, Machine.I2C.Generic_Master;
 with Machine.Blocking.Delays, Machine.Blocking.I2C;
 with Machine.Regmap.Generic_I2C_Binding;
 with Machine.UART.Generic_Port, Machine.Blocking.Log_Sink, Machine.Log;
-with ATmega328P.I2C, ATmega328P.Clock, ATmega328P.USART0;
+with ATmega328P.I2C, ATmega328P.Clock, ATmega328P.USART0,
+     ATmega328P.Critical_Section;
 with ATmega328P_PAC.TWI, ATmega328P_PAC.Timer0, ATmega328P_PAC.USART0;
 with BME280;
 
@@ -88,6 +89,7 @@ is
                                 ATmega328P_PAC.Timer0.TIMSK0,
                                 ATmega328P.I2C.State,
                                 ATmega328P.Clock.State,
+                                ATmega328P.Critical_Section.State,
                                 ATmega328P_PAC.USART0.UCSR0A,
                                 ATmega328P_PAC.USART0.UCSR0B,
                                 ATmega328P_PAC.USART0.UCSR0C,

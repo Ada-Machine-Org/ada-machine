@@ -104,6 +104,7 @@ is
                                  ATmega328P_PAC.Port_B.PORTB,
                                  ATmega328P_PAC.SPI.SPCR),
                      Output => (ATmega328P_PAC.SPI.SPSR, ATmega328P.SPI.State,
+                                ATmega328P.Critical_Section.State,
                                 ATmega328P_PAC.USART0.UCSR0A,
                                 ATmega328P_PAC.USART0.UCSR0B,
                                 ATmega328P_PAC.USART0.UCSR0C,
