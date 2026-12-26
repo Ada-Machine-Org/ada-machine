@@ -72,9 +72,7 @@ is
    --  (GPIO10 in spike 3) stays a plain GPIO owned by the board wiring.
    --  Needs ESP32C3.Clocks.Enable_SPI2 first.
    procedure Route_Default_Pins
-     with Global => (In_Out => (ESP32C3_PAC.IO_MUX.IO_MUX_GPIO2,
-                                ESP32C3_PAC.IO_MUX.IO_MUX_GPIO6,
-                                ESP32C3_PAC.IO_MUX.IO_MUX_GPIO7));
+     with Global => (In_Out => ESP32C3_PAC.IO_MUX.Pads);
 
    --  Set up the DMA path of the block-transfer operations below, once,
    --  after ESP32C3.Clocks.Enable_SPI2/_GDMA: resets GDMA channel 0, selects

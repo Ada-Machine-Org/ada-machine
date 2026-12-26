@@ -7,7 +7,12 @@ package body ESP32C3.GPIO
 is
 
    procedure Configure (Pin : Pin_Id; Dir : Direction) is
+      use ESP32C3_PAC.IO_MUX;
+      P   : constant Pad_Index := Pad_Index (Pin);
+      Pad : constant Unsigned_32 := Pads (P);   --  read alone (RM 7.1.3(9))
    begin
+      Pads (P) := (Pad and not Shift_Left (MCU_SEL_MASK, MCU_SEL_SHIFT))
+                  or Shift_Left (FUNC_GPIO, MCU_SEL_SHIFT) or FUN_IE;
       case Dir is
          when Output => GPIO_ENABLE_W1TS := Shift_Left (1, Pin);
          when Input  => GPIO_ENABLE_W1TC := Shift_Left (1, Pin);

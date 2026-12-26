@@ -119,14 +119,14 @@ is
       Mask : constant Unsigned_32 :=
         not Shift_Left (Unsigned_32 (ESP32C3_PAC.IO_MUX.MCU_SEL_MASK),
                         ESP32C3_PAC.IO_MUX.MCU_SEL_SHIFT);
-      Miso : constant Unsigned_32 := ESP32C3_PAC.IO_MUX.IO_MUX_GPIO2;
-      Sclk : constant Unsigned_32 := ESP32C3_PAC.IO_MUX.IO_MUX_GPIO6;
-      Mosi : constant Unsigned_32 := ESP32C3_PAC.IO_MUX.IO_MUX_GPIO7;
+      Miso : constant Unsigned_32 := ESP32C3_PAC.IO_MUX.Pads (2);
+      Sclk : constant Unsigned_32 := ESP32C3_PAC.IO_MUX.Pads (6);
+      Mosi : constant Unsigned_32 := ESP32C3_PAC.IO_MUX.Pads (7);
    begin
-      ESP32C3_PAC.IO_MUX.IO_MUX_GPIO2 :=
+      ESP32C3_PAC.IO_MUX.Pads (2) :=
         (Miso and Mask) or Func or ESP32C3_PAC.IO_MUX.FUN_IE;
-      ESP32C3_PAC.IO_MUX.IO_MUX_GPIO6 := (Sclk and Mask) or Func;
-      ESP32C3_PAC.IO_MUX.IO_MUX_GPIO7 := (Mosi and Mask) or Func;
+      ESP32C3_PAC.IO_MUX.Pads (6) := (Sclk and Mask) or Func;
+      ESP32C3_PAC.IO_MUX.Pads (7) := (Mosi and Mask) or Func;
    end Route_Default_Pins;
 
    procedure Enable_DMA is

@@ -1,20 +1,25 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  esp32c3-gpio.ads -- §6.4's shape, as in RP2040.GPIO, with Global
 --  contracts naming the backing PAC registers.
-with ESP32C3_PAC.GPIO;
+with ESP32C3_PAC.GPIO, ESP32C3_PAC.IO_MUX;
 
 package ESP32C3.GPIO
   with Preelaborate, SPARK_Mode
 is
    type Direction is (Input, Output);
 
+   --  Also selects the pad's GPIO function (IO_MUX MCU_SEL = 1, input
+   --  path on), as esp-idf's gpio_config does: after reset, or after
+   --  ESP32C3.SPI2.Route_Default_Pins, a pad may carry another function
+   --  (JTAG on GPIO4..7, SPI flash on 12..17, UART0 on 20/21).
    --  In_Out, not Output: any one call only ever writes one of the two
-   --  registers (Dir picks which), so Output's "both fully rewritten"
-   --  claim would overclaim -- the same lesson as ESP32C3.SPI2's Global
-   --  aspects (see that unit's header comment).
+   --  enable registers (Dir picks which) and one element of Pads, so
+   --  Output's "fully rewritten" claim would overclaim -- the same lesson
+   --  as ESP32C3.SPI2's Global aspects (see that unit's header comment).
    procedure Configure (Pin : Pin_Id; Dir : Direction)
      with Global => (In_Out => (ESP32C3_PAC.GPIO.GPIO_ENABLE_W1TS,
-                                ESP32C3_PAC.GPIO.GPIO_ENABLE_W1TC));
+                                ESP32C3_PAC.GPIO.GPIO_ENABLE_W1TC,
+                                ESP32C3_PAC.IO_MUX.Pads));
 
    procedure Set_High (Pin : Pin_Id)
      with Inline_Always, Global => (Output => ESP32C3_PAC.GPIO.GPIO_OUT_W1TS);
