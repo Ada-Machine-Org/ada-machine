@@ -35,6 +35,7 @@ is
          when Sensor.Bus_Fault       => Put ("BUS_FAULT");
          when Sensor.Timed_Out       => Put ("TIMED_OUT");
          when Sensor.Not_Initialized => Put ("NOT_INITIALIZED");
+         when Sensor.Busy            => Put ("BUSY");
       end case;
    end Put_Status;
 

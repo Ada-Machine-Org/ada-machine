@@ -54,6 +54,7 @@ EVENTS = {
              lambda a: "chip_id=0x%02x" % (a & 0xFF)),
     0x0002: ("BME280.Bus_Fault", lambda a: "" if a == 0 else _hex(a)),
     0x0003: ("BME280.Timed_Out", lambda a: "" if a == 0 else _hex(a)),
+    0x0004: ("BME280.Busy", lambda a: "" if a == 0 else _hex(a)),
     # board.ads / avr_board.ads: Ev_Measured (Arg = 1/100 degC, two's
     # complement in 32 bits for negative temperatures)
     0x1000: ("Measured",

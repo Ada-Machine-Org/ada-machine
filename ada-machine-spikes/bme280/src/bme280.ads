@@ -18,8 +18,10 @@ package BME280
 is
 
    --  Driver-level chained status: access kinds are mapped, not re-exported.
+   --  Busy: the bus claim (README §8.5) was refused -- another driver holds
+   --  a shared bus. Last in the list so existing 'Pos codes stay put.
    type Device_Status is
-     (Ok, Wrong_Chip_Id, Bus_Fault, Timed_Out, Not_Initialized);
+     (Ok, Wrong_Chip_Id, Bus_Fault, Timed_Out, Not_Initialized, Busy);
    function Last_Access_Status return Machine.Regmap.Access_Status;
 
    type Oversampling is (Skipped, X1, X2, X4, X8, X16);

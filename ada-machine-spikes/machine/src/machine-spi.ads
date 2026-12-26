@@ -6,10 +6,26 @@ package Machine.SPI
   with Pure, SPARK_Mode
 is
    type Bus_Status is (Ok, Mode_Fault, Other_Error);   --  L2: never waits
+   --  Busy: a bus claim (§8.5) was refused because another driver holds
+   --  the bus. Not in Bus_Status: L2 cannot observe contention.
    type Transaction_Status is
-     (Ok, Timed_Out, Mode_Fault, Other_Error);
+     (Ok, Timed_Out, Busy, Mode_Fault, Other_Error);
 
    --  Chip-select polarity. Binary by construction (D8), same discipline as
    --  Machine.GPIO.Level: no tri-state/open-drain CS.
    type CS_Polarity is (Active_Low, Active_High);
+
+   --  Common configuration (§8.5): the settings that differ between
+   --  devices on one SPI bus, and nothing else (D8). Mode is the usual
+   --  CPOL/CPHA numbering: 0 = (0, 0), 1 = (0, 1), 2 = (1, 0), 3 = (1, 1).
+   --  Clock_Hz is an upper bound: an L2 picks the fastest divider that
+   --  does not exceed it.
+   type Mode_Number is range 0 .. 3;
+   type Bit_Order is (MSB_First, LSB_First);
+   type Hertz is range 1 .. 2 ** 31 - 1;
+   type Config is record
+      Mode     : Mode_Number := 0;
+      Clock_Hz : Hertz       := 1_000_000;
+      Order    : Bit_Order   := MSB_First;
+   end record;
 end Machine.SPI;

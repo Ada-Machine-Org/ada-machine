@@ -6,5 +6,6 @@ package Machine.Regmap
 is
    type Reg_Address is new Byte;    --  device-local register index
    type Access_Status is            --  chained; mapped from bus kinds
-     (Ok, Timed_Out, Bus_Fault, Other_Error);
+     (Ok, Timed_Out, Bus_Fault, Other_Error,
+      Busy);                        --  bus claim refused (§8.5)
 end Machine.Regmap;

@@ -33,6 +33,7 @@ is
    Ev_Wrong_Id  : constant Log.Event_Id := 16#0001#;
    Ev_Bus_Fault : constant Log.Event_Id := 16#0002#;
    Ev_Timed_Out : constant Log.Event_Id := 16#0003#;
+   Ev_Busy      : constant Log.Event_Id := 16#0004#;
 
    --  H4/H5 are packed as 12-bit signed fields (datasheet 4.2.2); narrowing
    --  the type to their true bit width, rather than leaving them at the
@@ -85,6 +86,7 @@ is
      (case A is
          when Regmap.Ok          => Ok,
          when Regmap.Timed_Out   => Timed_Out,
+         when Regmap.Busy        => Busy,
          when Regmap.Bus_Fault
             | Regmap.Other_Error => Bus_Fault);
 
@@ -95,6 +97,7 @@ is
       Status   := Map (A);
       Log_Event ((case Status is
                     when Timed_Out => Ev_Timed_Out,
+                    when Busy      => Ev_Busy,
                     when others    => Ev_Bus_Fault));
    end Fail;
 
