@@ -20,7 +20,7 @@
 --  the DMA path) the application's attached interrupt handler.
 with Machine; use Machine;
 with Machine.SPI;
-with ESP32C3_PAC.SPI2, ESP32C3_PAC.GDMA;
+with ESP32C3_PAC.SPI2, ESP32C3_PAC.GDMA, ESP32C3_PAC.IO_MUX;
 use type Machine.SPI.Bus_Status, Machine.SPI.Transaction_Status;
 
 package ESP32C3.SPI2
@@ -64,6 +64,29 @@ is
                                 ESP32C3_PAC.SPI2.SPI_DMA_CONF));
    procedure Disable
      with Global => (In_Out => (State, ESP32C3_PAC.SPI2.SPI_DMA_CONF));
+
+   --  Route SCLK/MOSI/MISO to GPIO6/GPIO7/GPIO2 through the IO_MUX (function
+   --  2 = FSPICLK/FSPID/FSPIQ), the pins the comment above assumes. The pads
+   --  are in the GPIO-matrix function after reset, so the "default routing"
+   --  only exists once this has run. MISO also gets its input enabled. CS
+   --  (GPIO10 in spike 3) stays a plain GPIO owned by the board wiring.
+   --  Needs ESP32C3.Clocks.Enable_SPI2 first.
+   procedure Route_Default_Pins
+     with Global => (In_Out => (ESP32C3_PAC.IO_MUX.IO_MUX_GPIO2,
+                                ESP32C3_PAC.IO_MUX.IO_MUX_GPIO6,
+                                ESP32C3_PAC.IO_MUX.IO_MUX_GPIO7));
+
+   --  Set up the DMA path of the block-transfer operations below, once,
+   --  after ESP32C3.Clocks.Enable_SPI2/_GDMA: resets GDMA channel 0, selects
+   --  SPI2 as the peripheral of both its directions (the channels' reset
+   --  value, 63, selects none) and enables the TRANS_DONE interrupt that
+   --  Handle_DMA_Interrupt acknowledges.
+   procedure Enable_DMA
+     with Global => (In_Out => ESP32C3_PAC.SPI2.SPI_DMA_INT_ENA,
+                     Output => (ESP32C3_PAC.GDMA.GDMA_IN_CONF0_CH0,
+                                ESP32C3_PAC.GDMA.GDMA_OUT_CONF0_CH0,
+                                ESP32C3_PAC.GDMA.GDMA_IN_PERI_SEL_CH0,
+                                ESP32C3_PAC.GDMA.GDMA_OUT_PERI_SEL_CH0));
 
    --  1. Polled data phase (§6.2), one byte per SPI_CMD/USR transaction.
    --  Volatile_Function on both predicates: they read hardware/External

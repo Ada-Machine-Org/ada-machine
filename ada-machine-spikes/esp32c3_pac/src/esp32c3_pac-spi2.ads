@@ -120,6 +120,19 @@ is
           Address => Base + 16#40#;
    SPI_TRANS_DONE : constant := 2#1# * 2**12;
 
+   --  SPI_CLK_GATE (0xE8) -- the module clock of GP-SPI2: CLK_EN (bit 0)
+   --  opens the register-bus clock gate, MST_CLK_ACTIVE (bit 1) powers the
+   --  SPI module clock, MST_CLK_SEL (bit 2) picks PLL_CLK_80M (1) over XTAL
+   --  (0). All three are 0 at reset; esp-idf's spi_ll_master_init sets the
+   --  last two, the driver's clock enable the first. The divider in
+   --  SPI_CLOCK divides this clock, so SPI_CLOCK's 80 MHz assumption holds
+   --  with MST_CLK_SEL = 1.
+   SPI_CLK_GATE : Unsigned_32
+     with Volatile, Async_Readers, Async_Writers, Address => Base + 16#E8#;
+   SPI_CLK_GATE_CLK_EN     : constant := 2#1# * 2**0;
+   SPI_CLK_GATE_MST_ACTIVE : constant := 2#1# * 2**1;
+   SPI_CLK_GATE_MST_SEL    : constant := 2#1# * 2**2;
+
    --  SPI_W0 (0x98) -- first word of the 16-word (64-byte) data buffer.
    --  The polled byte-at-a-time data phase (Machine.SPI.Generic_Master's
    --  Push/Pop, §6.2) only ever touches this one word: one byte out,

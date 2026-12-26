@@ -5,6 +5,7 @@ with ESP32C3_PAC.SPI2; use ESP32C3_PAC.SPI2;
 with ESP32C3_PAC.GDMA; use ESP32C3_PAC.GDMA;
 with Interfaces; use Interfaces;
 with System.Storage_Elements;
+with Esp32c3_Hal_Config;
 
 use type Machine.SPI.Bus_Status, Machine.SPI.Transaction_Status;
 
@@ -50,7 +51,10 @@ is
    --  get these buffers' addresses at all, not just the DMA-legal one.
    --  A real BSP would reserve this range via the linker script instead
    --  of a hardcoded literal; this is a spike placeholder for that.
-   DMA_Scratch_Base : constant := 16#3FC8_0000#;
+   --  The base is a crate configuration value (alire.toml): the default is
+   --  the start of DRAM, which a runtime that uses the low D/IRAM block for
+   --  code (ESP-IDF) must override with a range it has reserved.
+   DMA_Scratch_Base : constant := Esp32c3_Hal_Config.DMA_Scratch_Base;
    TX_Buf_Addr      : constant := DMA_Scratch_Base;
    RX_Buf_Addr      : constant := DMA_Scratch_Base + 16#20#;  --  +32
    TX_Desc_Addr     : constant := DMA_Scratch_Base + 16#40#;  --  +64
@@ -106,6 +110,39 @@ is
       DMA_Busy := False;
    end Disable;
 
+   procedure Route_Default_Pins is
+      --  Function 2 on the pad, input enable on for MISO only (SCLK/MOSI are
+      --  driven by the peripheral through the IO_MUX output path).
+      Func : constant Unsigned_32 :=
+        Shift_Left (Unsigned_32 (ESP32C3_PAC.IO_MUX.FUNC_FSPI),
+                    ESP32C3_PAC.IO_MUX.MCU_SEL_SHIFT);
+      Mask : constant Unsigned_32 :=
+        not Shift_Left (Unsigned_32 (ESP32C3_PAC.IO_MUX.MCU_SEL_MASK),
+                        ESP32C3_PAC.IO_MUX.MCU_SEL_SHIFT);
+      Miso : constant Unsigned_32 := ESP32C3_PAC.IO_MUX.IO_MUX_GPIO2;
+      Sclk : constant Unsigned_32 := ESP32C3_PAC.IO_MUX.IO_MUX_GPIO6;
+      Mosi : constant Unsigned_32 := ESP32C3_PAC.IO_MUX.IO_MUX_GPIO7;
+   begin
+      ESP32C3_PAC.IO_MUX.IO_MUX_GPIO2 :=
+        (Miso and Mask) or Func or ESP32C3_PAC.IO_MUX.FUN_IE;
+      ESP32C3_PAC.IO_MUX.IO_MUX_GPIO6 := (Sclk and Mask) or Func;
+      ESP32C3_PAC.IO_MUX.IO_MUX_GPIO7 := (Mosi and Mask) or Func;
+   end Route_Default_Pins;
+
+   procedure Enable_DMA is
+      Ena : constant Unsigned_32 := SPI_DMA_INT_ENA;
+   begin
+      --  Reset both directions of channel 0 (IN_RST/OUT_RST = bit 0 of the
+      --  CONF0 registers), pulse style, as esp-idf's gdma_ll does.
+      GDMA_IN_CONF0_CH0  := 1;
+      GDMA_IN_CONF0_CH0  := 0;
+      GDMA_OUT_CONF0_CH0 := 1;
+      GDMA_OUT_CONF0_CH0 := 0;
+      GDMA_IN_PERI_SEL_CH0  := GDMA_PERI_SEL_SPI2;
+      GDMA_OUT_PERI_SEL_CH0 := GDMA_PERI_SEL_SPI2;
+      SPI_DMA_INT_ENA := Ena or SPI_TRANS_DONE;
+   end Enable_DMA;
+
    ----------------------------------------------------------------------
    --  1. Polled byte-at-a-time data phase.
    --
@@ -160,11 +197,36 @@ is
    ----------------------------------------------------------------------
    --  2. Block-transfer DMA path.
 
+   --  GP-SPI2's configuration registers (SPI_CLOCK, SPI_USER, SPI_MISC,
+   --  SPI_MS_DLEN, SPI_DMA_CONF, ...) are shadowed: a write only takes effect
+   --  once SPI_CMD.UPDATE is set, which the hardware clears when the new
+   --  configuration has been applied (esp-idf's spi_ll_apply_config does the
+   --  same, unbounded; the spin is bounded here so a dead peripheral shows up
+   --  as an error instead of a hang).
+   Update_Spin_Limit : constant := 100_000;
+
+   procedure Apply_Config (Applied : out Boolean)
+     with Global => (Output => ESP32C3_PAC.SPI2.SPI_CMD)
+   is
+      Cmd : Unsigned_32;
+   begin
+      Applied := False;
+      SPI_CMD := SPI_CMD_UPDATE;
+      for I in 1 .. Update_Spin_Limit loop
+         Cmd := SPI_CMD;                       --  read alone (RM 7.1.3(9))
+         if (Cmd and SPI_CMD_UPDATE) = 0 then
+            Applied := True;
+            exit;
+         end if;
+      end loop;
+   end Apply_Config;
+
    procedure Start_Transfer (TX     : Byte_Array;
                              Length : Positive;
                              Status : in out Machine.SPI.Transaction_Status)
    is
       Conf     : Unsigned_32;
+      Applied  : Boolean;
       Busy_Now : constant Boolean := DMA_Busy;
    begin
       if Status /= Machine.SPI.Ok then
@@ -197,6 +259,12 @@ is
       SPI_MS_DLEN := Unsigned_32 (Length * 8 - 1);
       Conf        := SPI_DMA_CONF;
       SPI_DMA_CONF := Conf or SPI_DMA_TX_ENA or SPI_DMA_RX_ENA;
+
+      Apply_Config (Applied);                   --  latch clock/user/dlen/dma
+      if not Applied then
+         Status := Machine.SPI.Other_Error;
+         return;
+      end if;
 
       GDMA_OUT_LINK_CH0 :=
         (Unsigned_32 (TX_Desc_Addr) and GDMA_OUTLINK_ADDR_MASK)
