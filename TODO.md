@@ -729,43 +729,98 @@ binding are where a driver's transfers get bracketed).
 
       Open: the async and tasking arbiters.
 
-### 14. Peripherals with several interfaces (README §6.1, §6.3, §8.6, D21)
+### 14. Peripherals with several interfaces (README §6.1, §6.3, §8.6, D21) — DONE (with two documented limits)
 README §8.6 specifies how a peripheral that supports several interfaces (USART as UART,
 modem-line UART, IrDA or SPI master; SSP as Motorola/TI/Microwire) is packaged and
 switched: parent package per instance, child package per interface with its own data
 phase, `Config` for framing, a companion signature for modem lines, Tier A static
 exclusion via SPARK preconditions, Tier B within-class switching through the #13 claim,
-cross-class switching static only. Nothing is implemented, and no spike has more than
-one interface on a peripheral. Depends on #13 for Tier B.
+cross-class switching static only.
 
-- [ ] Settle the Microwire question first (README §19 open question 13): read the PL022
-      TRM / RP2040 datasheet for how Microwire uses the Tx/Rx FIFOs and decide whether
-      it is a variant of `Machine.SPI.Generic_Master` or its own signature. The
-      online survey only established "half-duplex with a control phase".
-- [ ] Add `Machine.UART.Generic_Modem_Lines` (polled `Set_RTS`/`Set_DTR`,
-      `Get_CTS`/`Get_DSR`/`Get_DCD`/`Get_RI`; changes through the existing UART
-      `Event_Set`; RI trailing-edge only) and add `Frame_Format` (Motorola/TI) to
-      `Machine.SPI.Config` (#13).
-- [ ] Restructure `atmega328p_hal`: `ATmega328P.USART0` becomes the parent (shared
-      `Is_Idle`, `Disable`), the current UART body moves to `ATmega328P.USART0.UART`
-      with `Enable (Config)`/`Is_Active` (a volatile read of the mode-select bits, no
-      RAM mirror), and add `ATmega328P.USART0.MSPIM` as the second, structurally
-      different interface (the cheapest real data point; checks that the SPI settings
-      can go into the same write that selects MSPIM, and whether TX/RX must be disabled
-      before changing UMSEL — not confirmed by the survey). Update `HAL_Info`, the
-      conformance unit and the UART log sink wiring (#10) for the new names.
-- [ ] Prove Tier A exclusion: `Enable` with `Pre => not Is_Active (Any)`, data-phase
-      operations with `Pre => Is_Active (This)`, `Disable` as a statusless teardown
-      (§7.1 rule 7); GNATprove must discharge a UART-then-MSPIM switch sequence and
-      reject using an interface that is not enabled.
-- [ ] Tier B in `host_test`: a scripted mock with two interfaces behind the #13 arbiter,
-      asserting `Busy` while a transfer is active, switching only after `Is_Idle`, and
-      `Disable` running after a failed transaction.
+- [x] Microwire question (README §19 Q13), from the RP2040 datasheet §4.4.3.14 (the
+      PL022). The PL022 TRM itself and the ATmega datasheet were not reachable online.
+      - The master sends a fixed 8-bit control word and receives nothing meanwhile
+        (RX tristated).
+      - After a fixed one-clock wait state, the slave returns 4–16 bits (`DSS`).
+      - One TX FIFO entry gives one RX FIFO entry. `SPO`/`SPH` are Motorola-only.
+      - **Answer: own signature, not a `Generic_Master` variant.** It is
+        half-duplex, the request and the answer differ in width (8 out, ≤ 16 in),
+        and nothing is exchanged during the control phase. Deferred until a driver
+        needs it.
+      - README §8.6 corrected: it said "4–32-bit control", which is ST's variant only.
+- [x] `Machine.UART.Generic_Modem_Lines`:
+      - polled `Set_RTS`/`Set_DTR`, `Get_CTS`/`Get_DSR`/`Get_DCD`/`Get_RI`;
+      - `Modem_Change` added to `Machine.UART.Event`, RI trailing edge only;
+      - `Has_UART_Modem_Lines` added to `Machine.HAL_Info`.
+
+      No spike MCU has these lines, so its only conformance instantiation is over a
+      mock in `host_test` (`interface_checks.adb`). Also `Frame_Format` (Motorola,
+      TI_SSP) added to `Machine.SPI.Config`.
+- [x] `atmega328p_hal` restructured:
+      - `ATmega328P.USART0` is now the parent: ghost `Active`, `Is_Idle` and
+        `Disable`.
+      - `ATmega328P.USART0.UART` holds the former body plus `Enable (Config)` and
+        `Is_Active`. `Is_Active` is a volatile read of the mode-select and enable
+        bits; no RAM mirror.
+      - New `ATmega328P.USART0.MSPIM` is a `Machine.SPI.Generic_Master`. MSPIM, the
+        mode bits and the bit order go in one UCSR0C write. XCK0 = PD4, with a new
+        `ATmega328P_PAC.Port_D`.
+      - Updated: `HAL_Info`, the conformance unit (`MSPIM0_Check` added), and the
+        spike2_avr wiring and log sink.
+      - The data phases clear TXC0 when they start a frame, so `Is_Idle` means
+        "since the last frame". Cost: +6 B in both spike2_avr variants (SPI 6974 B,
+        I²C 7616 B).
+      - `make sim-avr`: all 4 cases pass.
+      - **Unverified:** the MSPIM init order (UBRR0 = 0 → XCK output → UCSR0C → RX/TX
+        enable → real UBRR0) follows the datasheet's example as remembered, not as
+        read. Whether TX/RX must be off before changing UMSEL is still unknown. No
+        MSPIM hardware or simulator run exists yet.
+- [x] Tier A, over the ghost `Active` (a volatile `Is_Active` may not appear in a
+      contract):
+      - `Enable`: `Pre => Active = Off`, `Post => Active = <this interface>`.
+      - `Disable`: `Post => Active = Off`.
+      - spike2_avr's `main` assumes the reset state (`pragma Assume`): GNATprove knows
+        no package-state values on entry to `main`.
+      - The conformance unit's `Switch_UART_To_MSPIM` (UART enable and send →
+        `Is_Idle` → `Disable` → MSPIM enable and push) is proved. With the `Disable`
+        removed, MSPIM's `Enable` precondition fails (checked by hand).
+      - The conformance unit is now part of `make gnatprove`. It had never been
+        proved before and had one SPARK error (`CS3_Get`), now fixed.
+      - **Limit:** data-phase preconditions (`Pre => Active = Async_UART` on
+        `Put_Frame`) were tried and dropped. They are unprovable wherever a generic
+        adapter calls the data phase, because the adapter cannot see the HAL's ghost:
+        7 new unprovable calls in spike2_avr's log sink. This is the same mechanism
+        as `In_Critical`. "Using an interface that is not enabled" is therefore not
+        rejected by proof; exclusion ends at `Enable`. Recorded in README §8.6.
+- [x] Tier B in `host_test` (`mock_ssp`, `shared_ssp`, `interface_checks`):
+      - Setup: a port with Motorola and TI interfaces and two devices that need one
+        each, behind the #13 arbiter. `Apply` = `Disable` + `Enable (Cfg)`.
+        `Machine.Blocking.Bus_Claim` gained an `Is_Idle` formal (default
+        `Machine.Blocking.Always_Idle`); it waits for it, within the timeout, before
+        `Apply`.
+      - Interleaved accesses switch exactly on each interface change, `Disable`
+        first, and each device reads back its own registers.
+      - A held claim gives `Busy` (ISR form) or `Timed_Out` (blocking), with no
+        switch.
+      - A port that never goes idle: `Try_Acquire` refuses at once, and a blocking
+        switch times out without touching the port and gives the claim back.
+        Same-interface access still works.
+      - A failed transfer releases the claim, and the next switch still disables
+        first.
+      - Mutation check: with the arbiter's idle wait removed, the mock reports 3
+        "Disable while a frame is still shifting out".
 - [ ] `boardgen` (§13) is not spiked: the `interface =` key and its pin check are design
       only until it is prototyped.
 - **Done when:** AVR USART0 runs the unchanged UART driver path and an MSPIM-based SPI
       path as two interface children, the exclusion is proved, the Microwire question
       has an explicit answer, and Tier B switching is exercised in `host_test`.
+      **Done**, with these caveats:
+      - MSPIM is compiled and proved but never run.
+      - Exclusion is proved at `Enable` only, not on the data phase.
+
+      Checks: `make all`, `make test` and `make sim-avr` (4/4) pass. `make gnatprove`
+      exits 0 for all crates plus the conformance unit; the only new residuals are
+      the SPI binding's known classes for the new `Shared_SSP` instance.
 
 ### 15. Cross-compile every spike and run it in a simulator in CI
 Today only `spike2_avr` really cross-builds; spikes 1, 3 and 4 are compiled for the

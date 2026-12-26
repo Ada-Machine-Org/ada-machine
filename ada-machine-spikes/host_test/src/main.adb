@@ -26,6 +26,7 @@ with Mock_I2C_Target, Mock_RNG, Mock_Clock;
 with Time_RNG_Target;
 with Delay_Checks;
 with Claim_Checks;
+with Interface_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -259,6 +260,16 @@ begin
    begin
       Claim_Checks.Run (Claims_Ok);
       if not Claims_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  Peripherals with several interfaces (TODO.md #14, README §8.6).
+   declare
+      Interfaces_Ok : Boolean;
+   begin
+      Interface_Checks.Run (Interfaces_Ok);
+      if not Interfaces_Ok then
          Failed := True;
       end if;
    end;

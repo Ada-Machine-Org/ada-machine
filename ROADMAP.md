@@ -28,7 +28,16 @@ Part of the [Ada Machine concept document](README.md), Draft 0.5. Section number
 
     Contention is exercised in `host_test` (two drivers, one mock bus). No spike has a second device on a real bus yet.
 
-13. Multi-interface peripherals (§8.6): verify against the PL022 TRM (or the RP2040 datasheet) how Microwire uses the Tx/Rx FIFOs, i.e. whether a Microwire data-phase signature is a variant of `Generic_Master` or genuinely distinct — the survey only established that Microwire is half-duplex with a control phase, not its FIFO behavior; whether `Disable`/`Is_Idle` really are shared on the parent for every target (AVR TXC vs. SSP BSY semantics differ); which datasheet constraints apply when changing the mode-select bits (does AVR require TX/RX disabled?); whether raw dual/quad becomes a `Config` field or waits for the command-oriented signature.
+13. Multi-interface peripherals (§8.6).
+
+    Answered (`TODO.md` #14):
+    - Microwire is its own signature, not a `Generic_Master` variant. Per the RP2040 datasheet, the PL022 sends a fixed 8-bit control word, receives nothing meanwhile, and gets one 4–16-bit RX entry per control word after a fixed one-clock wait state (§8.6).
+    - On AVR, `Is_Idle` is shared on the parent. It is built from TXC0, which the data phases clear when they start a frame. TXC0 has a gap: it is only set by a completed frame, so a freshly enabled, still unused interface reads "not idle".
+
+    Still open:
+    - whether SSP-style BSY semantics fit the same parent shape;
+    - whether AVR requires TX/RX disabled before changing UMSEL. The MSPIM initialization order used follows the datasheet's example as remembered; neither point was checked against the datasheet text, which was not reachable;
+    - whether raw dual/quad becomes a `Config` field.
 
 
 **Roadmap sketch**
