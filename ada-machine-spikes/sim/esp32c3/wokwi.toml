@@ -1,0 +1,17 @@
+# Wokwi project for the ESP32-C3 simulation of spike3_esp (TODO.md #15 Step 3).
+# `make run` here copies the test-mode image and ELF to firmware/ and runs both
+# cases; docs: https://docs.wokwi.com/vscode/project-config,
+# https://docs.wokwi.com/vscode/esp-idf
+[wokwi]
+version = 1
+# One merged flash image (bootloader + partition table + application, from
+# `idf.py merge-bin`), what the ESP32 simulator documentation recommends for
+# custom firmware; it is loaded at flash offset 0.
+firmware = 'firmware/spike3_esp.merged.bin'
+elf = 'firmware/spike3_esp.elf'
+
+# Custom chip: part type "chip-bme280" in diagram.json. The pinout JSON is
+# the file next to the binary, bme280.chip.json.
+[[chip]]
+name = 'bme280'
+binary = 'bme280.chip.wasm'

@@ -83,8 +83,8 @@ jobs:
           cache: false
 
       # spike1_pico_board, spike4_g474_board, spike2_avr (both bus variants)
-      # link real ELFs; esp32c3_pac/_hal are only compiled for RISC-V
-      # (spike3_esp is not linked, runtime pending, see TODO.md #15).
+      # link real ELFs; esp32c3_pac/_hal are only compiled for RISC-V here
+      # (spike3_esp links on ESP-IDF, in the cross-esp32c3 job below).
       - name: Cross-build all targets
         run: make cross ALR="alr -n"
         working-directory: ada-machine-spikes
@@ -134,6 +134,87 @@ jobs:
           path: |
             ada-machine-spikes/spike2_avr/bin/spi/test/spike2_avr
             ada-machine-spikes/spike2_avr/bin/i2c/test/spike2_avr
+          if-no-files-found: error
+
+  # TODO.md #15 Step 1: the real ESP32-C3 build of spike3_esp. The Ada part
+  # (spike3_esp_board, an Alire crate on espidf_gnat_runtime) is linked into an
+  # ESP-IDF 6.x image, so the job runs in Espressif's official container,
+  # pinned to the tag the build was verified with (v6.1, IDF v6.1.0) and its
+  # digest. The container image brings IDF, its toolchains and Python
+  # environment (about 4 GB, pulled per run, not cached); Alire and the GNAT
+  # toolchains (gnat_riscv64_elf 16.1.0 for the Ada code, a native GNAT 16 for
+  # the runtime generator a0b-runtime) are fetched by Alire and cached like in
+  # the cross job, under their own key. Steps run as root in the container;
+  # setup-alire's unpacking needs `unzip`, which the image may lack.
+  cross-esp32c3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: espressif/idf:v6.1@sha256:81893c71bb5e570088901f21def8684c25cd2a9020281bd01b843a7655edb18c
+    steps:
+      - name: Install unzip (for setup-alire)
+        run: >-
+          apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update &&
+          apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30
+          install -y --no-install-recommends unzip
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Cache Alire toolchains and crates
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.local/share/alire
+            ~/.cache/alire
+            ~/.alire
+          key: alire-esp32c3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/alire.toml') }}
+          restore-keys: |
+            alire-esp32c3-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install Alire
+        uses: alire-project/setup-alire@v6
+        with:
+          cache: false
+
+      # The IDF environment (export.sh) is not active in a container job's
+      # steps: source it per step. fetch-crates.sh fetches the pinned runtime
+      # sources, the Makefile builds a0b-runtime and runs idf.py.
+      - name: Build the ESP32-C3 image
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          make cross-esp32c3 ALR="alr -n"
+        working-directory: ada-machine-spikes
+
+      # ADA_MACHINE_TEST_MODE=on: runs a few measurement cycles, writes the
+      # verdict line to the console UART and suspends the task, for the
+      # simulator job. Separate build/test dir, the image above is untouched.
+      - name: Build the test-mode image
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          make cross-test-esp32c3 ALR="alr -n"
+        working-directory: ada-machine-spikes
+
+      - name: Upload spike3_esp (ESP32-C3) image and ELF
+        uses: actions/upload-artifact@v7
+        with:
+          name: spike3_esp-esp32c3-image
+          path: |
+            ada-machine-spikes/spike3_esp_board/build/merged-binary.bin
+            ada-machine-spikes/spike3_esp_board/build/spike3_esp.elf
+          if-no-files-found: error
+
+      # Uploaded with two paths in one directory: the artifact root holds
+      # merged-binary.bin and spike3_esp.elf.
+      - name: Upload spike3_esp (ESP32-C3) test-mode image and ELF
+        uses: actions/upload-artifact@v7
+        with:
+          name: spike3_esp-esp32c3-testmode-image
+          path: |
+            ada-machine-spikes/spike3_esp_board/build/test/merged-binary.bin
+            ada-machine-spikes/spike3_esp_board/build/test/spike3_esp.elf
           if-no-files-found: error
 
   # TODO.md #15 Step 3: run the spike2_avr test-mode ELFs from the cross job
@@ -272,4 +353,70 @@ jobs:
         with:
           name: spike1_pico-wokwi-logs
           path: ada-machine-spikes/sim/rp2040/logs
+          if-no-files-found: warn
+
+  # TODO.md #15 Step 3: run the spike3_esp (ESP32-C3) test-mode image from the
+  # cross-esp32c3 job in Wokwi's hosted simulator against a custom BME280 SPI
+  # chip (ada-machine-spikes/sim/esp32c3). Same token handling and wokwi-cli pin
+  # as sim-rp2040 (see the comments there).
+  sim-esp32c3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: cross-esp32c3
+    env:
+      HAVE_WOKWI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN != '' }}
+      WOKWI_CLI_VERSION: v0.28.1
+      # SHA-256 of that release's wokwi-cli-linuxstatic-x64, as GitHub's
+      # release asset digest reports it; bump both together.
+      WOKWI_CLI_SHA256: 869f194ee473257c6112ed58d786376527769020056320b0a49a37d9e7d3bdd7
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Note when the simulation is skipped
+        if: env.HAVE_WOKWI_TOKEN != 'true'
+        run: >-
+          echo "::notice title=sim-esp32c3 skipped::WOKWI_CLI_TOKEN is not
+          available (fork, PR from a fork, or secret not configured): the
+          chip is compiled and unit-tested, the Wokwi simulation is not run."
+
+      - name: Install wokwi-cli
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 --connect-timeout 30 -o "$RUNNER_TEMP/bin/wokwi-cli" \
+            "https://github.com/wokwi/wokwi-cli/releases/download/${WOKWI_CLI_VERSION}/wokwi-cli-linuxstatic-x64"
+          echo "${WOKWI_CLI_SHA256}  $RUNNER_TEMP/bin/wokwi-cli" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/wokwi-cli"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # Needs no token: fetches wasi-sdk and wokwi-api.h on first use.
+      - name: Compile the BME280 chip to WASM
+        run: make -C ada-machine-spikes/sim/esp32c3 chip
+
+      - name: Unit-test the BME280 chip's register logic on the host
+        run: make -C ada-machine-spikes/sim/esp32c3 test-chip
+
+      # The artifact root holds merged-binary.bin and spike3_esp.elf.
+      - name: Download the spike3_esp test-mode image
+        if: env.HAVE_WOKWI_TOKEN == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: spike3_esp-esp32c3-testmode-image
+          path: image
+
+      - name: Run the two simulation cases in Wokwi
+        if: env.HAVE_WOKWI_TOKEN == 'true'
+        run: >-
+          make -C ada-machine-spikes/sim/esp32c3 run
+          IMAGE="$GITHUB_WORKSPACE/image/merged-binary.bin"
+          ELF="$GITHUB_WORKSPACE/image/spike3_esp.elf"
+        env:
+          WOKWI_CLI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN }}
+
+      - name: Upload the captured serial logs
+        if: always() && env.HAVE_WOKWI_TOKEN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: spike3_esp-wokwi-logs
+          path: ada-machine-spikes/sim/esp32c3/logs
           if-no-files-found: warn

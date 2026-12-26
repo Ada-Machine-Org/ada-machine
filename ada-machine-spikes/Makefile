@@ -65,8 +65,8 @@
 #   spike1_pico_board  RP2040, light_rp2040 + gnat_arm_elf -> ELF (with boot2)
 #   spike2_avr (SPI and I2C)  ATmega328P, avrada_rts + gnat_avr_elf -> ELF
 #   esp32c3_hal_check  esp32c3_pac/_hal compiled (NOT linked) for RISC-V with
-#                      gnat_riscv64_elf; spike3_esp itself is not linked, its
-#                      runtime is pending (TODO.md #15)
+#                      gnat_riscv64_elf. spike3_esp is not part of `cross`: it
+#                      links on ESP-IDF, see `make cross-esp32c3` below
 # The board crates reuse the host spike's sources (Source_Dirs) and only add
 # the runtime wiring; the host crates stay the native stand-ins built by `all`.
 # Note the cross builds share the imported crates' obj/ dirs with the host
@@ -84,6 +84,17 @@
 # has no test mode (no UART in stm32g474_hal, no sensor). `make test` also
 # runs the log-decoder self-test (tools/).
 #
+# ESP32-C3 (TODO.md #15 Step 1): spike3_esp_board is an ESP-IDF project whose Ada
+# part (an Alire crate on espidf_gnat_runtime, Jorvik on FreeRTOS) is linked into
+# the IDF image, so it needs an ESP-IDF 6.x environment (`. export.sh`, idf.py
+# on PATH; the build was verified with v6.1) and gnat_riscv64_elf 16.x, which
+# Alire fetches. `make cross-esp32c3` builds the normal image,
+# `make cross-test-esp32c3` the test-mode one (ADA_MACHINE_TEST_MODE=on); both
+# also produce the merged flash image (build/merged-binary.bin,
+# build/test/merged-binary.bin) the Wokwi simulation loads. Not part of `cross`
+# because of the IDF requirement; the CI cross-esp32c3 job runs it in
+# Espressif's container. See spike3_esp_board/README.md.
+#
 # Simulators (TODO.md #15 Step 3): `make sim-avr` runs spike2_avr's test-mode
 # ELFs (SPI and I2C, built by cross-test-avr) in simavr against a simulated
 # BME280 -- good and wrong-chip-id sensor, four cases -- via sim/avr/. It
@@ -97,6 +108,9 @@
 # and a Wokwi CI token in the WOKWI_CLI_TOKEN environment variable (never put
 # it in a file); without the token it fails at once with a message. The chip
 # compiles and unit-tests without the token: `make -C sim/rp2040 chip test-chip`.
+# `make sim-esp32c3` is the same for spike3_esp (ESP32-C3, BME280 over SPI with
+# GDMA) via sim/esp32c3/, needing the same token and wokwi-cli, plus the IDF
+# environment of cross-test-esp32c3.
 #
 # Usage:
 #   make             build every crate, report a pass/fail summary
@@ -104,6 +118,9 @@
 #   make cross-test  cross-build the test-mode variants (see above)
 #   make sim-avr     run spike2_avr's test-mode ELFs in simavr (4 cases)
 #   make sim-rp2040  run spike1_pico's test-mode ELF in Wokwi (2 cases, token)
+#   make cross-esp32c3       build spike3_esp's ESP-IDF image (needs IDF 6.x)
+#   make cross-test-esp32c3  the test-mode image
+#   make sim-esp32c3 run spike3_esp's test-mode image in Wokwi (2 cases, token)
 #   make <crate>     build just that one crate, e.g. `make bme280`
 #   make gnatprove   run GNATprove on every crate, report a summary
 #   make test        build and run host_test
@@ -152,7 +169,8 @@ BOARD_CRATES := \
 # between proof runs. Pass -f manually if you ever need a from-scratch re-proof.
 GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 
-.PHONY: all cross cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rp2040 check-wokwi-token test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
+.PHONY: all cross cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rp2040 check-wokwi-token \
+        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
 
@@ -228,12 +246,31 @@ sim-avr-diag: cross-test-avr
 # build; sim/rp2040/Makefile checks it again for direct use.
 check-wokwi-token:
 	@if [ -z "$$WOKWI_CLI_TOKEN" ]; then \
-		echo "sim-rp2040: WOKWI_CLI_TOKEN is not set (create one at https://wokwi.com/dashboard/ci and export it)"; \
+		echo "WOKWI_CLI_TOKEN is not set (create one at https://wokwi.com/dashboard/ci and export it)"; \
 		exit 1; \
 	fi
 
 sim-rp2040: check-wokwi-token cross-test-rp2040
 	$(MAKE) -C sim/rp2040 run
+
+# ESP32-C3 / ESP-IDF build of spike3_esp (see the header). IDF_PY is the idf.py
+# command; the IDF environment must be active. fetch-crates.sh fetches the
+# pinned runtime sources, a0b-runtime (the runtime generator) is built once.
+IDF_PY ?= idf.py
+
+esp32c3-prepare:
+	@command -v $(IDF_PY) >/dev/null || { echo "esp32c3: $(IDF_PY) not found: activate ESP-IDF 6.x first (. \$$IDF_PATH/export.sh)"; exit 1; }
+	cd spike3_esp_board && ./fetch-crates.sh
+	$(ALR) -C spike3_esp_board/crates/a0b-tools build
+
+cross-esp32c3: esp32c3-prepare
+	cd spike3_esp_board && ALR="$(ALR)" $(IDF_PY) -DIDF_TARGET=esp32c3 build merge-bin
+
+cross-test-esp32c3: esp32c3-prepare
+	cd spike3_esp_board && ALR="$(ALR)" $(IDF_PY) -B build/test -DIDF_TARGET=esp32c3 -DADA_MACHINE_TEST_MODE=on build merge-bin
+
+sim-esp32c3: check-wokwi-token cross-test-esp32c3
+	$(MAKE) -C sim/esp32c3 run
 
 list:
 	@for c in $(CRATES); do echo "$$c"; done

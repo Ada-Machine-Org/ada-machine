@@ -1,0 +1,5 @@
+{
+  "name": "BME280 SPI (Ada Machine test model)",
+  "author": "Ada Machine",
+  "pins": ["VCC", "GND", "SCK", "MOSI", "MISO", "CS"]
+}
