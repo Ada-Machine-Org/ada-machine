@@ -17,7 +17,16 @@ Part of the [Ada Machine concept document](README.md), Draft 0.5. Section number
 9. Log event interning (§14.2): how to assemble the host-side rendering table for [defmt](GLOSSARY.md#g-defmt)-style deferred formatting without proc macros — convention (enum + comment pragma harvested by a tool), a `boardgen` sibling, or plain per-crate event documentation? Also: wire format of `Machine.Log.Arg` (single scalar vs. fixed tuple vs. per-event record).
 10. svd2ada gap analysis (§9): which of the required capabilities (array folding, `Volatile_Full_Access`/`Object_Size` steering, plain-word views, SPARK aspects from SVD access attributes, vendor-extension annotations) exist today, which to upstream, and whether an svdtools-equivalent patch tool must be written for the Ada pipeline or [svdtools](https://github.com/rust-embedded/svdtools) itself can be reused as-is (it is generator-agnostic — it patches SVD, not Rust). Note the existing `<name>.svd2ada` helper-file hook as the natural attachment point for annotations.
 11. Remote register maps (§15.4): schema for the bus-binding annotation (I2C/SPI, address encoding, auto-increment, endianness per register); whether `--unlocated` becomes an svd2ada mode or a separate back-end sharing its SVD front end; interaction of generated `Modify` shadows with SPARK state abstraction.
-12. Bus claims (§8.5): exact contents of the common `Machine.I2C.Config`/`Machine.SPI.Config` records; whether the async grant completion needs a queue depth or just a single pending waiter; `Try_Acquire` shape for ISR callers; priority-ceiling policy of the tasking arbiter under Jorvik. No spike exercises contention yet — an I²C bus with two drivers (or spike 3 with a second SPI device) is the proving ground.
+12. Bus claims (§8.5). Settled by the blocking arbiter (`TODO.md` #13):
+    - `Machine.I2C.Config` is the bus speed (standard/fast/fast-plus).
+    - `Machine.SPI.Config` is the mode 0–3, a clock upper bound in Hz and the bit order.
+    - `Try_Acquire` has the same profile as `Acquire` and reports `Busy` at once.
+
+    Still open:
+    - whether the async grant completion needs a queue depth or just a single pending waiter;
+    - the priority-ceiling policy of the tasking arbiter under Jorvik.
+
+    Contention is exercised in `host_test` (two drivers, one mock bus). No spike has a second device on a real bus yet.
 
 13. Multi-interface peripherals (§8.6): verify against the PL022 TRM (or the RP2040 datasheet) how Microwire uses the Tx/Rx FIFOs, i.e. whether a Microwire data-phase signature is a variant of `Generic_Master` or genuinely distinct — the survey only established that Microwire is half-duplex with a control phase, not its FIFO behavior; whether `Disable`/`Is_Idle` really are shared on the parent for every target (AVR TXC vs. SSP BSY semantics differ); which datasheet constraints apply when changing the mode-select bits (does AVR require TX/RX disabled?); whether raw dual/quad becomes a `Config` field or waits for the command-oriented signature.
 

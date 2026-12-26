@@ -353,14 +353,20 @@ Protected objects wrapping the event plumbing: interrupt handlers as protected p
 ```ada
 generic
    type Config is private;                   --  e.g. Machine.I2C.Config (below)
+   type Status_Kind is (<>);                 --  the class's Transaction_Status
    with procedure Acquire (Cfg    : Config;
-                           Status : in out Transaction_Status);
+                           Status : in out Status_Kind);
                                              --  claim the bus; Busy / Timed_Out on failure
+   with procedure Try_Acquire (Cfg    : Config;
+                               Status : in out Status_Kind);
+                                             --  never waits: Busy at once (rule 3)
    with procedure Release;                   --  teardown (§7.1 rule 8): no status, never skipped
 package Machine.Generic_Bus_Claim is end;
 ```
 
-- `machine_blocking`: a flag guarded by the critical section; `Acquire` spins up to the caller's timeout, then reports `Timed_Out`.
+`Status_Kind` is there because I²C and SPI each have their own `Transaction_Status`; the arbiter is told which values mean `Ok`, `Busy` and `Timed_Out`.
+
+- `machine_blocking` (`Machine.Blocking.Bus_Claim`): a flag guarded by the critical section; `Acquire` spins up to the arbiter's `Timeout_Ms`, then reports `Timed_Out` (a timeout of 0 reports `Busy` at once). Its nested `Generic_Device_Claim (Device_Config)` binds one device's `Config` and yields exactly the `Acquire (Status)`/`Release` pair a driver takes as formals; it also offers `Try_Acquire (Status)` for a driver that runs in interrupt context.
 - `machine_async`: the flag plus a *grant* completion, delivered through a generic formal procedure like every other completion (§8.2); no access types.
 - `machine_tasking`: a protected object (§8.3).
 - `Busy` is added to `Transaction_Status` beside `Timed_Out`, **not** to the L2 `Bus_Status` — L2 cannot observe contention.
@@ -375,6 +381,8 @@ generic
 package BME280 is …
 ```
 
+**Where the claim sits for register-map drivers.** A driver written against `Machine.Regmap.Generic_Device` (§15.4), such as BME280, never sees the bus, so the formals go one level down, onto `Generic_I2C_Binding`/`Generic_SPI_Binding`. Each register access is then one claim: `Acquire`, assert CS, transfer, deassert CS, `Release`. That is enough whenever every access stands alone. For I²C the register pointer travels in the same repeated-start transaction as the data; for SPI it travels in the same CS frame. A driver whose multi-access sequence must not be split takes the formals itself, and its binding gets none. Taking them in both places would be a recursive claim (rule 2).
+
 An application with one device per bus wires nothing and pays zero bytes — the AVR case. Whether a bus *can* safely be shared is a system question (device addresses, speed grades, voltage levels, SPI modes), so it is answered at the application or board level: the application (or the L6 description, §13) instantiates **one arbiter per bus** — D7's one-package-per-instance — and passes the same `Acquire`/`Release` to every driver on that bus. Nothing about sharing is hard-coded in a driver.
 
 **Common configuration.** Devices on one bus often need different settings, so the class packages offer a small, shared `Config` vocabulary for the *most common* settings only — `Machine.I2C.Config` (bus speed: standard/fast/fast-plus) and `Machine.SPI.Config` (mode 0–3, clock rate, bit order). `Acquire` takes the `Config` the driver needs; the arbiter re-applies it only when it differs from the active one. Anything more exotic stays native L2 configuration (D8) — the shared record is a convenience for the usual case, not a configuration abstraction. For I²C a single speed per bus is the norm, so the board description usually fixes it and `Config` merely asserts agreement; for SPI it is genuinely per-device.
@@ -385,7 +393,7 @@ An application with one device per bus wires nothing and pays zero bytes — the
 1. **Chip-select needs no claim.** A CS GPIO belongs to exactly one driver and cannot be shared; only the bus is contended. A driver acquires the bus *before* asserting its own CS and releases it after deasserting.
 2. **Non-recursive.** Acquiring a bus already held by the caller is a contract violation, not a nested count (SPARK-checked through the ghost `Held` below).
 3. **ISR callers cannot wait.** From interrupt context only a `Try_Acquire` form (immediate `Busy`) is offered, mirroring the never-block rule for L2.
-4. **Provable release.** As with `In_Critical` in `machine_async`, each arbiter exposes a ghost `Held`; every driver transaction carries `Post => not Held`, so "released on every path" is a proof obligation rather than a convention.
+4. **Provable release.** As with `In_Critical` in `machine_async`, each arbiter exposes a ghost `Held` (`Post => not Held` on `Release`), and each claimant keeps its own ghost twin (`Claimed` in the regmap bindings). Every access carries `Post => not Claimed`, so "released on every path" is a proof obligation rather than a convention. The claimant resets its ghost on entry instead of requiring it, because a `Pre` on `Acquire` would leak into every caller reached through a generic formal chain. As with `In_Critical`, what is proved is the ghost model; the ghost is tied to the real `Acquire`/`Release` calls only by sitting next to them in the source.
 
 ### 8.6 Peripherals with several interfaces
 

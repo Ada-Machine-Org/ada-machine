@@ -639,42 +639,95 @@ latent break.
       itself, to be ordinary prover-timing flakiness inherent to that already-accepted
       residual bucket, not something this change introduced).
 
-### 13. Bus claims for shared buses (README §8.5, D20)
+### 13. Bus claims for shared buses (README §8.5, D20) — blocking model DONE
 README §8.5 adds exclusive bus tenure ("bus claim") as an L3 concern: a
 `Machine.Generic_Bus_Claim` signature, per-execution-model arbiters, `Acquire`/`Release`
-as `is null` driver formals, and common `Config` records. Nothing is implemented, and
-**no spike exercises contention** -- every spike has exactly one device per bus, so the
-design is unvalidated (same one-data-point bar as #1 and #11). Ties into #2 (the arbiter
-reuses `Machine.Generic_Critical_Section`) and #12 (`Generic_SPI_Binding`/the I²C
+as `is null` driver formals, and common `Config` records. Every spike has exactly one
+device per bus, so contention is exercised in `host_test` only. Ties into #2 (the arbiter
+uses `Machine.Generic_Critical_Section`) and #12 (`Generic_SPI_Binding`/the I²C
 binding are where a driver's transfers get bracketed).
 
-- [ ] Add `Busy` to `Machine.I2C.Transaction_Status` / `Machine.SPI.Transaction_Status`
-      (beside `Timed_Out`; **not** to the L2 `Bus_Status`), and the minimal
-      `Machine.I2C.Config` (speed) / `Machine.SPI.Config` (mode, clock, bit order)
-      records. Settle the record contents (README §19 open question 12) before
-      freezing.
-- [ ] Add `machine/src/machine-generic_bus_claim.ads` (formals: `Config`, `Acquire
-      (Cfg, Status : in out)`, `Release`, plus an ISR-safe `Try_Acquire` form).
-- [ ] Implement the arbiter in `machine_blocking` first (critical-section-guarded flag,
-      timeout → `Timed_Out`, non-recursive), with the ghost `Held` and `Post => not
-      Held` on its operations, in the style of #2's `In_Critical`; verify with
-      GNATprove. Then `machine_async` (grant completion via generic formal procedure)
-      and `machine_tasking` (protected object) once the blocking shape is settled.
-- [ ] Thread `Acquire`/`Release` (defaulted `is null`, README §14.1) through `bme280`
-      and the `machine_regmap` bindings, with `Acquire` ordered before CS assertion
-      and `Release` after deassertion (CS itself needs no claim). Confirm the
-      single-device AVR build is byte-identical to today's (null formals fold away).
-- [ ] Prove it under contention: add a `host_test` case with two drivers (e.g. two
-      scripted mock devices, or `bme280` plus `time_rng_target`'s register file) on
-      one mock I²C bus; assert no interleaving, `Busy`/`Timed_Out` on a held bus, and
-      `Release` running after a failed transaction (§7.1 rule 8). Optionally a real
-      second device on a spike's I²C bus.
+- [x] `Busy` added to `Machine.I2C.Transaction_Status` / `Machine.SPI.Transaction_Status`
+      (right after `Timed_Out`; **not** to the L2 `Bus_Status`), and also to
+      `Machine.Regmap.Access_Status` and `BME280.Device_Status` (both appended last,
+      so existing `'Pos` verdict/blink codes are unchanged; BME280 log event
+      `0x0004`, known to `tools/decode_log.py`). Config records settled (README §19
+      Q12): `Machine.I2C.Config` = `Speed` (standard/fast/fast-plus);
+      `Machine.SPI.Config` = `Mode` 0–3, `Clock_Hz` (an upper bound) and `Order`
+      (MSB/LSB first).
+- [x] `machine/src/machine-generic_bus_claim.ads`: formals `Config`, `Status_Kind`
+      (the class's `Transaction_Status`, since I²C and SPI each have their own),
+      `Acquire (Cfg, Status : in out)`, `Try_Acquire` (same profile, `Busy` at once:
+      the ISR form) and `Release`.
+- [x] `Machine.Blocking.Bus_Claim` (crate `machine_blocking`):
+      - The claim is a volatile flag, test-and-set under the critical section.
+      - `Acquire` spins up to the generic `Timeout_Ms`, then reports `Timed_Out`;
+        a timeout of 0 reports `Busy` at once.
+      - The arbiter remembers the active `Config` (starting at `Initial_Config`) and
+        calls the `Apply` formal only when it changes.
+      - Ghost `Held`, with `Post => not Held` on `Release`.
+      - Nested `Generic_Device_Claim (Device_Config)` gives the per-device
+        `Acquire (Status)`/`Try_Acquire (Status)`/`Release` that drivers take as
+        formals.
+      - Self-check `As_Signature` instantiates `Generic_Bus_Claim`.
+      - No `Pre => not Held` on `Acquire`: it would leak into every caller reached
+        through a generic formal chain, the same trap `Machine.Async.SPI` documents
+        for `In_Critical`. Non-recursion is proved on the claimant's side instead
+        (next item).
+- [ ] `machine_async` (grant completion via generic formal procedure; queue depth
+      still open, README §19 Q12) and `machine_tasking` (protected object; Jorvik
+      ceiling policy still open). The blocking shape is now settled.
+- [x] Claims threaded through the `machine_regmap` bindings, **not** through `bme280`
+      (deviation from the original plan, recorded in README §8.5):
+      - Every register access stands alone: for I²C the register pointer travels in
+        the same repeated-start transaction; for SPI in the same CS frame. So one
+        claim per access in the binding is enough, and BME280 never sees the bus.
+      - Claiming in both the driver and the binding would be a recursive claim
+        (rule 2). A future driver whose multi-access sequence must not be split takes
+        the formals itself, and its binding gets none.
+      - Order: `Acquire` → CS assert → transfer → CS deassert → `Release`. `Release`
+        runs on the error path too.
+      - Ghost `Claimed` in each binding, reset on entry. `Post => not Claimed` is
+        proved for every instance, `host_test`'s real arbiter included.
+- [x] Single-device AVR build: no instruction for the claim remains in the callers
+      (checked in the disassembly: no call to the `null` actuals; `write_reg`'s and
+      `read_regs`' only code differences are the new `Busy` arm of `To_Access`).
+      **Not byte-identical**, for two reasons that are not the claim itself:
+      - The `Busy` mapping costs +6/+8 B in the binding, +12 B in `BME280.Fail` and
+        a 2 B `Ev_Busy` constant.
+      - The two `null` actuals remain as never-called 2 B `ret` bodies; there is no
+        section GC in this build.
+
+      Totals: SPI +30 B `.text`/+2 B `.data` (6938 → 6968), I²C +34 B/+2 B
+      (7576 → 7610).
+- [x] `host_test` contention case (`shared_bus.ads`, `claim_checks.adb`, mocks
+      `mock_i2c_bus`, `mock_critical`, `ticking_clock`):
+      - Setup: BME280 (400 kHz) and a second register-file device (100 kHz) on one
+        mock I²C bus behind one arbiter.
+      - The trace shows claims never overlap, every transfer runs inside its own
+        device's claim at that device's speed, and `Apply` runs exactly on a speed
+        change.
+      - A bus held by an "ISR" gives `Timed_Out` (blocking path; BME280 too) and
+        `Busy` (`Try_Acquire`-wired binding, second `Try_Acquire`).
+      - An injected NACK still releases the bus, and the other driver carries on
+        (§7.1 rule 8).
+      - A pending error skips the claim altogether.
+      - A deliberately broken binding that skips `Release` on failure is caught.
+      - Honest limit: single-threaded, so "no interleaving" is shown by the trace,
+        not by real concurrency. No spike has a second device on a real bus yet.
 - [ ] `boardgen` (§13) is not spiked, so the `shared = true` bus declaration is design
       only; record it there when `boardgen` is prototyped.
 - **Done when:** two drivers share one bus through one arbiter in `host_test` with
       the exclusion and fail-clean-release properties asserted, the arbiter's ghost
       postconditions are proved with no new residual, and the single-device AVR
-      build is unchanged.
+      build is unchanged. **Blocking model done**:
+      - `make test` passes.
+      - `make gnatprove` exits 0 for all 22 crates. Compared with CI run 51992312805,
+        the only additional residuals are the already-accepted BME280 Bosch-arithmetic
+        bucket repeated for the new BME280 instance in `shared_bus.ads`.
+      - The AVR build is "claim-free" rather than byte-identical, see above.
+
+      Open: the async and tasking arbiters.
 
 ### 14. Peripherals with several interfaces (README §6.1, §6.3, §8.6, D21)
 README §8.6 specifies how a peripheral that supports several interfaces (USART as UART,

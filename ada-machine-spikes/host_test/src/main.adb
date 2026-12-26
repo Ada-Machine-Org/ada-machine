@@ -25,6 +25,7 @@ with Machine.I2C.Generic_Target, Machine.RNG.Generic_Source, Machine.Generic_Clo
 with Mock_I2C_Target, Mock_RNG, Mock_Clock;
 with Time_RNG_Target;
 with Delay_Checks;
+with Claim_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -248,6 +249,16 @@ begin
    begin
       Delay_Checks.Run (Delays_Ok);
       if not Delays_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  Bus claims (TODO.md #13, README §8.5): two drivers sharing one bus.
+   declare
+      Claims_Ok : Boolean;
+   begin
+      Claim_Checks.Run (Claims_Ok);
+      if not Claims_Ok then
          Failed := True;
       end if;
    end;
