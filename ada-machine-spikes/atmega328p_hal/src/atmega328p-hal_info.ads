@@ -10,8 +10,8 @@ package ATmega328P.HAL_Info
 is
    Provided : constant Machine.HAL_Info.Descriptor :=
      (Has_GPIO       => True,
-      Has_UART       => True,
-      Has_SPI        => True,
+      Has_UART       => True,   --  USART0.UART (no modem lines on this chip)
+      Has_SPI        => True,   --  SPI, and USART0.MSPIM as a second master
       Has_I2C        => True,   --  TWI, added in TODO #1 (was the B.4/C.4 open point)
       Has_Clock      => True,
       Has_Delays     => True,   --  native calibrated busy-wait (ATmega328P.Delays)

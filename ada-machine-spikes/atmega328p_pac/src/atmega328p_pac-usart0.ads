@@ -34,6 +34,9 @@ is
    UCSR0A_DOR0  : constant := 2#1# * 2**3;   --  bit 3: data overrun
    UCSR0A_FE0   : constant := 2#1# * 2**4;   --  bit 4: framing error
    UCSR0A_UDRE0 : constant := 2#1# * 2**5;   --  bit 5: UDR0 empty (Is_Tx_Ready)
+   UCSR0A_TXC0  : constant := 2#1# * 2**6;   --  bit 6: TX complete: shifter
+                                              --  and UDR0 empty; cleared by
+                                              --  writing a one (Is_Idle)
    UCSR0A_RXC0  : constant := 2#1# * 2**7;   --  bit 7: RX complete (Is_Rx_Ready)
 
    UCSR0B_TXEN0 : constant := 2#1# * 2**3;   --  bit 3: transmitter enable
@@ -42,4 +45,13 @@ is
    UCSR0C_UCSZ00   : constant := 2#1# * 2**1;  --  bit 1: char size bit 0
    UCSR0C_UCSZ01   : constant := 2#1# * 2**2;  --  bit 2: char size bit 1
                                                 --  (UCSZ01:00 = 11 -> 8 data bits)
+   UCSR0C_UMSEL00  : constant := 2#1# * 2**6;  --  bit 6: mode select bit 0
+   UCSR0C_UMSEL01  : constant := 2#1# * 2**7;  --  bit 7: mode select bit 1
+   UCSR0C_UMSEL    : constant := UCSR0C_UMSEL01 + UCSR0C_UMSEL00;
+                                                --  00 async UART, 11 MSPIM
+
+   --  Master SPI mode (UMSEL01:00 = 11) reuses bits 2:0 of UCSR0C:
+   UCSR0C_UCPOL0   : constant := 2#1# * 2**0;  --  bit 0: clock polarity
+   UCSR0C_UCPHA0   : constant := 2#1# * 2**1;  --  bit 1: clock phase (was UCSZ00)
+   UCSR0C_UDORD0   : constant := 2#1# * 2**2;  --  bit 2: 1 = LSB first (was UCSZ01)
 end ATmega328P_PAC.USART0;

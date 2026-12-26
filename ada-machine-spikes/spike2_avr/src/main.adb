@@ -12,6 +12,7 @@
 --  ordinary code regardless.
 with Machine.Log;
 with AVR_Board;
+with ATmega328P.USART0;
 with Test_Run;
 
 procedure Main
@@ -28,6 +29,12 @@ is
    Status : AVR_Board.Env_Sensor.Device_Status := AVR_Board.Env_Sensor.Ok;
    M      : AVR_Board.Env_Sensor.Measurement;
 begin
+   --  Tier A ghost (README §8.6): USART0 is off out of reset, and nothing
+   --  before main touches it. GNATprove assumes no values of package
+   --  state on entry to any subprogram, main included, so the reset state
+   --  is stated here as the environmental fact it is.
+   pragma Assume (ATmega328P.USART0."=" (ATmega328P.USART0.Active,
+                                         ATmega328P.USART0.Off));
    AVR_Board.Setup;
 
    --  Test mode (ADA_MACHINE_TEST_MODE=on): run the measurement cycles,

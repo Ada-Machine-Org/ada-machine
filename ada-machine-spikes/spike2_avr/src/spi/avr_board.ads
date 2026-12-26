@@ -7,7 +7,7 @@ with Machine.SPI.Generic_Master, Machine.GPIO.Generic_Digital_Out,
      Machine.Blocking.Generic_Delays, Machine.Async.SPI,
      Machine.Regmap.Generic_SPI_Binding, Machine.Generic_Critical_Section;
 with Machine.UART.Generic_Port, Machine.Blocking.Log_Sink, Machine.Log;
-with ATmega328P.SPI, ATmega328P.Delays, ATmega328P.GPIO, ATmega328P.USART0,
+with ATmega328P.SPI, ATmega328P.Delays, ATmega328P.GPIO, ATmega328P.USART0.UART,
      ATmega328P.Critical_Section;
 with ATmega328P_PAC.Port_B, ATmega328P_PAC.SPI, ATmega328P_PAC.USART0;
 with BME280;
@@ -67,11 +67,11 @@ is
       Delay_Ms => ATmega328P.Delays.Delay_Ms);
 
    package UART0_Sig is new Machine.UART.Generic_Port  --  conformance check
-     (Frame       => ATmega328P.USART0.Frame,           --  of ATmega328P.USART0
-      Is_Tx_Ready => ATmega328P.USART0.Is_Tx_Ready,
-      Put_Frame   => ATmega328P.USART0.Put_Frame,
-      Is_Rx_Ready => ATmega328P.USART0.Is_Rx_Ready,
-      Get_Frame   => ATmega328P.USART0.Get_Frame);
+     (Frame       => ATmega328P.USART0.UART.Frame,           --  of ATmega328P.USART0.UART
+      Is_Tx_Ready => ATmega328P.USART0.UART.Is_Tx_Ready,
+      Put_Frame   => ATmega328P.USART0.UART.Put_Frame,
+      Is_Rx_Ready => ATmega328P.USART0.UART.Is_Rx_Ready,
+      Get_Frame   => ATmega328P.USART0.UART.Get_Frame);
 
    --  The UART-backed log sink (§10.3/§14.2): a direct blocking drain
    --  over USART0, same choice as spike1_pico (no runtime FIFO here).
@@ -100,7 +100,10 @@ is
    --  main.adb (src/main.adb) calls this and its I2C-variant counterpart
    --  identically.
    procedure Setup
-     with Global => (In_Out => (ATmega328P_PAC.Port_B.DDRB,
+     with Pre    => ATmega328P.USART0."=" (ATmega328P.USART0.Active,
+                                        ATmega328P.USART0.Off),
+          Global => (In_Out => (ATmega328P.USART0.Active,
+                                 ATmega328P_PAC.Port_B.DDRB,
                                  ATmega328P_PAC.Port_B.PORTB,
                                  ATmega328P_PAC.SPI.SPCR),
                      Output => (ATmega328P_PAC.SPI.SPSR, ATmega328P.SPI.State,

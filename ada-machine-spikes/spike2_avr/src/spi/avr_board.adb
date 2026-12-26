@@ -35,7 +35,7 @@ is
       ATmega328P.SPI.Enable ((Divisor => ATmega328P.SPI.Div_16, Mode => 0,
                               MSB_First => True));
       ATmega328P.SPI.Enable_Interrupt;
-      ATmega328P.USART0.Enable ((Baud_Hz => 9_600));
+      ATmega328P.USART0.UART.Enable ((Baud_Hz => 9_600));
       --  Global interrupt enable (D5: the application's decision, not the
       --  runtime's, on this ZFP floor). The HAL's SPARK-visible wrapper
       --  keeps this unit in SPARK.

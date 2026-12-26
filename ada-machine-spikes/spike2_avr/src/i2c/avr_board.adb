@@ -14,7 +14,7 @@ is
    begin
       ATmega328P.I2C.Enable ((Baud_Hz => 100_000));
       ATmega328P.Clock.Enable;
-      ATmega328P.USART0.Enable ((Baud_Hz => 9_600));
+      ATmega328P.USART0.UART.Enable ((Baud_Hz => 9_600));
       --  Global interrupt enable (D5): the Timer0-overflow tick needs it,
       --  even though TWI itself is polled, not interrupt-driven, on this
       --  floor. The HAL's SPARK-visible wrapper keeps this unit in SPARK.

@@ -169,7 +169,7 @@ BOARD_CRATES := \
 # between proof runs. Pass -f manually if you ever need a from-scratch re-proof.
 GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 
-.PHONY: all cross cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rp2040 check-wokwi-token \
+.PHONY: gnatprove-atmega328p_hal-conformance all cross cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rp2040 check-wokwi-token \
         cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
@@ -303,11 +303,19 @@ gnatprove:
 		failed="$$failed spike2_avr-i2c"; \
 	fi; \
 	echo; \
+	echo "==> atmega328p_hal conformance"; \
+	if $(MAKE) gnatprove-atmega328p_hal-conformance; then \
+		echo "==> atmega328p_hal conformance: OK"; \
+	else \
+		echo "==> atmega328p_hal conformance: FAILED"; \
+		failed="$$failed atmega328p_hal-conformance"; \
+	fi; \
+	echo; \
 	if [ -n "$$failed" ]; then \
 		echo "Failed:$$failed"; \
 		exit 1; \
 	fi; \
-	echo "GNATprove ran clean (errors only -- see above for any unproved checks) on $(words $(CRATES)) crates (+ spike2_avr's I2C variant)."
+	echo "GNATprove ran clean (errors only -- see above for any unproved checks) on $(words $(CRATES)) crates (+ spike2_avr's I2C variant, atmega328p_hal's conformance unit)."
 
 # Per-crate GNATprove targets, e.g. `make gnatprove-bme280`.
 $(addprefix gnatprove-,$(CRATES)):
@@ -315,6 +323,11 @@ $(addprefix gnatprove-,$(CRATES)):
 
 gnatprove-spike2_avr-i2c:
 	cd spike2_avr && $(ALR) gnatprove $(GNATPROVE_FLAGS) -XBME280_BUS=I2C
+
+# atmega328p_hal's conformance unit: its signature instantiations, and the
+# proved Tier A interface switch of USART0 (UART -> MSPIM, README §8.6).
+gnatprove-atmega328p_hal-conformance:
+	cd atmega328p_hal && $(ALR) exec -- gnatprove -P tests/conformance.gpr $(GNATPROVE_FLAGS)
 
 # Per-crate targets, e.g. `make bme280`, `make host_test`.
 $(CRATES) $(BOARD_CRATES):

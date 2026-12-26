@@ -9,7 +9,7 @@ with Machine.Generic_Clock;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with ATmega328P.SPI, ATmega328P.GPIO, ATmega328P.I2C, ATmega328P.I2C_Target,
      ATmega328P.Clock,
-     ATmega328P.USART0;
+     ATmega328P.USART0, ATmega328P.USART0.UART, ATmega328P.USART0.MSPIM;
 with ATmega328P_PAC.Port_B;
 
 package Conformance
@@ -48,12 +48,31 @@ is
       Ticks_Per_Second => ATmega328P.Clock.Ticks_Per_Second,
       Now              => ATmega328P.Clock.Now);
 
+   --  USART0, one peripheral with two interfaces (README §8.6): each
+   --  interface child conforms to its own class's signature.
    package UART0_Check is new Machine.UART.Generic_Port
-     (Frame       => ATmega328P.USART0.Frame,
-      Is_Tx_Ready => ATmega328P.USART0.Is_Tx_Ready,
-      Put_Frame   => ATmega328P.USART0.Put_Frame,
-      Is_Rx_Ready => ATmega328P.USART0.Is_Rx_Ready,
-      Get_Frame   => ATmega328P.USART0.Get_Frame);
+     (Frame       => ATmega328P.USART0.UART.Frame,
+      Is_Tx_Ready => ATmega328P.USART0.UART.Is_Tx_Ready,
+      Put_Frame   => ATmega328P.USART0.UART.Put_Frame,
+      Is_Rx_Ready => ATmega328P.USART0.UART.Is_Rx_Ready,
+      Get_Frame   => ATmega328P.USART0.UART.Get_Frame);
+
+   package MSPIM0_Check is new Machine.SPI.Generic_Master
+     (Can_Push => ATmega328P.USART0.MSPIM.Can_Push,
+      Push     => ATmega328P.USART0.MSPIM.Push,
+      Can_Pop  => ATmega328P.USART0.MSPIM.Can_Pop,
+      Pop      => ATmega328P.USART0.MSPIM.Pop);
+
+   --  Tier A switch, proved (README §8.6): the UART is enabled and used,
+   --  torn down, and the same USART0 comes back up as an SPI master.
+   --  GNATprove discharges every Enable precondition on this path;
+   --  dropping the Disable makes MSPIM.Enable's "Active = Off" unprovable
+   --  (checked once by hand, TODO.md #14).
+   procedure Switch_UART_To_MSPIM
+     with Pre    => ATmega328P.USART0."=" (ATmega328P.USART0.Active,
+                                           ATmega328P.USART0.Off),
+          Post   => ATmega328P.USART0."=" (ATmega328P.USART0.Active,
+                                           ATmega328P.USART0.Master_SPI);
 
    procedure CS2_Set (To : Machine.GPIO.Level)
      with Global => (In_Out => ATmega328P_PAC.Port_B.PORTB);
