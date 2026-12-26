@@ -84,7 +84,9 @@ is
 
    procedure Enable (Cfg : Config := (others => <>)) is
       N    : constant Unsigned_32 := Unsigned_32 (Cfg.Divisor - 1);
-      H    : constant Unsigned_32 := N / 2;
+      --  floor ((N + 1) / 2 - 1), as spi_reg.h requires (N / 2 was one too
+      --  high for odd divisors: duty cycle, not frequency).
+      H    : constant Unsigned_32 := (N + 1) / 2 - 1;
       User : Unsigned_32 :=
         SPI_USER_DOUTDIN or SPI_USER_USR_MOSI or SPI_USER_USR_MISO;
    begin
@@ -143,6 +145,30 @@ is
       SPI_DMA_INT_ENA := Ena or SPI_TRANS_DONE;
    end Enable_DMA;
 
+   --  GP-SPI2's configuration registers (SPI_CLOCK, SPI_USER, SPI_MISC,
+   --  SPI_MS_DLEN, SPI_DMA_CONF, ...) are shadowed: a write only takes effect
+   --  once SPI_CMD.UPDATE is set, which the hardware clears when the new
+   --  configuration has been applied (esp-idf's spi_ll_apply_config does the
+   --  same, unbounded; the spin is bounded here so a dead peripheral shows up
+   --  as an error instead of a hang).
+   Update_Spin_Limit : constant := 100_000;
+
+   procedure Apply_Config (Applied : out Boolean)
+     with Global => (Output => ESP32C3_PAC.SPI2.SPI_CMD)
+   is
+      Cmd : Unsigned_32;
+   begin
+      Applied := False;
+      SPI_CMD := SPI_CMD_UPDATE;
+      for I in 1 .. Update_Spin_Limit loop
+         Cmd := SPI_CMD;                       --  read alone (RM 7.1.3(9))
+         if (Cmd and SPI_CMD_UPDATE) = 0 then
+            Applied := True;
+            exit;
+         end if;
+      end loop;
+   end Apply_Config;
+
    ----------------------------------------------------------------------
    --  1. Polled byte-at-a-time data phase.
    --
@@ -164,13 +190,22 @@ is
 
    procedure Push (Data : Machine.Byte;
                    Status : in out Machine.SPI.Bus_Status) is
+      Applied : Boolean;
    begin
       if Status /= Machine.SPI.Ok then
          return;                              --  chained: skip if pending
       end if;
-      Busy        := True;
       SPI_MS_DLEN := 7;                        --  8 bits - 1
       SPI_W0      := Unsigned_32 (Data);
+      --  Latch the shadowed configuration (Enable's clock/mode, this
+      --  length; a DMA transfer may have changed both since) before
+      --  starting, as Start_Transfer does: bounded, see Apply_Config.
+      Apply_Config (Applied);
+      if not Applied then
+         Status := Machine.SPI.Other_Error;
+         return;
+      end if;
+      Busy        := True;
       SPI_CMD     := SPI_CMD_USR;              --  starts the transaction
    end Push;
 
@@ -197,29 +232,6 @@ is
    ----------------------------------------------------------------------
    --  2. Block-transfer DMA path.
 
-   --  GP-SPI2's configuration registers (SPI_CLOCK, SPI_USER, SPI_MISC,
-   --  SPI_MS_DLEN, SPI_DMA_CONF, ...) are shadowed: a write only takes effect
-   --  once SPI_CMD.UPDATE is set, which the hardware clears when the new
-   --  configuration has been applied (esp-idf's spi_ll_apply_config does the
-   --  same, unbounded; the spin is bounded here so a dead peripheral shows up
-   --  as an error instead of a hang).
-   Update_Spin_Limit : constant := 100_000;
-
-   procedure Apply_Config (Applied : out Boolean)
-     with Global => (Output => ESP32C3_PAC.SPI2.SPI_CMD)
-   is
-      Cmd : Unsigned_32;
-   begin
-      Applied := False;
-      SPI_CMD := SPI_CMD_UPDATE;
-      for I in 1 .. Update_Spin_Limit loop
-         Cmd := SPI_CMD;                       --  read alone (RM 7.1.3(9))
-         if (Cmd and SPI_CMD_UPDATE) = 0 then
-            Applied := True;
-            exit;
-         end if;
-      end loop;
-   end Apply_Config;
 
    procedure Start_Transfer (TX     : Byte_Array;
                              Length : Positive;
