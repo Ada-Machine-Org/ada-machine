@@ -152,11 +152,11 @@ jobs:
     container:
       image: espressif/idf:v6.1@sha256:81893c71bb5e570088901f21def8684c25cd2a9020281bd01b843a7655edb18c
     steps:
-      - name: Install unzip (for setup-alire)
+      - name: Install unzip and curl (for the Alire install below)
         run: >-
           apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update &&
           apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30
-          install -y --no-install-recommends unzip
+          install -y --no-install-recommends unzip curl ca-certificates
 
       - name: Checkout
         uses: actions/checkout@v7
@@ -172,10 +172,24 @@ jobs:
           restore-keys: |
             alire-esp32c3-${{ runner.os }}-${{ runner.arch }}-
 
+      # Not alire-project/setup-alire: it is a composite action whose
+      # github.action_path is the host's path, not the container's, so its
+      # node step cannot find lib/main.js inside a job container. Same
+      # Alire release and default toolchain as the action, installed
+      # directly and checked against GitHub's asset digest.
       - name: Install Alire
-        uses: alire-project/setup-alire@v6
-        with:
-          cache: false
+        shell: bash
+        env:
+          ALR_VERSION: 2.1.1
+          ALR_SHA256: 09c66bcd8c35dd4b97b72c3d9b76e44caa6964a2db35aba069f396f00f1f64c7
+        run: |
+          curl -fsSL --retry 3 --connect-timeout 30 -o "$RUNNER_TEMP/alr.zip" \
+            "https://github.com/alire-project/alire/releases/download/v${ALR_VERSION}/alr-${ALR_VERSION}-bin-x86_64-linux.zip"
+          echo "${ALR_SHA256}  $RUNNER_TEMP/alr.zip" | sha256sum -c -
+          mkdir -p "$HOME/.local/alire"
+          unzip -q -o "$RUNNER_TEMP/alr.zip" -d "$HOME/.local/alire"
+          echo "$HOME/.local/alire/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/alire/bin/alr" -n toolchain --select gnat_native gprbuild
 
       # The IDF environment (export.sh) is not active in a container job's
       # steps: source it per step. fetch-crates.sh fetches the pinned runtime
