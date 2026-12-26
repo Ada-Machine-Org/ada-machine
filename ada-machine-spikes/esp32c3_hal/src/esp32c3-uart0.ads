@@ -19,12 +19,15 @@ is
    --  Configuration: ESP32-C3-specific (D8) -- TX/RX pins are the
    --  IOMUX default (U0TXD=GPIO21, U0RXD=GPIO20, §9 rule 1's curation
    --  note in ESP32C3_PAC.UART0), only the baud rate varies.
+   --  The lower bound is what the 40 MHz crystal clock can still divide
+   --  down to: 40 MHz / 256 (SCLK_DIV_NUM) / 4095 (CLKDIV_INT) = 38.2 baud.
    type Config is record
-      Baud_Hz : Positive range 1 .. 3_000_000 := 115_200;
+      Baud_Hz : Positive range 39 .. 3_000_000 := 115_200;
    end record;
 
    procedure Enable  (Cfg : Config := (others => <>))
-     with Global => (Output => (ESP32C3_PAC.UART0.UART_CLKDIV,
+     with Global => (Output => (ESP32C3_PAC.UART0.UART_CLK_CONF,
+                                ESP32C3_PAC.UART0.UART_CLKDIV,
                                 ESP32C3_PAC.UART0.UART_CONF0));
 
    --  Never-blocking data phase (§6.2). Volatile_Function on Is_Tx_Ready/
