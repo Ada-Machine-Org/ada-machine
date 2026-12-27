@@ -1,0 +1,20 @@
+name: docs
+
+# The documents on main refer to each other by section. This checks that
+# every relative link and every fragment in them still has a target.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check relative links and fragments
+        run: python3 tools/check_links.py
