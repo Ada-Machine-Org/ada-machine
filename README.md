@@ -19,9 +19,21 @@ The concept document is split into parts. Section numbers are those of the singl
 | [ARCHITECTURE.md](ARCHITECTURE.md) | What the design is (§4–§16) |
 | [RATIONALE.md](RATIONALE.md) | Why: prior art, alternatives considered, positioning, decision record (§3, §6.7, §7.1, §10.1, §15.1, §17–§18) |
 | [ROADMAP.md](ROADMAP.md) | Open questions and roadmap (§19) |
-| [SPIKES.md](SPIKES.md) | The four spikes (Appendices A–D), with their code in [`ada-machine-spikes/`](ada-machine-spikes/) |
 | [GLOSSARY.md](GLOSSARY.md) | Terms used by all parts |
-| [TODO.md](TODO.md) | Action plan from the review of the spikes |
+| [RTS.md](RTS.md) | Runtimes as a hierarchy of Alire crates: where the boundaries belong |
+| [RTS-GUIDE.md](RTS-GUIDE.md) | How to build such a runtime with Alire and GPR |
+| [SPIKES.md](https://github.com/Ada-Machine-Org/ada-machine/blob/spikes/SPIKES.md), on branch `spikes` | The four spikes (Appendices A–D), with their code in [`ada-machine-spikes/`](https://github.com/Ada-Machine-Org/ada-machine/tree/spikes/ada-machine-spikes) |
+| [TODO.md](https://github.com/Ada-Machine-Org/ada-machine/blob/spikes/TODO.md), on branch `spikes` | Action plan from the review of the spikes |
+
+## Branches
+
+| Branch | Holds | Changes it takes |
+|---|---|---|
+| `main` | The design documents, and the production implementation as it is written. No crate is here yet | Crates enter through pull requests. What a crate has to meet is being decided in [#14](https://github.com/Ada-Machine-Org/ada-machine/issues/14), [#15](https://github.com/Ada-Machine-Org/ada-machine/issues/15) and [#17](https://github.com/Ada-Machine-Org/ada-machine/issues/17) |
+| [`spikes`](https://github.com/Ada-Machine-Org/ada-machine/tree/spikes) | The four spikes that tried the design, their appendices and the action plan from their review. This was `main` until 2026-12-27 | Corrections that users of those crates need. Nothing new |
+| [`rts`](https://github.com/Ada-Machine-Org/ada-machine/tree/rts) | The runtime experiments (`rts-spikes/`) and the logs of bringing them up | The same |
+
+The design documents are maintained on `main` only. `RTS.md` and `RTS-GUIDE.md` were taken from `rts` at 6e7e4f3; the copies that `spikes` and `rts` still hold are the state of that day.
 
 **Section map**
 
@@ -51,10 +63,10 @@ The concept document is split into parts. Section numbers are those of the singl
 | 17 | Positioning: Ada Machine compared with related ecosystems | [RATIONALE.md](RATIONALE.md#17-positioning-ada-machine-compared-with-related-ecosystems) |
 | 18 | Decision record | [RATIONALE.md](RATIONALE.md#18-decision-record) |
 | 19 | Open questions and roadmap | [ROADMAP.md](ROADMAP.md#19-open-questions-and-roadmap) |
-| Appendix A | Spike 1: BME280 on RP2040 over I²C, blocking | [SPIKES.md](SPIKES.md#appendix-a--spike-1-bme280-on-rp2040-over-ic-blocking) |
-| Appendix B | Spike 2: BME280 on ATmega328P over SPI or I²C | [SPIKES.md](SPIKES.md#appendix-b--spike-2-bme280-on-atmega328p-over-spi-or-ic) |
-| Appendix C | Spike 3: BME280 on ESP32-C3 over SPI, DMA-driven under tasking | [SPIKES.md](SPIKES.md#appendix-c--spike-3-bme280-on-esp32-c3-over-spi-dma-driven-under-tasking) |
-| Appendix D | Spike 4: I²C target on STM32G474, exposing time + RNG | [SPIKES.md](SPIKES.md#appendix-d--spike-4-ic-target-on-stm32g474-exposing-time--rng) |
+| Appendix A | Spike 1: BME280 on RP2040 over I²C, blocking | [SPIKES.md](https://github.com/Ada-Machine-Org/ada-machine/blob/spikes/SPIKES.md#appendix-a--spike-1-bme280-on-rp2040-over-ic-blocking) |
+| Appendix B | Spike 2: BME280 on ATmega328P over SPI or I²C | [SPIKES.md](https://github.com/Ada-Machine-Org/ada-machine/blob/spikes/SPIKES.md#appendix-b--spike-2-bme280-on-atmega328p-over-spi-or-ic) |
+| Appendix C | Spike 3: BME280 on ESP32-C3 over SPI, DMA-driven under tasking | [SPIKES.md](https://github.com/Ada-Machine-Org/ada-machine/blob/spikes/SPIKES.md#appendix-c--spike-3-bme280-on-esp32-c3-over-spi-dma-driven-under-tasking) |
+| Appendix D | Spike 4: I²C target on STM32G474, exposing time + RNG | [SPIKES.md](https://github.com/Ada-Machine-Org/ada-machine/blob/spikes/SPIKES.md#appendix-d--spike-4-ic-target-on-stm32g474-exposing-time--rng) |
 
 ---
 
