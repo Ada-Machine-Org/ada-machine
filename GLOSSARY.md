@@ -1,0 +1,42 @@
+# Ada Machine — Glossary
+
+Part of the [Ada Machine concept document](README.md), Draft 0.5. All parts share these terms.
+
+- <a id="g-a0b"></a>**A0B** — Vadim Godunko's family of asynchronous, callback-based Ada driver crates ([github.com/godunko/a0b-i2c](https://github.com/godunko/a0b-i2c)); `A0B.Await` converts callbacks to blocking behavior with or without tasking.
+- <a id="g-adl"></a>**ADL (Ada Drivers Library)** — AdaCore's monolithic embedded driver library ([github.com/AdaCore/Ada_Drivers_Library](https://github.com/AdaCore/Ada_Drivers_Library)); origin of the current [`hal` crate](#g-halcrate).
+- <a id="g-adaesp32s3"></a>**ada_esp32s3** — a bare-metal, FreeRTOS- and ESP-IDF-free Ada stack for the dual-core ESP32-S3 ([github.com/rowsail/ada_esp32s3](https://github.com/rowsail/ada_esp32s3)): an SMP runtime grown from `bb-runtimes` in three profiles (Jorvik, Jorvik + ZCX, full GNARL), a task-safe MCU-specific HAL with 25+ peripheral and ~20 device drivers, pure-Ada filesystems, TCP/IP and TLS 1.3. Ada Machine's most complete single-chip same-language peer (§3, §17.1); its `book/` is the model for §14.6.
+- <a id="g-alire"></a>**Alire** — the Ada LIbrary REpository, Ada's package manager and crate ecosystem ([alire.ada.dev](https://alire.ada.dev)).
+- <a id="g-amp"></a>**AMP** — Asymmetric MultiProcessing: cores run separate programs/roles (e.g. PolarFire SoC's E51 monitor core + U54 application cores), as opposed to [SMP](#g-smp).
+- <a id="g-bsp"></a>**BSP (Board Support Package)** — a crate naming a board's pins/devices and providing board init, on top of an MCU [HAL](#g-hal).
+- <a id="g-busclaim"></a>**Bus claim** — exclusive tenure of a shared bus by one driver across a multi-transfer sequence (§8.5); distinct from the §7.1 *transaction*, which is only an error scope.
+- <a id="g-chained"></a>**Chained status (sticky error)** — Ada Machine's error convention (§7.1): fallible operations take `Status : in out` and become no-ops while an error is pending, so multi-step transactions fail all-or-nothing with one handler at the end. Precedents: Go's `errWriter` pattern ([Errors are values](https://go.dev/blog/errors-are-values)), C stdio's sticky `ferror` stream state.
+- <a id="g-crate"></a>**Crate** — an [Alire](#g-alire) package: sources + manifest, resolved by dependency solving.
+- <a id="g-defmt"></a>**defmt (deferred formatting)** — Rust's embedded logging framework ([defmt.ferrous-systems.com](https://defmt.ferrous-systems.com/)): format strings are interned into a host-readable table and never occupy target flash; the target emits only compact event IDs + scalar arguments, the host renders text.
+- <a id="g-devicetree"></a>**Devicetree** — Zephyr's/Linux's declarative hardware description ([docs](https://docs.zephyrproject.org/latest/build/dts/index.html)); in Zephyr it is compiled to C macros at build time and instantiates driver structs.
+- <a id="g-dma"></a>**DMA** — Direct Memory Access: peripheral-to-memory transfers without CPU involvement, completion signaled by interrupt.
+- <a id="g-eh"></a>**embedded-hal** — Rust's trait-based HAL contract ([github.com/rust-embedded/embedded-hal](https://github.com/rust-embedded/embedded-hal)); v1.0 design rationale [here](https://blog.rust-embedded.org/embedded-hal-v1/).
+- <a id="g-generic"></a>**Generic package / instantiation** — Ada's compile-time parameterization; GNAT macro-expands each instantiation (monomorphization), enabling full inlining at the cost of code duplication.
+- <a id="g-ghal"></a>**GHAL (GNAT Academic Program HAL)** — a generic-package Ada HAL from the [GNAT Academic Program](https://github.com/GNAT-Academic-Program) org (`gpio_generic`, `i2c_generic`, `usart_generic`, MCU crates like `stm32f746_ghal`, board crates, and `ghal_examples`). Uses the same compile-time formal-subprogram binding as Ada Machine's L2/L4 — not [tagged](#g-tagged) dispatch — but is blocking, exception-based (`Bus_Fault`), and carries no [SPARK](#g-spark); its `ghal_examples` runs a full LTDC/DMA2D/touch GUI on a real STM32F746G-DISCO. Ada Machine's closest same-language peer (§3, §17).
+- <a id="g-gnatprove"></a>**GNATprove** — the [SPARK](#g-spark) analysis tool: flow analysis and formal proof of Ada/SPARK code.
+- <a id="g-hal"></a>**HAL (Hardware Abstraction Layer)** — API layer hiding register-level detail behind peripheral operations.
+- <a id="g-halcrate"></a>**`hal` crate (1.x)** — the existing Alire crate of tagged limited interfaces (`HAL.GPIO`, `HAL.SPI`, …) extracted from [ADL](#g-adl) ([alire.ada.dev/crates/hal](https://alire.ada.dev/crates/hal.html)).
+- <a id="g-htif"></a>**HTIF** — Berkeley Host-Target InterFace: RISC-V simulator console via magic `tohost`/`fromhost` memory words (Spike, QEMU `spike` machine); not present on real silicon.
+- <a id="g-jorvik"></a>**Jorvik** — Ada 2022's relaxed [Ravenscar](#g-ravenscar) tasking profile (multiple entries, pure barriers).
+- <a id="g-light"></a>**light runtime** — GNAT's minimal runtime profile (formerly [ZFP](#g-zfp)): no tasking, no exception propagation, no finalization/heap ([GNAT runtimes doc](https://docs.adacore.com/gnat_ugx-docs/html/gnat_ugx/gnat_ugx/gnat_runtimes.html)). **light-tasking** adds Ravenscar/Jorvik tasking; **embedded** adds full exception propagation.
+- <a id="g-mmu"></a>**MMU** — Memory Management Unit: page-based virtual memory with address translation; the hardware feature that enables (and in practice implies) a full OS. Out of scope, as is the IOMMU (its DMA-side counterpart).
+- <a id="g-mpu"></a>**MPU** — Memory Protection Unit: region-based access control without address translation; standard on Cortex-M and RISC-V (PMP), usable by embedded runtimes for stack guards and partitioning. In scope.
+- <a id="g-nep"></a>**No_Exception_Propagation** — GNAT restriction: exceptions may only be handled in the frame that raises them; raising otherwise ends in the Last_Chance_Handler. In force on all light-class runtimes.
+- <a id="g-pac"></a>**PAC (Peripheral Access Crate)** — a crate containing only register bindings for one MCU family (Rust convention via [svd2rust](https://docs.rust-embedded.org/book/design-patterns/hal/gpio.html); proposed for Ada by damaki in [thread 4364](https://forum.ada-lang.io/t/towards-a-hal-for-multiple-runtimes/4364)).
+- <a id="g-ravenscar"></a>**Ravenscar** — the restricted, analyzable Ada tasking profile used by embedded runtimes.
+- <a id="g-rtt"></a>**RTT (Real-Time Transfer)** — debug-probe console via a RAM ring buffer polled by the probe (SEGGER RTT and workalikes); no peripheral registers, no traps, works at full speed while running.
+- <a id="g-sso"></a>**Scalar_Storage_Order** — GNAT aspect fixing the byte order of a composite type's scalar components, making a record's wire representation endianness-explicit and host-independent (§15.2).
+- <a id="g-semihosting"></a>**Semihosting** — ARM debug console: a breakpoint/trap instruction (`BKPT 0xAB`) the attached debugger services; very slow, and halts or faults when no debugger is attached.
+- <a id="g-signature"></a>**Signature package** — a generic package with formal parameters and an empty visible part, used purely to name and type-check a set of operations; the Ada analog of a Rust trait declaration (formal-package pattern).
+- <a id="g-smp"></a>**SMP** — Symmetric MultiProcessing: identical cores under one program/scheduler (Ravenscar task dispatching domains; `polarfiresoc-smp` runtime).
+- <a id="g-spark"></a>**SPARK** — the formally analyzable Ada subset ([adacore.com/sparkpro](https://www.adacore.com/sparkpro)); notably excludes `access all T'Class`.
+- <a id="g-svd"></a>**SVD** — CMSIS System View Description, vendor XML describing an MCU's registers.
+- <a id="g-svd2ada"></a>**svd2ada** — AdaCore's [SVD](#g-svd)-to-Ada register binding generator ([github.com/AdaCore/svd2ada](https://github.com/AdaCore/svd2ada)).
+- <a id="g-tagged"></a>**Tagged interface / dynamic dispatch** — Ada OOP: `limited interface` + class-wide types; calls through `'Class` dispatch via vtable at runtime.
+- <a id="g-vfa"></a>**Volatile_Full_Access** — GNAT aspect forcing full-width register reads/writes; needed on buses that misbehave on sub-word access.
+- <a id="g-wfi"></a>**WFI** — Wait For Interrupt: CPU sleep instruction until the next interrupt.
+- <a id="g-zfp"></a>**ZFP** — Zero FootPrint runtime, the historical name of the [light](#g-light) profile; still the accurate label for [AVRAda](https://github.com/RREE/AVRAda_Lib)'s runtime.
