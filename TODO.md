@@ -2,7 +2,8 @@
 
 Derived from the architecture review of `ada-machine-spikes/` (2026-07-20). Items
 are ordered by how much they gate a `machine` 1.0 freeze. Section numbers in
-parentheses reference `README.md`.
+parentheses (and "README §N") reference the concept document; its section map
+in `README.md` says which part holds each section.
 
 Legend: **P0** = must resolve before freezing any contract · **P1** = doc/spec
 reconciliation, cheap and clarifying · **P2** = consistency & cleanup.

@@ -1,0 +1,205 @@
+# Ada Machine — The four spikes
+
+Part of the [Ada Machine concept document](README.md), Draft 0.5. Section numbers are shared by all parts; the [section map](README.md#documents) says where each one is.
+
+## Appendices — the four spikes
+
+These appendices previously sketched contract specs before any code existed. They are rewritten here to document the four end-to-end spikes now implemented as Alire crates under [`ada-machine-spikes/`](ada-machine-spikes/). Spikes 1–3 share one driver across three targets spanning the whole scope range, three execution models, two buses; spike 4 (Appendix D) is a different exercise — the MCU as an I²C *target* instead of a master, closing the "only master peripherals so far" gap and introducing the first RNG signature:
+
+| | Spike 1 (App. A) | Spike 2 (App. B) | Spike 3 (App. C) | Spike 4 (App. D) |
+|---|---|---|---|---|
+| Crate | `spike1_pico` | `spike2_avr` | `spike3_esp` | `spike4_g474` |
+| MCU | RP2040 (Cortex-M0+) | ATmega328P (AVR 8-bit) | ESP32-C3 (RV32IMC) | STM32G474 (Cortex-M4F) |
+| Bus / role | I²C, master | SPI (default) or I²C (`BME280_BUS` switch, App. B), master | SPI, master | I²C, **target** |
+| Execution model | blocking (L3a) | interrupt-driven (L3b) / blocking (L3a) for I²C | DMA + tasking (L3c) | polled, no adapter (see App. D) |
+| Runtime floor | [light](GLOSSARY.md#g-light) | AVR [ZFP](GLOSSARY.md#g-zfp) (`avrada_rts`) | light-tasking | light (native stand-in) |
+| Adapter crate | `machine_blocking` | `machine_async` | `machine_tasking` | — |
+| Data movement | busy-wait poll | one byte per `SPI_STC` IRQ | whole-block GDMA | one bus event per `Poll` call |
+| Timekeeping | busy-wait over `RP2040.Clock` | calibrated busy-wait | `delay until` / `Ada.Real_Time` | free-running `TIM2`, 1 Hz |
+| Host build | ✔ | ✗ (one line: inline `sei`) | ✔ | ✔ |
+| AVR cross build | — | ✔ (real linked ELF, both bus variants; see App. B) | — | — |
+
+**Shared across spikes 1–3** — the point of that exercise is that none of this changes between spikes:
+
+- the `machine` contract crate ([`ada-machine-spikes/machine/`](ada-machine-spikes/machine/)): the class packages, [signatures](GLOSSARY.md#g-signature), error kinds and `Machine.<Exec>` roots quoted throughout §6–§15 — now real source, not excerpts;
+- the bus-neutral register-map bindings (`machine_regmap`, §15.4) — `Generic_I2C_Binding` for spike 1 (and spike 2's I²C variant), `Generic_SPI_Binding` for spike 2's SPI variant and spike 3;
+- the portable BME280 driver (`bme280`, §11): one body, `SPARK_Mode`, no access types, a ~26-byte calibration block, the Bosch integer compensation formulas (datasheet 4.2.3);
+- `host_test`: instantiates that same driver over recording mocks and checks it against the well-known Bosch reference vector (dig_T1 = 27504 …, adc_T = 519888 → **25.08 °C / 1006.53 hPa / 20.78 %RH**). `make test` builds and runs it; it passes. `host_test` also instantiates spike 4's `Time_RNG_Target` over its own separate set of mocks (Appendix D) — the same crate, two unrelated exercises.
+
+**On "real code" vs. "specs only."** The draft that these appendices replace showed specs and deferred bodies to "implementation." That work is done: the HAL bodies, the three adapters and the driver are implemented and `SPARK_Mode`. `make` builds every crate; targets with no cross toolchain in a typical environment (RP2040 and ESP32-C3's [PACs](GLOSSARY.md#g-pac)/HALs/executables) are compiled against the host GNAT as a stand-in — real target code generation is out of scope for those. Spike 2 is the exception, in the other direction: `spike2_avr.gpr` targets `avr` unconditionally (no native fallback), and a real AVR cross toolchain (a local fork of `avrada_rts`, Appendix B) makes that buildable, so spike 2 actually cross-builds — a genuine linked ELF, not a stand-in. What the spikes validate is that the *shapes* of D1/D2/D4/D18 compose in compilable Ada (and, for spike 2, in real cross-compiled AVR machine code); what none of them attempt is on-silicon bring-up.
+
+### Appendix A — Spike 1: BME280 on RP2040 over I²C, blocking
+
+**Stack.** `spike1_pico` → `rp2040_hal` (+ `rp2040_pac`), `machine_blocking`, `machine_regmap`, `bme280`, `machine`. The [light](GLOSSARY.md#g-light)-runtime, Cortex-M0+ end of the range, and the one I²C spike.
+
+**L2 exercised.** `RP2040.Clock` (the 64-bit TIMER, read through `Now`); `RP2040.I2C0` (the DW_apb_i2c command-FIFO data phase — `Set_Target` / `Can_Push` / `Push_Write` / `Push_Read_Request` / `Can_Pop` / `Pop`, each chained on `Bus_Status`, each `Inline_Always`); and `RP2040.GPIO` for a status LED. `RP2040.I2C0.Enable` performs the RP2040-specific configuration (baud, SDA/SCL pin mux) — native, never contract (D8).
+
+**Wiring** ([`ada-machine-spikes/spike1_pico/src/board.ads`](ada-machine-spikes/spike1_pico/src/board.ads)) reads like the schematic and is the canonical shape the other two spikes vary from:
+
+```ada
+package Clock_Sig is new Machine.Generic_Clock
+  (Ticks => RP2040.Clock.Ticks, Ticks_Per_Second => RP2040.Clock.Ticks_Per_Second,
+   Now   => RP2040.Clock.Now);
+package I2C0_Sig is new Machine.I2C.Generic_Master     --  instantiating the signature
+  (Set_Target => RP2040.I2C0.Set_Target, Can_Push => RP2040.I2C0.Can_Push,
+   Push_Write => RP2040.I2C0.Push_Write, …);            --  *is* the conformance check (§6.1)
+package Delays is new Machine.Blocking.Delays (Clock => Clock_Sig);
+package I2C    is new Machine.Blocking.I2C (Port => I2C0_Sig, Clock => Clock_Sig);
+package Regs   is new Machine.Regmap.Generic_I2C_Binding
+  (Bus => I2C.As_Signature, Device_Address => 16#76#);
+package Env_Sensor is new BME280 (Regs => Regs.As_Device, Wait => Delays.As_Signature);
+```
+
+**Application** ([`…/src/main.adb`](ada-machine-spikes/spike1_pico/src/main.adb)): configures GP25 (the onboard LED), enables I²C0 at 400 kHz on GP4/5, then runs `Initialize` / `Configure` / `Measure` in a loop with a single status inspection at the bottom (§7.1). Status is surfaced physically — one long LED pulse per good measurement, `Device_Status'Pos + 1` short pulses on failure — and the transaction owner resets `Status := Ok` to retry (§7.1 rule 3). There is no runtime console on this floor (§10.3 is a full-runtime feature this spike does not pull in).
+
+**What it surfaces:**
+
+1. **The `As_Signature` / `As_Device` self-conformance export works and should be normative** — adapters instantiate their own signatures, so wiring never re-lists subprogram names that already exist.
+2. **Four chained status types coexist cleanly** — `I2C.Bus_Status` → `I2C.Transaction_Status` → `Regmap.Access_Status` → `BME280.Device_Status`, mapped at each boundary, with `Last_Access_Status` as the detail escape. §7.1 rule 4 survives contact with a real driver, and the regmap level is what buys bus neutrality (Appendices B and C swap the two lower levels for their SPI counterparts without the driver noticing).
+3. **`Ticks_Per_Second` must be a formal object** of the clock signature, or delays cannot be computed portably — a detail §6.5's prose glossed over.
+4. **Whole-stack property check:** no access, tagged or heap types anywhere; every spec `SPARK_Mode`; each layer instantiated exactly once (jere's bloat rule trivially met).
+5. **The command-FIFO shape of `I2C.Generic_Master`** matches DW_apb_i2c and, since Appendix B's TWI addition, also drives AVR's register-event state machine unchanged — open question 3 (`TODO.md` P0 #1) is closed; see Appendix B for how the shape's mismatch with TWI's lack of a FIFO was actually resolved.
+
+**Build.** Host-compiles as a stand-in; the real cross-build is the board crate [`spike1_pico_board`](ada-machine-spikes/spike1_pico_board/) (`make cross`), which reuses this crate's sources and links a Cortex-M0+ ELF (with the runtime's boot2 stage) against `light_rp2040` and `gnat_arm_elf`. The runtime's default 125 MHz clk_sys and 1 MHz tick match the HAL; it never enables `clk_peri`, so `RP2040.UART0.Enable` does (see TODO.md #15). Not flashed. The test-mode ELF (`make cross-test`) is set up to run in the [Wokwi](https://docs.wokwi.com/) RP2040 simulator against a custom BME280 chip by `make sim-rp2040` (project and chip in [`sim/rp2040/`](ada-machine-spikes/sim/rp2040/), CI job `sim-rp2040`, needs a `WOKWI_CLI_TOKEN`); the chip is unit-tested but the simulation has not been run yet, see `TODO.md` #15 Step 3.
+
+### Appendix B — Spike 2: BME280 on ATmega328P over SPI or I²C
+
+**Stack.** `spike2_avr` → `atmega328p_hal` (+ `atmega328p_pac`), `machine_async` or `machine_blocking`, `machine_regmap`, `bme280`, `machine`. The 2 KB, 8-bit, no-tasking floor.
+
+Why SPI was the first bus here: classic AVR has no [DMA](GLOSSARY.md#g-dma), and where the family does (XMEGA's DMAC) SPI/USART are the trigger sources, so SPI was the realistic AVR async story. The AVR **TWI** data point for the I²C signature (`TODO.md` P0 #1) was therefore missing — this crate now closes it: a `BME280_BUS` [Alire](GLOSSARY.md#g-alire) config switch (`alire.toml`, default `SPI`) picks between the original SPI wiring (`src/spi/`, interrupt-driven, L3b) and a new I²C wiring (`src/i2c/`, blocking/polled, L3a — spike 1's execution model, not this crate's own SPI one). Both variants instantiate the *same* `bme280` driver, unchanged.
+
+**L2 exercised, SPI.** `ATmega328P.SPI` presents the never-blocking data phase over a FIFO-less peripheral: `Can_Push` / `Can_Pop` reflect the SPIF/idle state — a *depth-1 FIFO*. `ATmega328P.Delays` is a calibrated busy-wait (`F_CPU` an Alire config variable) plus `Sleep_Idle` (the `SLEEP` instruction, wakes on any IRQ).
+
+**Adapter, SPI.** `Machine.Async.SPI` (L3b) owns the buffers (access-free ⇒ no caller buffers), pumps one byte per interrupt through `On_Interrupt`, and exposes a blocking *view* via `Generic_Await` — which turns the async core into a `Machine.Blocking.Generic_SPI_Master`, so the BME280 driver instantiates unchanged. `Generic_Await` is parameterized with `Sleep_Until_Interrupt => ATmega328P.Delays.Sleep_Idle`, so the CPU sleeps between bytes.
+
+**Wiring, SPI** ([`…/src/spi/avr_board.ads`](ada-machine-spikes/spike2_avr/src/spi/avr_board.ads), [`…/avr_board.adb`](ada-machine-spikes/spike2_avr/src/spi/avr_board.adb)): the delta from spike 1 is the interrupt attachment. ZFP-AVR has no `Attach_Handler`, so the handler is exported directly onto the vector symbol:
+
+```ada
+procedure SPI_Interrupt with Export, External_Name => "__vector_17";  --  SPI_STC_vect
+pragma Machine_Attribute (SPI_Interrupt, "signal");                   --  ISR prologue/epilogue
+--  body: SPI_Async.On_Interrupt;
+```
+
+Chip select is an ordinary GPIO owned by the wiring — `CS_Set` drives PB2 (the hardware /SS repurposed as a plain output in master mode), wrapped as a `Machine.GPIO.Generic_Digital_Out` and, in turn, `Machine.SPI.Generic_Chip_Select` (the polarity-aware wrapper: `Active_Low`/`Active_High` plus `Assert`/`Deassert`, a static-formal-and-`Inline_Always` fold to a single `Pin.Set` — zero-cost), handed to `Generic_SPI_Binding` (§6.1: CS is never part of the SPI class, and as of `Generic_Chip_Select`, polarity itself lives in the wiring rather than hardcoded in the bus-neutral binding). `AVR_Board.Setup` (also `avr_board.adb`) does the bus-specific bring-up — CS idle-high, SPI enabled + its interrupt, global interrupts on — so `main.adb` (below) doesn't have to.
+
+**L2 exercised, I²C.** `ATmega328P.I2C` (`atmega328p-i2c.ads/.adb`) is the TWI data phase — the harder validation target of the two, and the actual point of `TODO.md` P0 #1: TWI has no FIFO and no auto-start-on-write, so a full byte transfer needs up to *three* chained hardware actions the first time in a transaction (START, address+R/W, data), each gated one at a time by the single `TWINT` flag, but only *one* (data) after that. `Push_Write`/`Push_Read_Request` are called once per logical byte, so the START/address sub-steps have to be hidden inside a single call rather than surfaced as extra poll cycles the L3 caller doesn't know about (a `Can_Push`-style function can't itself drive hardware forward — SPARK forbids output globals on functions). Resolution: a **bounded busy-spin** through those sub-steps only, on the first byte of a transaction or a direction change — §6.2 permits "completes in bounded short time" as an alternative to "returns immediately", and each sub-step is one hardware action, the same order of magnitude as the register writes `Enable` already does synchronously elsewhere in this HAL. The data byte itself — the repeated, hot-path operation — stays fully async, gated by `Can_Push`/`Can_Pop` reading `TWINT` directly: the same depth-1 shape as `ATmega328P.SPI`'s `Busy`, just reached differently. `ATmega328P.Clock` (`atmega328p-clock.ads/.adb`) is new too: `Machine.Blocking.I2C`, unlike SPI's `Generic_Delays`, takes a `Clock` formal for its timeouts, and this floor had no tick source (§10.1: "AVR ZFP owns no tick — a tick would confiscate one of the application's few timers", why `Delays` stays a pure busy-loop). I²C's blocking adapter has no such shortcut, so this spends Timer0: an overflow interrupt increments a 32-bit counter (README §6.5's own stated AVR requirement), read through a brief `cli`/`sei`-guarded multi-byte load (four separate byte reads on this 8-bit CPU would otherwise risk a torn read against the ISR).
+
+**Adapter, I²C.** None specific to AVR — `Machine.Blocking.I2C` (L3a), the *same* adapter spike 1 uses over RP2040's command FIFO, unmodified. That reuse is the actual TODO #1 validation: two structurally different I²C controllers (a command FIFO, a register-event state machine) drive one signature and one adapter.
+
+**Wiring, I²C** ([`…/src/i2c/avr_board.ads`](ada-machine-spikes/spike2_avr/src/i2c/avr_board.ads), [`…/avr_board.adb`](ada-machine-spikes/spike2_avr/src/i2c/avr_board.adb)) — the same shape as spike 1's (Appendix A), `ATmega328P.I2C`/`.Clock` in place of `RP2040.I2C0`/`.Clock`:
+
+```ada
+package Clock_Sig is new Machine.Generic_Clock
+  (Ticks => ATmega328P.Clock.Ticks, Ticks_Per_Second => ATmega328P.Clock.Ticks_Per_Second,
+   Now   => ATmega328P.Clock.Now);
+package I2C_Sig is new Machine.I2C.Generic_Master    --  conformance check, for free
+  (Set_Target => ATmega328P.I2C.Set_Target, Can_Push => ATmega328P.I2C.Can_Push, …);
+procedure Timer0_Interrupt with Export, External_Name => "__vector_16";  --  TIMER0_OVF_vect
+pragma Machine_Attribute (Timer0_Interrupt, "signal");   --  body: ATmega328P.Clock.On_Tick;
+package Delays is new Machine.Blocking.Delays (Clock => Clock_Sig);
+package I2C    is new Machine.Blocking.I2C (Port => I2C_Sig, Clock => Clock_Sig);
+package Regs   is new Machine.Regmap.Generic_I2C_Binding
+  (Bus => I2C.As_Signature, Device_Address => 16#76#);
+package Env_Sensor is new BME280 (Regs => Regs.As_Device, Wait => Delays.As_Signature);
+```
+
+`AVR_Board.Setup` here enables I²C at 100 kHz and `ATmega328P.Clock`, then global interrupts — TWI itself is polled, not interrupt-driven, but the Timer0-overflow tick still needs them on.
+
+**Application, shared** ([`…/src/main.adb`](ada-machine-spikes/spike2_avr/src/main.adb)) — one file, used by *both* bus variants (`spike2_avr.gpr`'s `Source_Dirs` includes it alongside whichever of `src/spi`/`src/i2c` supplies `AVR_Board`): calls `AVR_Board.Setup`, then runs the same `Initialize` / `Configure` / `Measure` retry loop every spike's main does. Moving each variant's setup into its own `Setup` is what makes one `main.adb` possible — it no longer needs to know *which* bus it's talking to, only that `AVR_Board.Env_Sensor` exists. It's also fully `SPARK_Mode` now, on both variants: `System.GCC_Builtins.Sei` (`avr_board.adb`, both variants) replaces the literal `Asm ("sei", …)` this crate used before — same global-interrupt-enable effect (confirmed in the disassembly: a real `sei` opcode, not optimized away), but a plain `pragma Import (Intrinsic, …, "__builtin_avr_sei")` procedure call, not inline asm, so SPARK accepts it (§6.6) — global interrupt enable is still the application's decision on this ZFP floor (D5), just spelled without leaving the language subset to say so. (`Status`'s local `Volatile` — a debugger-probe-visibility aid, not a correctness requirement — had to go too: SPARK forbids an effectively volatile object that isn't at library level, the same restriction that already keeps `Delays.Spin`'s local counter out of SPARK.)
+
+**What it surfaces:**
+
+1. **Portability holds at the extreme, across buses — twice over now.** The BME280 body is byte-for-byte the spike-1 body on *both* of this crate's bus variants; only the wiring package differs. D2 (adapters) plus the bus-neutral regmap seam are what make that sentence true.
+2. **The never-blocking L2 shape degenerates gracefully to depth-1 on both AVR buses** — one `Generic_Master` shape spans RP2040's real FIFOs, AVR SPI's single in-flight byte, and AVR TWI's single in-flight hardware action, closing `TODO.md` P0 #1 without a signature revision.
+3. **[DMA](GLOSSARY.md#g-dma) is genuinely an implementation detail:** a DMA-capable body of `Machine.Async.SPI` would pump descriptors instead of bytes, with neither the adapter spec nor the driver changing — Appendix C then shows exactly that, at block granularity, on real DMA.
+4. **Access-free async forces adapter-owned buffers:** the SPI variant's ISR pump cannot retain a caller's buffer, so exchanged bytes land in a buffer sized at instantiation (32 B here; the 27-byte calibration burst fits) and are copied out. Zero-copy DMA into caller storage would need ownership machinery — a real trade-off to document in the AMRM async clause.
+5. **Vector attachment needs ABI care:** `Export` to a vector symbol (`__vector_17` for SPI, `__vector_16` for the I²C variant's Timer0 tick) places the handler; `pragma Machine_Attribute (…, "signal")` gives it the ISR prologue/epilogue — D5's "the application attaches" policy meeting a real calling convention, twice over now.
+6. **A FIFO-less bus's setup/data-byte split is a real, honest trade-off, not a workaround.** TWI's bounded busy-spin (above) only covers the START/address handshake, once per transaction; the hot-path data byte stays genuinely async. Documenting *why* the split falls there — not hiding it — is what actually answers `TODO.md`'s "if TWI only fits with contortion, open a design note" without needing to revise the signature.
+7. **A tick source is a real, non-free architectural cost.** The SPI variant's clock-less timeouts stay an iteration-count approximation (below); the I²C variant instead spends one of AVR's few timers on `ATmega328P.Clock`, exactly the cost §10.1 flags as the reason `Delays` avoided a timer in the first place — I²C's blocking adapter has no clock-less shortcut, so here that cost was actually paid, not just described.
+8. **Clock-less timeouts (SPI variant) are approximate:** with no `Generic_Clock` on this floor, `Generic_Await` can only bound waiting by an iteration count, not a deadline — honest, and stated as such (also `TODO.md` P0 #2, the ISR-race note).
+9. **RAM budget:** the SPI variant's 32-byte adapter buffer + bookkeeping + the driver's ~26-byte calibration block, or the I²C variant's much smaller bookkeeping + the same calibration block, both sit comfortably inside 2 KB.
+10. **A minimal RTS's completeness gaps are discoverable only by linking real code against it.** `avrada_rts` had gone unused against anything beyond trivial programs; wiring a real driver (checked 64-bit arithmetic, real ISR vectors, a real HAL) through it for the first time is what surfaced the missing `System.Arith_64` — plain compilation of the RTS in isolation could not have found it.
+11. **Alire config-variable values have no command-line override — only a depending crate's `[configuration.values]`.** `BME280_BUS`'s default lives in `alire.toml` for `alr show`/discoverability, but the actual bus selection in `spike2_avr.gpr` is a plain GPR `external ("BME280_BUS", "SPI")` (same mechanism as `avrada_rts`'s own build-profile switch) specifically so `alr build -- -XBME280_BUS=I2C` keeps working for anyone building this crate directly, as this repo's own `Makefile` does.
+12. **`System.GCC_Builtins` turns "the one line outside SPARK" into no lines outside SPARK.** Both variants' global-interrupt-enable used to force `SPARK_Mode => Off` onto the whole of `main.adb` for one `Asm ("sei", …)` statement; calling the GNAT-internal `System.GCC_Builtins.Sei` instead (a `pragma Import (Intrinsic, …)` procedure, not inline asm) needed no `SPARK_Mode => Off` anywhere and `alr gnatprove` confirms it (a real `sei` opcode still comes out the other end — checked in the disassembly). The trade is portability: the package is explicitly GNAT-internal and version-dependent (`-gnatwi` warns exactly that), unlike the ISA-agnostic Ada source `Asm` calls with inline asm text.
+13. **One `main.adb`, once each variant owns its own bring-up.** Moving CS/SPI/interrupt setup (or I²C/Clock setup) into each variant's own `AVR_Board.Setup` is what let the two previously-duplicated `main.adb`s collapse into one bus-agnostic `src/main.adb` — the same "board owns bring-up, main just runs the loop" split every other spike's wiring already uses.
+
+**Build.** This crate never compiles against the native host GNAT as a stand-in the way most other spikes do (both variants historically needed the literal AVR `sei` instruction, which cannot assemble on a non-AVR host ISA — replaced by `System.GCC_Builtins.Sei` above, but `spike2_avr.gpr` targets `avr` unconditionally regardless). Resolved — not with a stand-in, with a real AVR cross toolchain. [`avrada_rts`](ada-machine-spikes/avrada_rts/), a local fork of RREE's [AVRAda_RTS](https://github.com/RREE/AVRAda_RTS), is `with`ed straight into `spike2_avr.gpr` (`Target => "avr"`, `Runtime ("Ada")` pointed at the fork's own directory); `spike2_avr.gpr` restates both, since gprbuild's toolchain auto-configuration reads only the *root* project's attributes, not a `with`ed dependency's. Upstream's `gnat_avr_elf^11 | ^12.2` constraint has no Aarch64/Apple Silicon binary in the Alire index; the fork widens it to also accept `^15.1`. The `-gnatg`-mode runtime sources needed no changes for that jump except one real, pre-existing gap: `System.Arith_64` (`__gnat_mulv64`, checked 64-bit multiply) was missing outright, surfaced only once BME280's Bosch fixed-point math actually got linked against this runtime for the first time — unrelated to the GCC version, just never exercised before. Ported from FSF GCC 9's `libgnat` (the last vintage before SPARK ghost/Big_Numbers annotations, which this minimal runtime can't support). The fork also defaults its own build profile to `Production` (`-Os`, checks suppressed) rather than upstream's `Debug`, and `spike2_avr.gpr` forces the same (`Global_Compilation_Switches`) across its whole dependency closure — the ATmega328P's 32 KB flash has no room for unoptimized Ada exception/tag machinery otherwise. Result: a genuine linked AVR ELF for *each* bus variant (SPI: 6.5 KB `.text`/292 B RAM; I²C: 6.8 KB `.text`/220 B RAM), with `alr build`/`alr gnatprove` exercising the real cross-compiler end to end for both (`make spike2_avr` / `make spike2_avr-i2c`). The test-mode ELFs (`make cross-test`) are run in the [simavr](https://github.com/buserror/simavr) simulator against a software BME280 by `make sim-avr` (harness and model in [`sim/avr/`](ada-machine-spikes/sim/avr/), CI job `sim-avr`); as of its first run the SPI and I²C cases do not reach a verdict, see `TODO.md` #15 Step 3. Every other unit host-compiles.
+
+### Appendix C — Spike 3: BME280 on ESP32-C3 over SPI, DMA-driven under tasking
+
+New in this draft; the top-of-scope counterpart to spike 2's floor. Same sensor, same SPI bus, but every transfer rides a whole-block GDMA transfer awaited under a tasking runtime rather than a byte-pumped ISR.
+
+**Stack.** `spike3_esp` → `esp32c3_hal` (+ `esp32c3_pac`), `machine_tasking`, `machine_regmap`, `bme280`, `machine`. Note the adapter dependency: `machine_tasking` composes `machine_async` / `machine_blocking` — the deviation from §4's "adapters depend on `machine` only" that `TODO.md` P1 #4 tracks.
+
+**L2 exercised.** `ESP32C3.SPI2` provides both a polled data phase (conformance-checked in the HAL's own `conformance.ads`) and a block-DMA path — `Start_Transfer` (kicks one GDMA block and returns immediately, §6.2), `Cancel_Transfer` (on timeout, *synchronously* stops the engine so no late completion can be misattributed to the next transfer — §7.1 rule 2 extended to DMA hardware), `Read_Response`, and `Handle_DMA_Interrupt`. The GDMA descriptor/header records live in `esp32c3_pac` with full representation clauses.
+
+**Adapter.** `Machine.Tasking.Generic_DMA_SPI` (L3c) awaits block completion through a body-private protected object, polled in a `delay until` loop under a real `Ada.Real_Time` deadline. It is deliberately **not** a protected entry / timed entry call: [Ravenscar](GLOSSARY.md#g-ravenscar)'s `No_Select_Statements` bans those (an earlier version that used a timed entry call failed to compile under the profile). The trade — up to one poll period of latency after the completion signal, in exchange for a genuine deadline — is the explicit distinction from the sibling `Machine.Tasking.Generic_SPI`, which uses a `Suspension_Object` (zero latency, but no deadline at all). `Machine.Tasking.Delays` uses `delay until` over `Ada.Real_Time.Clock`.
+
+**Wiring** ([`…/src/board.ads`](ada-machine-spikes/spike3_esp/src/board.ads), [`…/src/board.adb`](ada-machine-spikes/spike3_esp/src/board.adb)): the DMA-done bridge is a protected object whose procedure calls `ESP32C3.SPI2.Handle_DMA_Interrupt` and forwards the outcome to `DMA_SPI.Signal_Complete` — the tasking, block-transfer counterpart of spike 2's `SPI_Interrupt`. CS is GPIO10 (the default IOMUX FSPICS0 pin), again an ordinary `Machine.GPIO.Generic_Digital_Out`:
+
+```ada
+package DMA_SPI is new Machine.Tasking.Generic_DMA_SPI
+  (Start_Transfer => ESP32C3.SPI2.Start_Transfer, Cancel_Transfer => ESP32C3.SPI2.Cancel_Transfer,
+   Read_Response  => ESP32C3.SPI2.Read_Response);
+package Regs is new Machine.Regmap.Generic_SPI_Binding (Bus => DMA_SPI.As_Blocking, CS => CS);
+package Env_Sensor is new BME280 (Regs => Regs.As_Device, Wait => Machine.Tasking.Delays.As_Signature);
+```
+
+**Application** ([`…/src/main.adb`](ada-machine-spikes/spike3_esp/src/main.adb)) stays fully in [SPARK](GLOSSARY.md#g-spark) — no inline asm is needed, since global interrupt enable and interrupt attachment are runtime-owned on a light-tasking profile (unlike spike 2's ZFP floor). It sets CS idle-high, enables SPI2, and runs the measure loop.
+
+**What it surfaces:**
+
+1. **DMA-as-detail, proven at block granularity.** Going from spike 2's byte pump to real GDMA changed neither the `bme280` driver nor the portable adapter *contract* — only the L2 body and the choice of L3 adapter. This is §8.2's central claim, demonstrated at the opposite end of the range from spike 2.
+2. **Two tasking await strategies, two honest trade-offs** (`Suspension_Object` vs. `delay until` polling), forced by Ravenscar's restrictions rather than chosen freely — a genuine finding about what the profile allows.
+3. **Tasking-floor code stays SPARK-clean without *any* application-level interrupt-enable call** — the runtime owns the interrupt plumbing entirely. Spike 2's ZFP floor still needs one (D5: the application's decision there, not the runtime's) but, since Appendix B's `System.GCC_Builtins.Sei` fix, no longer needs inline asm to make it.
+4. **The runtime-gating mechanism is real and bites here.** The DMA-done interrupt is left *unattached*: an actual attachment needs an `Ada.Interrupts.Interrupt_ID` for ESP32-C3's SPI2/DMA source, which needs the interrupt matrix programmed by a light-tasking runtime for the ESP32-C3 that does not exist in this repo or its dependencies (§10). The `DMA_Handler` protected object is the wiring artifact marking exactly where that attachment goes — the spike compiles but cannot run for real until that runtime exists ([`…/esp32c3_hal/alire.toml`](ada-machine-spikes/esp32c3_hal/alire.toml); `TODO.md` P1 #4).
+
+**Build.** Host-compiles as a stand-in, and links for the real target as [`spike3_esp_board`](ada-machine-spikes/spike3_esp_board/) (`make cross-esp32c3`): an ESP-IDF 6.1 project whose Ada part runs on `espidf_gnat_runtime` (Jorvik on FreeRTOS, `gnat_riscv64_elf` 16.1), with the interrupt attached through the runtime, run so far only in Espressif's QEMU (boot, runtime, tasking and verdict work; without a GPSPI model the sensor path ends in `FAIL INIT-TIMED_OUT`), with the Wokwi ESP32-C3 simulation (`sim/esp32c3`) implemented but not yet run; the checks, runtime defects and architecture findings are in `TODO.md` #15 and the board crate's README. [`esp32c3_hal_check`](ada-machine-spikes/esp32c3_hal_check/) still compiles the PAC and HAL for plain RISC-V.
+
+### Appendix D — Spike 4: I²C target on STM32G474, exposing time + RNG
+
+New in this draft. Spikes 1–3 all put the MCU in the I²C/SPI *master* role talking to an external sensor; this spike flips it — the MCU becomes the addressable I²C *target*, and an external master reads a settable epoch and a hardware-RNG word off it. Not a BME280 exercise: there is no sensor here, and the "driver" is the register-file responder described below.
+
+**Stack.** `spike4_g474` → `stm32g474_hal` (+ `stm32g474_pac`), `time_rng_target`, `machine`. No execution-adapter crate at all — the first spike with none (see "What it surfaces" #3).
+
+**L2 exercised.** `STM32G474.Clock` (a free-running `TIM2` counter prescaled to 1 Hz — `Ticks_Per_Second = 1`, deliberately coarse since nothing here needs finer resolution); `STM32G474.RNG` (the hardware RNG's `CR`/`SR`/`DR`, health-checked via `SR`'s seed-/clock-error bits — `Machine.RNG`'s first real instantiation); and `STM32G474.I2C1`, the first *target*-mode L2 in this repo — `Is_Address_Matched` / `Is_Read_From_Master` / `Ack_Address` / `Can_Pop` / `Pop` / `Can_Push` / `Push` / `Is_Stop` / `Clear_Stop`, chained on the same `Bus_Status` `Generic_Master` uses, but event-driven around address match and STOP rather than caller-initiated FIFO operations — a target never decides when a transaction starts. `STM32G474.I2C1.Enable` performs the STM32-specific configuration (PB6/PB7 alternate-function muxing, own address, bus timing) — native, never contract (D8), same split as `RP2040.I2C0.Enable`.
+
+**No execution adapter.** Spikes 1–3 each pick one of `machine_blocking` / `machine_async` / `machine_tasking`. Spike 4 uses none: `main.adb` calls `Time_RNG_Target.Poll` in a tight, non-blocking loop and reads `STM32G474.Clock.Now` directly for its heartbeat LED instead of a busy-wait delay — a target device must stay continuously responsive to the bus, so blocking between polls (as spike 1's main loop freely does between measurements) would stall it.
+
+**Wiring** ([`…/spike4_g474/src/board.ads`](ada-machine-spikes/spike4_g474/src/board.ads)):
+
+```ada
+package I2C1_Sig is new Machine.I2C.Generic_Target      --  instantiating the
+  (Is_Address_Matched => STM32G474.I2C1.Is_Address_Matched,  --  *target* signature
+   Ack_Address => STM32G474.I2C1.Ack_Address, Pop => STM32G474.I2C1.Pop, …);
+package RNG_Sig is new Machine.RNG.Generic_Source
+  (Word => Interfaces.Unsigned_32, Is_Ready => STM32G474.RNG.Is_Ready,
+   Get_Word => STM32G474.RNG.Get_Word);
+package Responder is new Time_RNG_Target
+  (Bus => I2C1_Sig, Rng => RNG_Sig, Clock => Clock_Sig);
+```
+
+**`Time_RNG_Target`** ([`…/time_rng_target/`](ada-machine-spikes/time_rng_target/)) is spike 4's driver-equivalent: generic over the two new signatures plus `Machine.Generic_Clock`, depending on `machine` only (the same L4 shape as `bme280`, §11), so `host_test` instantiates it over mocks with zero HAL/PAC dependency. It implements a tiny fixed register file the master reads like any I²C sensor — the *inverse* of `Machine.Regmap.Generic_Device` (regmap is "a master reads a remote device's registers"; this is "be the device"):
+
+| Register | Contents |
+|---|---|
+| `0x00` | status/version byte |
+| `0x01..0x04` | current epoch, seconds, big-endian |
+| `0x05..0x08` | one fresh RNG word, big-endian |
+
+Both the epoch and the RNG word are *latched* the instant a read-direction transaction is acknowledged, served from that one snapshot until the transaction ends — otherwise a multi-byte burst read could straddle a rollover or hand out two different random words mid-transfer, the same reason RTC chips latch on first read. A well-formed 4-byte write at `0x01` sets the epoch (the "settable epoch" design, §6.5): the master writes a Unix timestamp once, and the responder free-runs from `Clock.Now` offset by it afterward — real wall-clock semantics with no RTC peripheral. Before any write, reads report boot-relative seconds.
+
+**Application** ([`…/src/main.adb`](ada-machine-spikes/spike4_g474/src/main.adb)): enables the clock, RNG and I²C1 target (own address `0x42`), then loops `Responder.Poll` flat-out with a once-per-second heartbeat blink on the Nucleo board's user LED, paced by reading `STM32G474.Clock.Now` directly rather than delaying — `Poll` reports no status to react to (see "What it surfaces" #4), so unlike spike 1's error-counting blink pattern, this one only says "the loop is alive."
+
+**What it surfaces:**
+
+1. **The master/target asymmetry is a real, distinct shape, not a renaming.** `Generic_Target`'s nine formals have no `Set_Target`-equivalent (a target doesn't pick who addresses it) and no direct FIFO-depth analog (`Can_Push`/`Can_Pop` gate *whether the master is ready*, not *whether our own hardware buffer has room*) — confirming the plan's prediction that master and target need peer signatures under one class, not one signature serving both roles.
+2. **`Machine.RNG` needed nothing borrowed from any other class.** One formal type, one ready flag, one fetch, chained on health-check-derived status — the narrowest possible v1 candidate, and evidence that "narrow formals" (§6.3) scales down to a peripheral with no configuration surface at all.
+3. **A spike can validate a shape with zero execution adapters.** L3a/b/c all assume the MCU decides when to start a transfer; a target never does, so none of the three existing adapters even apply — `Poll` is an L2-adjacent primitive called directly from application code. Whether that generalizes (a `machine_target`-style adapter class) or stays a one-off is an open question this single data point cannot answer.
+4. **Chained status doesn't fit a reactive service loop, and forcing it would be worse.** `Poll` has no `Status : in out` parameter at all — a deliberate, documented departure from §7.1's usual rule, because there is no "next step" for a caller to skip after an error, only "the next bus event," which the hardware presents fresh regardless. Recorded here rather than silently: a future AMRM clause for target-mode responders needs its own convention, not a forced fit into D4.
+5. **The latching property is exactly the kind of bug only a scripted test catches.** `host_test`'s mock changes the RNG word and the clock strictly *after* a transaction's first `Poll` call and confirms every byte served still reflects the pre-change snapshot — proving the responder doesn't re-sample mid-burst, the one property real hardware can't be trusted to get right by accident and a type signature alone can't enforce.
+6. **Register-pointer persistence across a repeated START works for free.** The classic "write the register address, repeated-START, read" idiom every I²C sensor uses (and `Machine.Blocking.I2C.Write_Read` encapsulates for masters) falls out of `Poll`'s own state machine on the target side with no special-casing — `Reg_Ptr` is just package state a repeated `Is_Address_Matched` naturally leaves untouched.
+7. **STM32G474 was picked over the more Ada-storied STM32F4 specifically for target-mode correctness.** The modern "I2C v2" IP (`ADDR`/`DIR`/`TXIS`/`RXNE`/`ICR`) that G4 shares with F0/F3/F7/G0/L0/L4/L5/H7 replaces the legacy F1/F4/L1 peripheral's well-documented slave-mode quirks — a deliberate trade of a richer existing Ada_Drivers_Library ecosystem (F4) for a cleaner register model on the exact axis this spike stresses. It also wasn't a cold start: damaki already publishes a Ravenscar runtime for this family (`embedded_stm32g4xx`), JCGobbi has an existing Ada_Drivers_Library port for this exact board, and this document already namedropped STM32G4 as its own aspirational "embedded" runtime example (§10) before this spike existed.
+8. **Checking the register-level PAC data against ST's own header found a real error.** Base addresses were cross-checked from the start; the RCC enable-*bit positions* were first transcribed from memory and flagged as unverified. Reading ST's `cmsis-device-g4` `stm32g474xx.h` (TODO.md #11) corrected `AHB2ENR.RNGEN` from bit 18 — the L4 position the memory had carried over — to bit 26, which would have left the RNG unclocked on silicon while every test still passed; `APB1ENR1.I2C1EN` (bit 21) and the I²C ISR/ICR error bits were right. The same pass surfaced two things no scripted test could: the RNG's 48 MHz kernel clock comes from HSI48, which is *off* after reset (the HAL now starts it), and the runtime `embedded_stm32g4xx` defaults to a 170 MHz PLL clock, which would silently invalidate the I²C `TIMINGR` the HAL derives for the reset-default 16 MHz HSI16 — a real-runtime build must pin `SYSCLK_Src = HSI16` (see Build). `TIMINGR` itself was re-derived by hand against the I²C v2 timing constraints (`0x30420F13`, standard mode, 16 MHz) and is still not run through STM32CubeMX. The lesson is the same one as the register-volatility work (§9): *a flagged "unverified" constant is a debt with interest*, and a machine-readable source (the CMSIS header, ultimately a patched SVD) retires it cheaply.
+
+**Build.** Host-compiles by default. A real cross-build works too (TODO.md #11): with `gnat_arm_elf` 15.3.1 and `embedded_stm32g4xx` 16.0.0 (damaki, an Alire-published Ravenscar runtime for exactly this family — unlike RP2040/ESP32-C3 no runtime had to be written) added to a scratch copy of the crate, `alr build` links a Cortex-M4 (ARMv7E-M) ELF of about 67 kB text. The recipe is two manifest edits plus the three runtime project-file lines, and one trap: set `embedded_stm32g4xx.SYSCLK_Src = "HSI16"` (and the AHB/APB dividers to `DIV1`), because the runtime's default 170 MHz PLL clock would break the HAL's I²C `TIMINGR`. It is now permanent as the board crate [`spike4_g474_board`](ada-machine-spikes/spike4_g474_board/) (`make cross`), built on the smaller `light_stm32g4xx` (5.9 kB text; spike 4 uses no tasking) with the HSI16 clock pinned; the host crate stays the default build, so `make` keeps working without the runtime download. It has not been flashed or run. No real bus was exercised: `host_test` scripts `Time_RNG_Target` through mock target/RNG/clock signatures and passes, including the latch-consistency and repeated-START scenarios above; `stm32g474_hal/tests/conformance.gpr` instantiates both new signatures against the real STM32G474 register bindings and proves clean under GNATprove (all checks proved, no residuals): `Pop`/`Push` now detect `BERR`/`ARLO` (`Bus_Error`/`Arbitration_Lost`, flags cleared at the transaction boundary so the error path stays write-free), which also retired the earlier "Status not modified" notes. On-silicon bring-up — does the peripheral actually ACK, does clock-stretch timing hold against a real master — is out of scope here, the same footing spikes 1 and 3 already stand on.
