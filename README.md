@@ -33,6 +33,8 @@ The concept document is split into parts. Section numbers are those of the singl
 | [`spikes`](https://github.com/Ada-Machine-Org/ada-machine/tree/spikes) | The four spikes that tried the design, their appendices and the action plan from their review. This was `main` until 2026-12-27 | Corrections that users of those crates need. Nothing new |
 | [`rts`](https://github.com/Ada-Machine-Org/ada-machine/tree/rts) | The runtime experiments (`rts-spikes/`) and the logs of bringing them up | The same |
 
+Where a change goes and how code enters `main` is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 The design documents are maintained on `main` only. `RTS.md` and `RTS-GUIDE.md` were taken from `rts` at 6e7e4f3; the copies that `spikes` and `rts` still hold are the state of that day.
 
 **Section map**
