@@ -2,6 +2,12 @@
 
 <img src="assets/ada-machine.jpg" alt="Ada Machine" style="width: 100%; max-width: 1408px;">
 
+> **This branch holds the spikes.** It was `main` until 2026-12-27. The production implementation and the design documents are on [`main`](https://github.com/Ada-Machine-Org/ada-machine/tree/main) now.
+>
+> - Here: the four spikes in [`ada-machine-spikes/`](ada-machine-spikes/), their description in [SPIKES.md](SPIKES.md) and the action plan from their review in [TODO.md](TODO.md).
+> - This branch takes corrections that users of these crates need, and nothing new ([#13](https://github.com/Ada-Machine-Org/ada-machine/issues/13), [CONTRIBUTING.md](https://github.com/Ada-Machine-Org/ada-machine/blob/main/CONTRIBUTING.md)).
+> - The other parts of the concept document below are copies of that day. They are maintained on `main`.
+
 - **Status:** Draft 0.5 — 2026-07-21
 - **Author:** Manuel Stahl (with research assistance)
 - **In scope:** 8-bit (ATtiny/ATmega AVR) through 32-bit (RP2040-class Cortex-M) to 64-bit (PolarFire SoC-class RISC-V); [MPU](GLOSSARY.md#g-mpu)-based memory protection; [SMP](GLOSSARY.md#g-smp) and [AMP](GLOSSARY.md#g-amp) multicore; two privilege levels (RISC-V M-/U-Mode, ARM privileged/unprivileged) — always on embedded runtime profiles (bare metal / [Ravenscar](GLOSSARY.md#g-ravenscar)-class tasking).
