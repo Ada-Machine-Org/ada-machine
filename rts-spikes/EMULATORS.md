@@ -1,4 +1,105 @@
-# Renode or QEMU for the runtime's tests
+# Simulators for Ada Machine
+
+Two parts: the [December 2026 update](#update-december-2026) compares all
+candidate simulators on extensibility and on peripheral, clock and reset
+fidelity; the rest is the October 2026 study
+[Renode or QEMU for the runtime's tests](#renode-or-qemu-for-the-runtimes-tests-october-2026),
+corrected where marked **[2026-12]**.
+
+## Update, December 2026
+
+As of 2026-12-28. Versions read: QEMU 11.2.0, Renode 1.17.1 plus
+`renode-infrastructure` master, rp2040js 1.4.4, `matgla/Renode_RP2040` master,
+simavr master, VCML master, Espressif's QEMU fork. Labels as below (docs /
+source / measured / inference). Renode, simavr and VCML were **read, not run**.
+
+### Answers
+
+1. **Easiest to extend.** "Architecture" means two things:
+   - *New SoC or board, CPU core already supported:* **Renode**. A platform is a
+     text file, and a missing peripheral is a C# file compiled when the platform
+     loads (docs). No rebuild of the simulator. In QEMU both are C (or Rust)
+     inside its tree, followed by a rebuild.
+   - *New instruction set:* **QEMU**, though it is real work. It has the wider
+     set of cores to copy from and a decoder generator. Renode's cores live in the C
+     library `tlib` (arm, arm64, i386, ppc, riscv, sparc, xtensa; no AVR), and
+     its docs index lists no page on adding one.
+   - Wokwi cannot be extended by either: custom chips only (docs).
+2. **Most exact peripherals.** **None of them verifies an initialisation
+   sequence in general**, and fidelity belongs to the individual model, not to the
+   simulator. QEMU has the best general clock framework; the most thorough
+   microcontroller clock model read is Renode's STM32H7. For our own targets
+   (RP2040, MPFS, ESP32-C3, STM32G474) no simulator can be trusted to catch a
+   forgotten clock enable or reset release. That stays a job for silicon.
+
+### Measured: does an unclocked peripheral still work?
+
+Bare-metal images that send `TX` on a UART, with the enable steps left out.
+
+| Simulator, machine | Clock never enabled | Held in reset | Correct sequence |
+|---|---|---|---|
+| QEMU 11.2 `b-l475e-iot01a` (USART1) | **sends** | **sends** (log: `Side-effects not implemented for APB2RSTR`) | sends |
+| QEMU 11.2 `netduinoplus2` (USART1) | **sends** | **sends** | sends |
+| QEMU 11.2 `xilinx-zynq-a9` (UART0) | silent, clock switched off through the SLCR | **sends** (`UART_RST_CTRL` = 0xF) | sends |
+| Wokwi, Pico (UART0, wokwi-cli 0.28.1) | **sends** (`CLK_PERI_CTRL.ENABLE` = 0) | **sends** (also with `clk_peri` off) | sends |
+
+Bold is a false pass. That silicon stays silent is inference from the reset
+values (pico-sdk headers: `clk_peri` off, `uart0` in reset); the images were
+not run on a board. The RP2040 result is the runtime's own open defect: it
+never enables `clk_peri`, and Wokwi cannot show it.
+
+### Clock and reset fidelity (source, unless noted)
+
+| | Frequency tree | Oscillator / PLL start-up time | Gated or reset peripheral blocked | Order rules |
+|---|---|---|---|---|
+| **QEMU** | General `Clock` API; period 0 means gated (docs). STM32L4x5: muxes and PLLs, drives the baud rate | none: ready bits follow the enable bit | per model; only the Cadence UART calls `clock_is_enabled` | few (PLL cannot stop while it drives SYSCLK) |
+| **Renode** | per model. STM32H7: PLL1 to SysTick, DWT and peripherals; F4 and C5: no frequencies | none in H7 and F4 | the bus can lock a peripheral (reads 0, write ignored, warning). H7 and MPFS use it, **but everything starts enabled**, so only an explicit switch-off shows | H7: many, e.g. PLL divider writes ignored with a warning while the PLL runs |
+| **`Renode_RP2040`** | tree propagation, "mostly just stubs" (docs) | none for the PLL: locked as soon as it is powered | no: `RESET_DONE` is a constant, all ones | not checked |
+| **rp2040js** | PLLs, `clk_sys`, `clk_peri`, UART and SPI rates | none: PLL always locked, XOSC stable at once | no: `RESET` is stored without effect; a stopped `clk_peri` keeps the last frequency | `IC_TAR` accepted while enabled, unlike the RP2040 |
+| **Wokwi** | closed; docs state nothing | not stated | no (measured, RP2040) | as rp2040js for `IC_TAR` (TODO #15) |
+| **Espressif QEMU, ESP32-C3** | a few `SYSTEM` registers; other writes give a warning | not checked | not checked | not checked |
+| **simavr** | one CPU frequency, timer and ADC prescalers | not checked | no use of `PRR` found outside the headers | peripheral-level: found two real HAL bugs (TODO #15) |
+| **VCML (SystemC/TLM)** | clock and reset sockets on every component | up to the model | **yes, in the base class**: a (non-debug) access from a SystemC thread waits while the clock is 0 or reset is active | up to the model |
+
+VCML is the only one with the right default, but it is a construction kit: no
+model of any of our SoCs, and an access *stalls* where an STM32 or RP2040
+drops it. RTL co-simulation is exact by construction, and Renode supports it
+through Verilator for APB3, AXI4 and Wishbone peripherals (docs), but needs
+the vendor's RTL, which is not available for our parts (inference).
+
+### Cost of extending
+
+| | New SoC, known core | New instruction set |
+|---|---|---|
+| **Renode** | `.repl` text: 195 to 352 lines for STM32WBA52, L552, G0. RCC models: 91 to 1882 lines of C#. Stubs from SystemRDL with `peakrdl-renode` (docs) | C in `tlib`, plus a C# wrapper. RISC-V custom instructions need neither (source). An RTL core can be co-simulated (Ibex example, docs) |
+| **QEMU** | C or Rust in the tree: 118 lines for `milkv_duo.c` plus 177 for its SoC, 494 for the STM32L4x5 SoC, 1477 for its RCC | `target/` sizes: OpenRISC 4199, AVR 4562, RX 5675 lines; `decodetree` generates the decoder (docs) |
+| **Wokwi** | not possible for users; vendor adds parts (RP2350 now listed, ESP32-C5, P4 and S31 beta) | not possible |
+| **simavr** | another AVR: one core file (47 `.c` files in `cores/`) | AVR only |
+| **VCML** | C++/SystemC, everything by hand | bring your own instruction-set simulator |
+
+Not evaluated: Simics (free public release exists; its current state could not
+be confirmed), gem5 and vendor tools. Icicle takes a new ISA as a SLEIGH
+specification, but is a fuzzing framework, not a peripheral simulator.
+
+### What this means per target
+
+| Target | Use | Limit |
+|---|---|---|
+| PolarFire SoC | QEMU stays the gate; Renode as second opinion | see October part; Renode's PLIC width behaviour matches silicon, QEMU's does not |
+| RP2040 | Wokwi, as today | no clock or reset evidence. `Renode_RP2040` now targets Renode 1.17.1; its guide calls the project frozen |
+| ATmega328P | simavr | Renode has no AVR core |
+| ESP32-C3 | Wokwi | Renode 1.17.1 adds first ESP32 peripherals, but no ESP32 platform file |
+| STM32G474 | **Renode, own platform** | still no G4 anywhere. Renode's `STM32F7_I2C` can be addressed as an I2C target, which TODO #15 left open (source, not run) |
+
+**Recommendation.** For the G474, write the RCC model strictly: at reset, lock
+every peripheral that silicon leaves unclocked, and unlock it on the enable bit.
+The bus function exists, and H7 shows the wiring. That would catch the class of
+defect found in the G4 RNG (`AHB2ENR`, HSI48), which no stock model does.
+Untried. In all other cases check initialisation on the board.
+
+---
+
+# Renode or QEMU for the runtime's tests (October 2026)
 
 Research only. Nothing in this file was run on Renode: it was not installed,
 and no Renode binary exists on this machine. Every Renode statement is one of
@@ -18,9 +119,9 @@ What a hands-on trial would settle is in [Open questions](#open-questions--to-se
 **Keep QEMU as the only gating emulator; trial Renode as a non-gating second opinion.**
 
 - Renode ships an MPFS platform with more of what the runtime touches than QEMU (L2 WayEnable, ITIMs, populated sysreg, Robot tests) but is not in apt: CI would pin a downloaded tarball.
-- It would tell us nothing about PLIC_INIT, and would hide it: its PLIC allows `QuadWordToDoubleWord` (source), so the 64-bit `sd` is split and accepted; QEMU's PLIC allows 4-byte accesses only (source) and faults. Neither is silicon; the PLIC spec says 32-bit registers, LW/SW (docs).
+- **[2026-12]** On PLIC_INIT Renode is right and QEMU is wrong. Renode's PLIC allows `QuadWordToDoubleWord` (source), so the 64-bit `sd` is split and accepted; QEMU's allows 4-byte accesses only (source) and faults. The Icicle Kit accepts the store (A5, RTS-PRODUCTION.md), so PLIC_INIT is a QEMU limitation, not a runtime defect. In October this was open.
 - The xfail rows in `tests.list` match QEMU's `-d int` trace and do not port; the three PLIC_INIT rows would become `UNEXPECTED PASS` under Renode.
-- RP2040: neither emulator ships it; Renode only via the third-party `matgla/Renode_RP2040` (pinned to Renode 1.16.1, current is 1.17.0). QEMU has no RP2040 machine.
+- RP2040: neither emulator ships it; Renode only via the third-party `matgla/Renode_RP2040` (**[2026-12]** now for Renode 1.17.1, the current release). QEMU has no RP2040 machine, 11.2.0 included.
 - Deterministic time is Renode's design; QEMU has `-icount ...,sleep=off`, untried here. Try both before counting it as a differentiator.
 
 ## Side-by-side
@@ -89,6 +190,7 @@ them and its repl turns priorities off (source).
   clocks "mostly just stubs ... but virtual time is always correct", UART,
   SPI/I2C, timers, watchdog, ADC, SSI/XIP partial, PIO via an external C++
   simulator; **not** USB, PWM, RTC. "Requires Renode version 1.16.1".
+  **[2026-12]** The README now asks for 1.17.1.
   Results table: 40+ passing pico-examples, failures in USB, PWM, PIO.
   A second repo (`chatelao/xiao-seeed-rp2040-renode`, 0 stars, MIT) carries its
   own C# models and also pins 1.16.1; not evaluated further.
@@ -102,9 +204,9 @@ them and its repl turns priorities off (source).
 - **Boot.** The image is XIP flash with `boot2` entered via the boot ROM at
   0x0 (`s-bootro.adb`); matgla's README says "bootrom correctly starts firmware",
   and the repo has a `bootroms/` directory (contents not examined).
-- **Verdict:** Renode is the only route to running the RP2040 image at all, and
-  only through a community model whose Renode pin (1.16.1) differs from the
-  current release (1.17.0). Whether it works for `light_tasking_pico` is
+- **Verdict [2026-12]:** of these two, only Renode can run the RP2040 image, and
+  only through a community model; its Renode pin (1.17.1) now matches the
+  current release. Outside these two, Wokwi runs it today (TODO #15). Whether it works for `light_tasking_pico` is
   unknown without the trial.
 
 ## 3. Testing ergonomics
@@ -185,7 +287,12 @@ of them is wrong", not which, which will cost investigation each time
 (inference). It also doubles the setup (one `curl`+checksum step, a Python venv)
 and a second set of expected-failure signatures. Hence non-gating first.
 
-**PLIC_INIT specifically.** Renode would not inform it. Its acceptance of
+**PLIC_INIT specifically.** **[2026-12] Settled on hardware: the real PLIC accepts
+64-bit stores (A5).** Renode's behaviour matches silicon here; the paragraph below
+is the October reasoning, kept because its caution still holds for other
+accesses.
+
+Renode would not inform it. Its acceptance of
 the 64-bit store is the result of an explicit model decision
 (`AllowedTranslations`), and the model was written to run HSS, U-Boot and
 Linux, not to find access-width faults. A pass there is not evidence about
@@ -267,6 +374,14 @@ Questions this answers, with what to look for:
    QEMU.md's `01` hart-id experiment.)
 
 ## Sources
+
+December 2026 update (read 2026-12-28):
+- QEMU v11.2.0: `hw/misc/stm32l4x5_rcc.c`, `hw/misc/stm32_rcc.c`, `hw/misc/zynq_slcr.c`, `hw/char/cadence_uart.c`, `hw/char/stm32l4x5_usart.c`; https://www.qemu.org/docs/master/devel/clocks.html ; https://www.qemu.org/docs/master/devel/decodetree.html
+- Renode: https://github.com/renode/renode/releases/tag/v1.17.1 ; `STM32H7_RCC.cs`, `STM32F4_RCC.cs`, `MPFS_Sysreg.cs`, `STM32F7_I2C.cs`, `SystemBus.cs` in `renode-infrastructure` 96f0fef; https://renode.readthedocs.io/en/latest/advanced/platform_description_format.html ; https://renode.readthedocs.io/en/latest/advanced/co-simulating-with-an-hdl-simulator.html ; https://github.com/antmicro/tlib
+- RP2040: https://github.com/wokwi/rp2040js (9a7aed3: `clocks.ts`, `pll.ts`, `reset.ts`, `xosc.ts`, `i2c.ts`); https://github.com/matgla/Renode_RP2040 (e4aa7f1); reset values from pico-sdk `hardware/regs/clocks.h` and `resets.h`
+- Wokwi: https://docs.wokwi.com/getting-started/supported-hardware ; https://docs.wokwi.com/chips-api/getting-started
+- Others: https://github.com/machineware-gmbh/vcml (5b0b8cc: `core/component.cpp`); https://github.com/buserror/simavr (56ceb63); https://github.com/espressif/qemu (093b0c3: `hw/riscv/esp32c3_clk.c`); https://github.com/icicle-emu/icicle-emu
+- Not readable: the QEMU 11.2 wiki changelog (blocked to automated clients)
 
 QEMU (read in source / docs):
 - `hw/riscv/microchip_pfsoc.c` v10.2.1 — https://raw.githubusercontent.com/qemu/qemu/v10.2.1/hw/riscv/microchip_pfsoc.c (and `master`, diff of API refactors only in the part inspected)
