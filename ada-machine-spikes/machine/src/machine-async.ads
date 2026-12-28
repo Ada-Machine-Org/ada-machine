@@ -3,4 +3,9 @@
 --  children come from crate machine_async).
 package Machine.Async
   with Pure, SPARK_Mode
-is end Machine.Async;
+is
+   --  Default for "is the shifter idle?" formals (Machine.Async.
+   --  Bus_Claim): a peripheral with one interface never needs to wait
+   --  before it is reconfigured.
+   function Always_Idle return Boolean is (True);
+end Machine.Async;

@@ -367,7 +367,7 @@ package Machine.Generic_Bus_Claim is end;
 `Status_Kind` is there because I²C and SPI each have their own `Transaction_Status`; the arbiter is told which values mean `Ok`, `Busy` and `Timed_Out`.
 
 - `machine_blocking` (`Machine.Blocking.Bus_Claim`): a flag guarded by the critical section; `Acquire` spins up to the arbiter's `Timeout_Ms`, then reports `Timed_Out` (a timeout of 0 reports `Busy` at once). Its nested `Generic_Device_Claim (Device_Config)` binds one device's `Config` and yields exactly the `Acquire (Status)`/`Release` pair a driver takes as formals; it also offers `Try_Acquire (Status)` for a driver that runs in interrupt context.
-- `machine_async`: the flag plus a *grant* completion, delivered through a generic formal procedure like every other completion (§8.2); no access types.
+- `machine_async` (`Machine.Async.Bus_Claim`): nothing waits. `Try_Acquire` is granted now or `Busy`. `Request` is granted now or queued, and a queued request is granted later through the `On_Grant (Dev)` formal, like every other completion (§8.2); no access types. The claimants are a discrete `Device` formal with **one pending slot each**: a claim is non-recursive, so a device never has two requests outstanding. Grants go round-robin after the last holder, which bounds every wait to one tenure per other device, and `Try_Acquire` never jumps the queue. `Cancel` withdraws a request. A grant that needs an interface switch while the shifter is busy is deferred until the application calls `Service`.
 - `machine_tasking`: a protected object (§8.3).
 - `Busy` is added to `Transaction_Status` beside `Timed_Out`, **not** to the L2 `Bus_Status` — L2 cannot observe contention.
 

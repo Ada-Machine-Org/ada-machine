@@ -639,7 +639,7 @@ latent break.
       itself, to be ordinary prover-timing flakiness inherent to that already-accepted
       residual bucket, not something this change introduced).
 
-### 13. Bus claims for shared buses (README §8.5, D20) — blocking model DONE
+### 13. Bus claims for shared buses (README §8.5, D20) — blocking and async DONE
 README §8.5 adds exclusive bus tenure ("bus claim") as an L3 concern: a
 `Machine.Generic_Bus_Claim` signature, per-execution-model arbiters, `Acquire`/`Release`
 as `is null` driver formals, and common `Config` records. Every spike has exactly one
@@ -674,9 +674,48 @@ binding are where a driver's transfers get bracketed).
         through a generic formal chain, the same trap `Machine.Async.SPI` documents
         for `In_Critical`. Non-recursion is proved on the claimant's side instead
         (next item).
-- [ ] `machine_async` (grant completion via generic formal procedure; queue depth
-      still open, README §19 Q12) and `machine_tasking` (protected object; Jorvik
-      ceiling policy still open). The blocking shape is now settled.
+- [x] `Machine.Async.Bus_Claim` (crate `machine_async`), the async arbiter. Nothing
+      in it waits:
+      - `Try_Acquire (Dev, Cfg, Status)`: granted now or `Busy` at once; the ISR form
+        and what the per-device `Acquire (Status)` is, since the async model never
+        waits.
+      - `Request (Dev, Cfg, Granted, Status)`: granted now, or queued. A queued
+        request is granted later through the `On_Grant (Dev)` formal, exactly once,
+        from whichever context frees the bus (`Release`, `Cancel`, `Service`).
+      - `Cancel (Dev, Was_Granted)` withdraws a request (driver-side timeout); if the
+        grant already happened it says so and releases.
+      - Queue depth (README §19 Q12), answered: **one slot per device**. Claims are
+        non-recursive, so a device has at most one outstanding request, and the
+        claimants are the discrete `Device` formal. The queue is a pending flag per
+        device: no depth parameter, no overflow. Grants go round-robin after the last
+        holder, so a waiter is passed over at most once by every other device, and
+        `Try_Acquire` gets `Busy` while anything is pending.
+      - Interface switches (§8.6 Tier B): `Apply` only when the `Config` changes, and
+        only once `Is_Idle` holds. The arbiter cannot wait for that, so such a grant
+        is deferred, and the application calls `Service` when the shifter is idle
+        (its transmit-complete interrupt or main loop).
+      - Ghost `Held` per device; `Post => not Held (Dev)` on `Release`/`Cancel` is
+        proved. Per-device `Generic_Device_Claim (Dev, Device_Config)` gives the
+        driver formals and instantiates `Generic_Bus_Claim` (`As_Signature`).
+- [x] `host_test` async case (`mock_async_port`, `async_bus`, `async_claim_checks`):
+      three devices on one port, two of them Motorola and one TI SSP.
+      - Free bus: `Request` granted at once, without `On_Grant`.
+      - Contention queues: a second `Request` from a waiting device or from the holder
+        is `Busy` (rule 2).
+      - `Release` grants the next waiter round-robin (not FIFO), switching the
+        interface.
+      - Not idle: the switching grant is deferred, the bus stays free, nobody jumps
+        the queue (not even on the active interface), `Service` grants once idle.
+      - `Cancel` before and after the grant; a `Release` by a non-holder does
+        nothing; a pending error skips the request.
+      - Mutation checks: granting without the idle check makes the mock report
+        "Apply while a frame is still shifting out"; letting `Try_Acquire` ignore
+        waiters is caught by the queue-jump case; dropping the skip of the releasing
+        device in the grant makes `Grant_Next`'s ghost postcondition unprovable.
+      - Limits: single-threaded, so ISR interleaving is not exercised. No async
+        driver uses it yet: the regmap bindings are blocking, and
+        `Machine.Async.SPI` takes no claim formals.
+- [ ] `machine_tasking` (protected object; Jorvik ceiling policy still open).
 - [x] Claims threaded through the `machine_regmap` bindings, **not** through `bme280`
       (deviation from the original plan, recorded in README §8.5):
       - Every register access stands alone: for I²C the register pointer travels in
@@ -727,7 +766,7 @@ binding are where a driver's transfers get bracketed).
         bucket repeated for the new BME280 instance in `shared_bus.ads`.
       - The AVR build is "claim-free" rather than byte-identical, see above.
 
-      Open: the async and tasking arbiters.
+      Async arbiter done as well (see above). Open: the tasking arbiter.
 
 ### 14. Peripherals with several interfaces (README §6.1, §6.3, §8.6, D21) — DONE (with two documented limits)
 README §8.6 specifies how a peripheral that supports several interfaces (USART as UART,

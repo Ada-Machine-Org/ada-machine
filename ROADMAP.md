@@ -22,8 +22,9 @@ Part of the [Ada Machine concept document](README.md), Draft 0.5. Section number
     - `Machine.SPI.Config` is the mode 0–3, a clock upper bound in Hz and the bit order.
     - `Try_Acquire` has the same profile as `Acquire` and reports `Busy` at once.
 
+    - The async arbiter queues one request per device (a pending flag each), granted round-robin through an `On_Grant` formal: no queue-depth parameter, no overflow (§8.5).
+
     Still open:
-    - whether the async grant completion needs a queue depth or just a single pending waiter;
     - the priority-ceiling policy of the tasking arbiter under Jorvik.
 
     Contention is exercised in `host_test` (two drivers, one mock bus). No spike has a second device on a real bus yet.

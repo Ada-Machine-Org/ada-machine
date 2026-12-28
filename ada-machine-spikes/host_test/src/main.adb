@@ -27,6 +27,7 @@ with Time_RNG_Target;
 with Delay_Checks;
 with Claim_Checks;
 with Interface_Checks;
+with Async_Claim_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -270,6 +271,16 @@ begin
    begin
       Interface_Checks.Run (Interfaces_Ok);
       if not Interfaces_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  Asynchronous bus claim (TODO.md #13, README §8.5).
+   declare
+      Async_Ok : Boolean;
+   begin
+      Async_Claim_Checks.Run (Async_Ok);
+      if not Async_Ok then
          Failed := True;
       end if;
    end;

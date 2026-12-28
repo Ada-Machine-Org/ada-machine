@@ -17,6 +17,7 @@ generate_c = false
 [[depends-on]]
 machine         = "*"
 machine_blocking = "*"
+machine_async   = "*"
 machine_regmap  = "*"
 bme280          = "*"
 time_rng_target = "*"
@@ -24,6 +25,7 @@ time_rng_target = "*"
 [[pins]]
 machine         = { path = "../machine" }
 machine_blocking = { path = "../machine_blocking" }
+machine_async   = { path = "../machine_async" }
 machine_regmap  = { path = "../machine_regmap" }
 bme280          = { path = "../bme280" }
 time_rng_target = { path = "../time_rng_target" }
