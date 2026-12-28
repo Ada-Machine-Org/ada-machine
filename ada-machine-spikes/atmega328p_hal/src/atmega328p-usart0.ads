@@ -31,9 +31,13 @@ is
           Global => (Input => (ATmega328P_PAC.USART0.UCSR0A,
                                ATmega328P_PAC.USART0.UCSR0B));
 
-   --  Statusless teardown (§7.1 rule 7): turns off receiver and
-   --  transmitter at once. Aborts a frame in flight -- waiting for Is_Idle
-   --  first is the caller's (L3's) job, since L2 never waits.
+   --  Statusless teardown (§7.1 rule 7): clears RXEN0 and TXEN0 and
+   --  returns at once (L2 never waits). Per the datasheet (7810D §19.6.5,
+   --  §20.5.1, §20.8.2) the receive buffer is flushed immediately, but the
+   --  transmitter only stops once pending frames have shifted out, and
+   --  mode, baud or frame settings must not change while one is. So wait
+   --  for Is_Idle *before* Disable (the caller's, L3's, job): after it,
+   --  TXEN0 reads 0 and Is_Idle can no longer tell.
    procedure Disable
      with Global => (Output => (ATmega328P_PAC.USART0.UCSR0B, Active)),
           Post   => Active = Off;

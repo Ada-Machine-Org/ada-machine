@@ -32,11 +32,11 @@ Part of the [Ada Machine concept document](README.md), Draft 0.5. Section number
 
     Answered (`TODO.md` #14):
     - Microwire is its own signature, not a `Generic_Master` variant. Per the RP2040 datasheet, the PL022 sends a fixed 8-bit control word, receives nothing meanwhile, and gets one 4–16-bit RX entry per control word after a fixed one-clock wait state (§8.6).
-    - On AVR, `Is_Idle` is shared on the parent. It is built from TXC0, which the data phases clear when they start a frame. TXC0 has a gap: it is only set by a completed frame, so a freshly enabled, still unused interface reads "not idle".
+    - On AVR, `Is_Idle` is shared on the parent. It is built from TXC0, which the data phases clear when they start a frame (as the datasheet requires when TXC0 is used this way). TXC0 has a gap: it is only set by a completed frame, so a freshly enabled, still unused interface reads "not idle".
+    - AVR does not require TX/RX to be off before UMSEL changes; it requires that no transmission is ongoing while the registers change (datasheet 7810D §20.5.1). Clearing TXEN0 does not stop a frame in flight (§19.6.5), so `Is_Idle` must be checked before `Disable`. The MSPIM initialization order matches the datasheet's example.
 
     Still open:
     - whether SSP-style BSY semantics fit the same parent shape;
-    - whether AVR requires TX/RX disabled before changing UMSEL. The MSPIM initialization order used follows the datasheet's example as remembered; neither point was checked against the datasheet text, which was not reachable;
     - whether raw dual/quad becomes a `Config` field.
 
 

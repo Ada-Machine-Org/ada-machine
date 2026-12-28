@@ -771,10 +771,20 @@ cross-class switching static only.
         "since the last frame". Cost: +6 B in both spike2_avr variants (SPI 6974 B,
         I²C 7616 B).
       - `make sim-avr`: all 4 cases pass.
-      - **Unverified:** the MSPIM init order (UBRR0 = 0 → XCK output → UCSR0C → RX/TX
-        enable → real UBRR0) follows the datasheet's example as remembered, not as
-        read. Whether TX/RX must be off before changing UMSEL is still unknown. No
-        MSPIM hardware or simulator run exists yet.
+      - Checked against the datasheet (Atmel 7810D–AVR–01/15, chapter 20) and
+        avr-libc's `iom328p.h`, after the fact:
+        - Register addresses, all MSPIM bit positions and XCK0 = PD4 match.
+        - The init order (UBRR0 = 0 → XCK output → UCSR0C → RX/TX enable → real
+          UBRR0) is the datasheet's example; clock = F_CPU/(2(UBRR0+1)),
+          UBRR0 0–4095.
+        - Changing UMSEL does not need TX/RX off, only no frame in flight.
+          Clearing TXEN0 lets pending frames finish (§19.6.5), so `Is_Idle` must
+          come *before* `Disable`. `Disable`'s comment and ARCHITECTURE §8.6 said
+          "aborts the frame in flight"; corrected.
+        - Clearing TXC0 before each UDR0 write is what the datasheet asks for
+          when TXC0 is used to detect completion.
+
+        Still no MSPIM hardware or simulator run.
 - [x] Tier A, over the ghost `Active` (a volatile `Is_Active` may not appear in a
       contract):
       - `Enable`: `Pre => Active = Off`, `Post => Active = <this interface>`.
@@ -1080,7 +1090,7 @@ endless main loop.
       0xFF; RESTART is now set explicitly, as in pico-sdk); and, found while
       investigating, `IC_TAR` was written while the controller was enabled, which
       the RP2040 ignores (silicon-only: Wokwi accepts it any time).
-- [~] **ESP32-C3 / Wokwi.** With `espidf_gnat_runtime` the firmware is a normal
+- [x] **ESP32-C3 / Wokwi.** With `espidf_gnat_runtime` the firmware is a normal
       ESP-IDF image. Wokwi's ESP32 documentation
       (https://docs.wokwi.com/guides/esp32) lists the ESP32-C3 with GPIO, IOMUX,
       UART, SPI, DMA, timers and I2C (master) simulated, and a custom-chip SPI API
@@ -1107,14 +1117,14 @@ endless main loop.
       regardless. Verified locally: the chip compiles to WASM, its unit test passes,
       `wokwi-cli lint` accepts both diagrams (it reports the part type
       `board-esp32-c3-devkitm-1` as undocumented, and validates the pin names).
-      **Not verified until a run with the token:** whether Wokwi boots the merged
-      image, whether the simulated GP-SPI2/GDMA accept this HAL's programming (the
-      additions in Step 1 follow ESP-IDF's `spi_ll`/`gdma_ll`; the RP2040 run showed
-      Wokwi's models are strict, e.g. no automatic I2C restart), whether the SPI
-      interrupt reaches the attached handler, whether the custom chip's one-byte
-      transfers keep up with the master's DMA burst, and the per-case timeout (20 s
-      simulated). If the SPI/DMA path is not modelled as needed, the narrowest honest
-      check is the QEMU outcome: boot, runtime and tasking end in `FAIL INIT-TIMED_OUT`.
+      **Verified in CI with the token** (run 52327582273, commit `c03a276`, job
+      `sim-esp32c3`): the good case ends in `ADA-MACHINE-TEST: PASS`, the bad-ID case
+      in `FAIL INIT-WRONG_CHIP_ID`, each within a few seconds of wall time. So Wokwi
+      boots the merged image, the simulated GP-SPI2/GDMA accept this HAL's
+      programming, the DMA-done interrupt reaches the attached handler, and the
+      custom chip keeps up with the master's DMA burst. The UART capture starts with
+      a few stray bytes before the verdict (ROM/bootloader output, which
+      `check_capture.py` tolerates). Still not run on real hardware.
 - [ ] **STM32G474 (stretch).** No ready simulator: Renode's board list has no G4
       (nor RP2040, AVR or ESP32-C3), Wokwi's STM32 list is C031/L031/F103, QEMU has
       no G4. Options: (a) a custom Renode platform description built from existing

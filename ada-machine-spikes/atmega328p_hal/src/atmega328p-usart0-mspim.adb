@@ -26,10 +26,11 @@ is
       return Unsigned_16 (Unsigned_32'Min (Div - 1, 4095));
    end Divisor;
 
-   --  Order follows the datasheet's MSPIM initialization example: baud
-   --  register zero while the transmitter is enabled, XCK0 made an output
-   --  (that is what selects master), mode and SPI settings, then RX/TX
-   --  enable, and only then the real baud rate.
+   --  Order is the datasheet's MSPIM initialization example (7810D
+   --  §20.5.1): UBRR0 zero when the transmitter is enabled, "to ensure
+   --  immediate initialization of the XCKn output"; XCK0 made an output
+   --  (master, §20.3, preferably before enabling); mode and SPI settings
+   --  in one UCSR0C write; RX/TX enable; only then the real UBRR0.
    procedure Enable (Cfg : Config := (others => <>)) is
       Ubrr : constant Unsigned_16 := Divisor (Cfg.Clock_Hz);
       Ddrd_Now : constant Unsigned_8 := DDRD;
