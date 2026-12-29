@@ -39,9 +39,10 @@ jobs:
         run: make all ALR="alr -n"
         working-directory: ada-machine-spikes
 
-      # host_test plus the log-decoder self-test (tools/test_decode_log.py:
-      # real Log_Sink/test-mode-runner bytes from Ada, decoded by Python 3).
-      - name: Run host_test and the log-decoder self-test
+      # host_test, tasking_test (real tasks, Ravenscar) and the log-decoder
+      # self-test (tools/test_decode_log.py: real Log_Sink/test-mode-runner
+      # bytes from Ada, decoded by Python 3).
+      - name: Run host_test, tasking_test and the log-decoder self-test
         run: make test ALR="alr -n"
         working-directory: ada-machine-spikes
 

@@ -639,7 +639,7 @@ latent break.
       itself, to be ordinary prover-timing flakiness inherent to that already-accepted
       residual bucket, not something this change introduced).
 
-### 13. Bus claims for shared buses (README §8.5, D20) — blocking and async DONE
+### 13. Bus claims for shared buses (README §8.5, D20) — blocking, async and tasking DONE
 README §8.5 adds exclusive bus tenure ("bus claim") as an L3 concern: a
 `Machine.Generic_Bus_Claim` signature, per-execution-model arbiters, `Acquire`/`Release`
 as `is null` driver formals, and common `Config` records. Every spike has exactly one
@@ -715,7 +715,51 @@ binding are where a driver's transfers get bracketed).
       - Limits: single-threaded, so ISR interleaving is not exercised. No async
         driver uses it yet: the regmap bindings are blocking, and
         `Machine.Async.SPI` takes no claim formals.
-- [ ] `machine_tasking` (protected object; Jorvik ceiling policy still open).
+- [x] `Machine.Tasking.Bus_Claim` (`machine_tasking`), Ravenscar-legal and so Jorvik too:
+      - One protected object holds the claim state (claimed, holder, a pending flag per
+        device, last holder, active `Config`). Its priority is the generic formal
+        `Ceiling`, default `System.Priority'Last` (every task, no interrupt masked); a
+        board whose ISR calls `Try_Acquire`/`Release` sets that ISR's
+        `Interrupt_Priority`. That answers the Jorvik ceiling question (ROADMAP Q12).
+      - `Acquire` waits up to `Timeout_Ms` without entries (no timed entry calls under
+        either profile, one queued task per entry under Ravenscar): the waiter takes
+        its pending slot, then polls a protected function every `Poll_Period_Us` in a
+        `delay until` loop. `Release` hands the bus over round-robin inside the
+        protected object, so polling costs latency, not fairness. At the deadline the
+        waiter withdraws; a hand-over that raced it is kept. `Timeout_Ms = 0` is `Busy`
+        at once.
+      - `Apply`/`Is_Idle` run in the claiming task, outside the protected object; the
+        switch waits for idle within the same deadline, else the bus is handed on and
+        the caller gets `Timed_Out`.
+      - No ghost `Held`: written by several tasks it would be an unsynchronized object
+        and fail SPARK's concurrency check in every tasking program. The caller-side
+        ghost (the regmap bindings' `Claimed`) still applies.
+      - Per-device `Generic_Device_Claim (Dev, Device_Config)` with `As_Signature`.
+- [x] `tasking_test`, a new host crate under `pragma Profile (Ravenscar)` (its own
+      crate because the profile applies to the whole partition): three real tasks
+      (OS threads), one mock SPI port with two interfaces.
+      - Stress: 300 rounds per task, 600 interface switches; no two holders at once,
+        never held in the wrong interface, no `Apply` under a shifting frame (the mock
+        keeps the last frame shifting for 30 us after `Release`), every round granted.
+      - Hand-over order with the main task holding: "SENSOR,DISPLAY" after RADIO, and
+        "RADIO,SENSOR" after DISPLAY with SENSOR queued first (neither FIFO nor a fixed
+        device order gives that).
+      - Rule 2 (`Busy` for the holder and for a waiter, its slot kept), foreign
+        `Release`, timeout with the slot withdrawn, switch timing out while the shifter
+        is busy (bus handed back, no `Apply`), `Timeout_Ms = 0`, chained status.
+      - Ceiling: a task above `System.Default_Priority` uses the default ceiling. A call
+        to an arbiter with `Ceiling => System.Default_Priority` from that task does
+        **not** raise `Program_Error` on the native macOS runtime (reported as INFO);
+        GNATprove does find it statically ("ceiling priority protocol might not be
+        respected", checked with a temporary SPARK prober task).
+      - Mutation checks, all caught: no idle wait before `Apply`; no mutual exclusion;
+        hand-over in device order instead of after the last holder; a duplicate
+        request not refused; a timed-out waiter keeping its slot.
+      - 10 consecutive runs green. Proof: the instance flow-analyzes cleanly, the only
+        residuals are `Time + Time_Span` range checks (deadline, next wake-up), the
+        same accepted bucket as `Machine.Tasking.Delays`.
+      - Limits: host threads, not a real-time kernel, so priorities order nothing
+        here; no spike uses the arbiter yet.
 - [x] Claims threaded through the `machine_regmap` bindings, **not** through `bme280`
       (deviation from the original plan, recorded in README §8.5):
       - Every register access stands alone: for I²C the register pointer travels in
@@ -766,7 +810,7 @@ binding are where a driver's transfers get bracketed).
         bucket repeated for the new BME280 instance in `shared_bus.ads`.
       - The AVR build is "claim-free" rather than byte-identical, see above.
 
-      Async arbiter done as well (see above). Open: the tasking arbiter.
+      Async and tasking arbiters done as well (see above).
 
 ### 14. Peripherals with several interfaces (README §6.1, §6.3, §8.6, D21) — DONE (with two documented limits)
 README §8.6 specifies how a peripheral that supports several interfaces (USART as UART,

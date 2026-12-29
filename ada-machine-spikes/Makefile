@@ -12,8 +12,9 @@
 # toolchain in most environments -- see each crate's own alire.toml for
 # that note. Building them here compiles/checks their sources against
 # the *native host* GNAT as a stand-in (real target code generation is
-# out of scope); host_test is the one crate meant to actually run, which
-# `make test` does. (stm32g474_hal additionally has a tests/conformance.gpr,
+# out of scope); host_test and tasking_test are the crates meant to actually
+# run, which `make test` does (tasking_test under the Ravenscar profile,
+# with real tasks). (stm32g474_hal additionally has a tests/conformance.gpr,
 # not built by this Makefile -- see its own comment for why, and build it
 # directly with `alr exec -- gnatprove -P tests/conformance.gpr` from
 # inside stm32g474_hal/ for the deepest instantiated check of the new
@@ -40,8 +41,8 @@
 # machine_blocking, machine_regmap, machine_tasking, time_rng_target) get
 # flow/proof skipped for their own generic units -- GNATprove only
 # analyzes a generic through an instantiation, and none of these
-# instantiate anything themselves; spike3_esp, spike4_g474 and host_test
-# are where the deepest, real instantiated analysis happens (spike4_g474
+# instantiate anything themselves; spike3_esp, spike4_g474, host_test and
+# tasking_test (Machine.Tasking.Bus_Claim) are where the deepest, real instantiated analysis happens (spike4_g474
 # and host_test both instantiate Time_RNG_Target for real -- one over
 # STM32G474's actual volatile registers, the other over host_test's
 # scripted mocks -- and both must pass clean, unlike the "medium checks
@@ -123,7 +124,7 @@
 #   make sim-esp32c3 run spike3_esp's test-mode image in Wokwi (2 cases, token)
 #   make <crate>     build just that one crate, e.g. `make bme280`
 #   make gnatprove   run GNATprove on every crate, report a summary
-#   make test        build and run host_test
+#   make test        build and run host_test and tasking_test
 #   make clean       remove every crate's build artifacts
 #   make list        list the crates this Makefile knows about
 #
@@ -152,6 +153,7 @@ CRATES := \
 	stm32g474_pac \
 	stm32g474_hal \
 	host_test \
+	tasking_test \
 	spike1_pico \
 	spike2_avr \
 	spike3_esp \
@@ -336,8 +338,9 @@ $(CRATES) $(BOARD_CRATES):
 spike2_avr-i2c:
 	cd spike2_avr && $(ALR) build -- -XBME280_BUS=I2C
 
-test: host_test test-decoder
+test: host_test tasking_test test-decoder
 	./host_test/bin/host_test
+	./tasking_test/bin/tasking_test
 
 # Log-decoder self-test: real bytes from Ada (the Log_Sink over a mock UART,
 # plus the test-mode runner's verdict) decoded by tools/decode_log.py.

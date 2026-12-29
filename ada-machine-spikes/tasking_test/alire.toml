@@ -1,0 +1,33 @@
+name = "tasking_test"
+version = "0.1.0-dev"
+description = "Native host check of the tasking bus-claim arbiter, real tasks"
+long-description = "Native host check of Machine.Tasking.Bus_Claim (TODO.md #13) under the Ravenscar profile: three real tasks contend for one mock SPI port with two interfaces."
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "test", "tasking", "ravenscar"]
+
+executables = ["tasking_test"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+[[depends-on]]
+machine          = "*"
+machine_async    = "*"
+machine_blocking = "*"
+machine_tasking  = "*"
+
+[[pins]]
+machine          = { path = "../machine" }
+machine_async    = { path = "../machine_async" }
+machine_blocking = { path = "../machine_blocking" }
+machine_tasking  = { path = "../machine_tasking" }
+
+# Host GNAT, like host_test, but a crate of its own: the Ravenscar profile
+# (ravenscar.adc) applies to the whole partition, and host_test's
+# single-threaded checks are not meant to run under it. The host runtime
+# maps tasks to OS threads, so the contention here is real, unlike the
+# blocking and async checks in host_test.

@@ -23,11 +23,9 @@ Part of the [Ada Machine concept document](README.md), Draft 0.5. Section number
     - `Try_Acquire` has the same profile as `Acquire` and reports `Busy` at once.
 
     - The async arbiter queues one request per device (a pending flag each), granted round-robin through an `On_Grant` formal: no queue-depth parameter, no overflow (§8.5).
+    - The tasking arbiter's ceiling is a generic formal `Ceiling`, default `System.Priority'Last`: it covers every task and masks no interrupt. A board whose interrupt handler calls `Try_Acquire`/`Release` raises it to that handler's `Interrupt_Priority`. `Apply` and `Is_Idle` run outside the protected object, so a protected action is one scan over the device flags and a high ceiling costs little. GNATprove checks the ceiling statically; whether a runtime raises `Program_Error` on a violation varies (the native macOS one does not).
 
-    Still open:
-    - the priority-ceiling policy of the tasking arbiter under Jorvik.
-
-    Contention is exercised in `host_test` (two drivers, one mock bus). No spike has a second device on a real bus yet.
+    Contention is exercised in `host_test` (two drivers, one mock bus) and, with real tasks, in `tasking_test`. No spike has a second device on a real bus yet.
 
 13. Multi-interface peripherals (§8.6).
 

@@ -1,0 +1,6 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+--  The strictest tasking profile the arbiter claims to support: what
+--  compiles and runs here is legal under Jorvik as well. Ceiling_Locking
+--  comes with the profile, so ceiling violations raise Program_Error.
+pragma Profile (Ravenscar);
+pragma Partition_Elaboration_Policy (Sequential);
