@@ -28,6 +28,8 @@ with Delay_Checks;
 with Claim_Checks;
 with Interface_Checks;
 with Async_Claim_Checks;
+with Radio_Wiring_Checks;
+with Rx_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -281,6 +283,22 @@ begin
    begin
       Async_Claim_Checks.Run (Async_Ok);
       if not Async_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  Spike 5: CC2500, FrSky D8 receiver, software SPI, servo pulses.
+   declare
+      Rx_Ok : Boolean;
+   begin
+      Rx_Checks.Run (Rx_Ok);
+      if not Rx_Ok then
+         Failed := True;
+      end if;
+      Radio_Wiring_Checks.Run (Rx_Ok);
+      Put_Line ((if Rx_Ok then "PASS" else "FAIL")
+                & "  CC2500 over software SPI, MISO tied to MOSI");
+      if not Rx_Ok then
          Failed := True;
       end if;
    end;

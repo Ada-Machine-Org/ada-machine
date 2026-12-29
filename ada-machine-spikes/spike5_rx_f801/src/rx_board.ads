@@ -1,0 +1,62 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+--  Rx_Board -- the RX-F801 as this firmware sees it: the receiver on its
+--  radio chip, eight servo outputs, an LED and the bind jumper.
+with ATmega328P.Generic_Pin, ATmega328P.Timer1, ATmega328P.Delays;
+with Machine.Blocking.Bitbang_SPI, Machine.Blocking.Generic_Delays;
+with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
+with Machine.SPI.Generic_Chip_Select;
+with CC2500, FrSky_D8.Receiver;
+with Rx_Wiring; use Rx_Wiring;
+
+package Rx_Board
+  with SPARK_Mode
+is
+
+   --  Radio
+   package SCK_Pin  is new ATmega328P.Generic_Pin (Radio_SCK_Pin);
+   package MOSI_Pin is new ATmega328P.Generic_Pin (Radio_MOSI_Pin);
+   package MISO_Pin is new ATmega328P.Generic_Pin (Radio_MISO_Pin);
+   package CS_Pin   is new ATmega328P.Generic_Pin (Radio_CS_Pin);
+   package GDO0_Pin is new ATmega328P.Generic_Pin (Radio_GDO0_Pin);
+
+   package SCK  is new Machine.GPIO.Generic_Digital_Out (SCK_Pin.Set);
+   package MOSI is new Machine.GPIO.Generic_Digital_Out (MOSI_Pin.Set);
+   package MISO is new Machine.GPIO.Generic_Digital_In  (MISO_Pin.Get);
+   package CS_Out is new Machine.GPIO.Generic_Digital_Out (CS_Pin.Set);
+   package GDO0 is new Machine.GPIO.Generic_Digital_In  (GDO0_Pin.Get);
+
+   package SPI is new Machine.Blocking.Bitbang_SPI (SCK, MOSI, MISO);
+   package CS  is new Machine.SPI.Generic_Chip_Select
+     (CS_Out, Machine.SPI.Active_Low);
+   package Wait is new Machine.Blocking.Generic_Delays
+     (Delay_Us => ATmega328P.Delays.Delay_Us,
+      Delay_Ms => ATmega328P.Delays.Delay_Ms);
+   package Radio is new CC2500 (SPI.As_Blocking, CS, Wait);
+
+   package Receiver is new FrSky_D8.Receiver
+     (Radio        => Radio,
+      GDO0         => GDO0,
+      Ticks        => ATmega328P.Timer1.Ticks,
+      Ticks_Per_Ms => ATmega328P.Timer1.Ticks_Per_Ms,
+      Now          => ATmega328P.Timer1.Now);
+
+   package LED is new ATmega328P.Generic_Pin (LED_Pin);
+
+   --  Pins, clock and interrupts; no pulses yet. Bind_Jumper tells whether
+   --  channel 8 is shorted to GND. If so it stays an input: driving it high
+   --  would be a short circuit.
+   procedure Setup (Bind_Jumper : out Boolean);
+
+   --  Output these values, one pulse per channel every 20 ms, until told
+   --  otherwise; and: no pulses.
+   procedure Drive_Servos (Values : FrSky_D8.Channels);
+   procedure Stop_Servos;
+
+private
+   procedure Timer1_Overflow
+     with Export, External_Name => "__vector_13";
+   pragma Machine_Attribute (Timer1_Overflow, "signal");
+   procedure Pulse_Edge
+     with Export, External_Name => "__vector_11";      --  compare A
+   pragma Machine_Attribute (Pulse_Edge, "signal");
+end Rx_Board;

@@ -23,7 +23,8 @@
 # =15.3.1 -- see avrada_rts/alire.toml). `alr build` there invokes the
 # real AVR GNAT and produces a linked ELF for the ATmega328P, not a
 # native stand-in -- its main.adb's literal AVR inline assembly ("sei")
-# is exactly why it couldn't build natively before this.
+# is exactly why it couldn't build natively before this. spike5_rx_f801 is
+# built the same way.
 #
 # spike2_avr also has a BME280_BUS Alire config switch (alire.toml),
 # defaulting to SPI; `make spike2_avr-i2c` builds/proves the I2C variant
@@ -62,6 +63,7 @@
 #   spike4_g474_board  STM32G474, light_stm32g4xx + gnat_arm_elf -> ELF
 #   spike1_pico_board  RP2040, light_rp2040 + gnat_arm_elf -> ELF (with boot2)
 #   spike2_avr (SPI and I2C)  ATmega328P, avrada_rts + gnat_avr_elf -> ELF
+#   spike5_rx_f801     ATmega328P, avrada_rts + gnat_avr_elf -> ELF
 #   esp32c3_hal_check  esp32c3_pac/_hal compiled (NOT linked) for RISC-V with
 #                      gnat_riscv64_elf. spike3_esp is not part of `cross`: it
 #                      links on ESP-IDF, see `make cross-esp32c3` below
@@ -110,11 +112,17 @@
 # GDMA) via sim/esp32c3/, needing the same token and wokwi-cli, plus the IDF
 # environment of cross-test-esp32c3.
 #
+# `make sim-rx` runs spike 5's receiver firmware in simavr against a simulated
+# radio chip and transmitter (sim/avr/rx_harness.c). It needs what sim-avr
+# needs. Its two telemetry checks fail: GCC's code for the software SPI is too
+# slow, and the reply leaves late.
+#
 # Usage:
 #   make             build every crate, report a pass/fail summary
-#   make cross       cross-build every board crate + spike2_avr variants
+#   make cross       cross-build every board crate, spike2_avr, spike5_rx_f801
 #   make cross-test  cross-build the test-mode variants (see above)
 #   make sim-avr     run spike2_avr's test-mode ELFs in simavr (4 cases)
+#   make sim-rx      run spike5_rx_f801's firmware in simavr
 #   make sim-rp2040  run spike1_pico's test-mode ELF in Wokwi (2 cases, token)
 #   make cross-esp32c3       build spike3_esp's ESP-IDF image (needs IDF 6.x)
 #   make cross-test-esp32c3  the test-mode image
@@ -139,6 +147,8 @@ CRATES := \
 	machine_regmap \
 	machine_tasking \
 	bme280 \
+	cc2500 \
+	frsky_d8 \
 	time_rng_target \
 	rp2040_pac \
 	rp2040_hal \
@@ -154,7 +164,8 @@ CRATES := \
 	spike1_pico \
 	spike2_avr \
 	spike3_esp \
-	spike4_g474
+	spike4_g474 \
+	spike5_rx_f801
 
 # Board crates / checks built by `make cross` (not part of `all`).
 BOARD_CRATES := \
@@ -176,7 +187,7 @@ GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 # earlier build.
 WRITE_CONFIG = $(ALR) build --stop-after=generation
 
-.PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rp2040 check-wokwi-token \
+.PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
         cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
@@ -211,7 +222,7 @@ all:
 cross:
 	@set -e; \
 	failed=""; \
-	for c in $(BOARD_CRATES) spike2_avr spike2_avr-i2c; do \
+	for c in $(BOARD_CRATES) spike2_avr spike2_avr-i2c spike5_rx_f801; do \
 		echo "==> $$c"; \
 		if $(MAKE) --no-print-directory ALR="$(ALR)" $$c; then \
 			echo "==> $$c: OK"; \
@@ -225,7 +236,7 @@ cross:
 		echo "Failed:$$failed"; \
 		exit 1; \
 	fi; \
-	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates + spike2_avr SPI and I2C)."
+	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates, spike2_avr SPI and I2C, spike5_rx_f801)."
 
 # Test-mode cross builds: only the BME280 spikes that have a real target
 # build (spike3_esp is not linked yet, spike4_g474 has no test mode).
@@ -247,6 +258,10 @@ sim-avr: cross-test-avr
 
 sim-avr-diag: cross-test-avr
 	$(MAKE) -C sim/avr run-diag
+
+# Spike 5's firmware against a simulated radio and transmitter.
+sim-rx: spike5_rx_f801
+	$(MAKE) -C sim/avr run-rx
 
 # Wokwi runs of the spike1_pico test-mode ELF (needs wokwi-cli and the token,
 # see header). The token check comes first so a missing token fails before the
@@ -286,7 +301,7 @@ list:
 avrada_rts/ada_target_properties:
 	cd avrada_rts && $(ALR) build
 
-gnatprove gnatprove-avrada_rts gnatprove-spike2_avr gnatprove-spike2_avr-i2c: \
+gnatprove gnatprove-avrada_rts gnatprove-spike2_avr gnatprove-spike2_avr-i2c gnatprove-spike5_rx_f801: \
   avrada_rts/ada_target_properties
 
 gnatprove:

@@ -5,6 +5,8 @@ with "../machine_async/machine_async.gpr";
 with "../machine_regmap/machine_regmap.gpr";
 with "../bme280/bme280.gpr";
 with "../time_rng_target/time_rng_target.gpr";
+with "../cc2500/cc2500.gpr";
+with "../frsky_d8/frsky_d8.gpr";
 with "config/host_test_config.gpr";
 
 project Host_Test is
@@ -12,7 +14,8 @@ project Host_Test is
    --  halt stub); dump_log_stream drives it over mocks to produce real
    --  UART bytes for tools/test_decode_log.py.
    for Source_Dirs use ("src", "config", "../test_support/common",
-                        "../test_support/halt_host");
+                        "../test_support/halt_host",
+                        "../spike5_rx_f801/portable");
    for Object_Dir use "obj";
    for Main use ("main.adb", "dump_log_stream.adb");
    for Exec_Dir use "bin";

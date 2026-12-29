@@ -83,8 +83,8 @@ jobs:
         with:
           cache: false
 
-      # spike1_pico_board, spike4_g474_board, spike2_avr (both bus variants)
-      # link real ELFs; esp32c3_pac/_hal are only compiled for RISC-V here
+      # spike1_pico_board, spike4_g474_board, spike2_avr (both bus variants) and
+      # spike5_rx_f801 link real ELFs; esp32c3_pac/_hal are only compiled for RISC-V here
       # (spike3_esp links on ESP-IDF, in the cross-esp32c3 job below).
       - name: Cross-build all targets
         run: make cross ALR="alr -n"
@@ -112,6 +112,13 @@ jobs:
           path: |
             ada-machine-spikes/spike2_avr/bin/spi/spike2_avr
             ada-machine-spikes/spike2_avr/bin/i2c/spike2_avr
+          if-no-files-found: error
+
+      - name: Upload spike5_rx_f801 (ATmega328P) ELF
+        uses: actions/upload-artifact@v7
+        with:
+          name: spike5_rx_f801-atmega328p-elf
+          path: ada-machine-spikes/spike5_rx_f801/bin/spike5_rx_f801
           if-no-files-found: error
 
       - name: Upload spike4_g474 (STM32G474) ELF

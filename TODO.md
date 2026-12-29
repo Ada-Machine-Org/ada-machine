@@ -1235,9 +1235,29 @@ the work) → Wokwi decision → ESP32-C3 on `espidf_gnat_runtime` (medium: IDF-
 restructure plus checks 1–5; large only if it falls back to a bare-metal port) → Renode G4
 (stretch).
 
+### 16. RX-F801 receiver firmware (spike 5, Appendix E)
+Builds, and passes in simavr (`make sim-rx`) but for the telemetry reply, which leaves too
+late with GCC's code. Open, in this order:
+- [x] Crystal (16 MHz), and the pins to the radio, LED and channels:
+      `spike5_rx_f801/src/rx_wiring.ads`, and the same table in `sim/avr/rx_harness.c`.
+- [ ] First run on hardware, against a real D8 transmitter. Check in particular what the
+      simulation had to assume: how late the transmitter still hears a reply (500 us
+      after the slot's start), and that a packet is heard if listening begins within its
+      preamble.
+- [ ] `Machine.Generic_Clock.Ticks_Per_Second : Positive` cannot express a rate above
+      32 767 Hz where `Integer` has 16 bits. Gates 1.0: change the type, or the unit.
+- [ ] A signature for non-volatile storage; `ATmega328P.EEPROM` conforms to nothing.
+- [ ] Outputs of the original firmware: CPPM on channel 4 (PB2), S-Bus (PD1), RSSI; hub
+      telemetry (PD0, a serial input to pass on in the telemetry frame); A1/A2 telemetry
+      through the ADC (`FrSky_D8.Receiver.Set_Analogue` is there, nothing calls it).
+- [ ] A watchdog. If the main loop hung, the pulse interrupt would go on repeating the
+      last values for ever, which is the opposite of a failsafe.
+- [ ] Prove more than the absence of run-time errors, for example that no pulse is output
+      after `Signal_Lost`, and that `Load` returns what `Save` stored.
+
 ### 18. Close the open proof checks in spike 2's closure
 The AVR programs are built with run-time checks suppressed (`-gnatp`), so an unproved
-check is a check nobody makes. In spike 2's closure these remain:
+check is a check nobody makes. Spike 5 has none left. In spike 2's closure these remain:
 - [ ] `machine-async-spi.adb`: index and overflow checks on the caller's buffers
       (lines 128 to 234).
 - [ ] `machine-regmap-generic_spi_binding.adb`: index arithmetic on `Data` (lines 51, 70).

@@ -1,0 +1,41 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+package body Machine.Blocking.Bitbang_SPI
+  with SPARK_Mode
+is
+   use Machine.GPIO, Machine.SPI;
+
+   procedure Exchange_Byte (Data : in out Byte) is
+      In_Level : Level;
+   begin
+      for I in 1 .. 8 loop
+         MOSI.Set (if Data >= 16#80# then High else Low);
+         SCK.Set (High);                       --  both sides sample here
+         In_Level := MISO.Get;
+         SCK.Set (Low);                        --  both sides shift here
+         Data := Data * 2 + (if In_Level = High then 1 else 0);
+      end loop;
+   end Exchange_Byte;
+
+   procedure Exchange (TX         : Byte_Array;
+                       RX         : out Byte_Array;
+                       Timeout_Ms : Natural;
+                       Status     : in out Machine.SPI.Transaction_Status)
+   is
+      pragma Unreferenced (Timeout_Ms);
+      Data : Byte;
+   begin
+      RX := (others => 0);
+      if Status /= Ok then
+         return;                               --  chained (§7.1)
+      elsif TX'Length /= RX'Length then
+         Status := Other_Error;
+         return;
+      end if;
+      for I in TX'Range loop
+         Data := TX (I);
+         Exchange_Byte (Data);
+         RX (RX'First + (I - TX'First)) := Data;
+      end loop;
+   end Exchange;
+
+end Machine.Blocking.Bitbang_SPI;

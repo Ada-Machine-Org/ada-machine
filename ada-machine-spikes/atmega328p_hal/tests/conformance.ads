@@ -9,7 +9,8 @@ with Machine.Generic_Clock;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with ATmega328P.SPI, ATmega328P.GPIO, ATmega328P.I2C, ATmega328P.I2C_Target,
      ATmega328P.Clock,
-     ATmega328P.USART0, ATmega328P.USART0.UART, ATmega328P.USART0.MSPIM;
+     ATmega328P.USART0, ATmega328P.USART0.UART, ATmega328P.USART0.MSPIM,
+     ATmega328P.Generic_Pin;
 with ATmega328P_PAC.Port_B, ATmega328P_PAC.Port_C, ATmega328P_PAC.Port_D;
 
 package Conformance
@@ -87,4 +88,16 @@ is
           Global => (Input => (ATmega328P_PAC.Port_B.PINB,
                                ATmega328P_PAC.Port_C.PINC,
                                ATmega328P_PAC.Port_D.PIND));
+
+   --  Pins fixed at compile time, on every port (spike 5).
+   package PB0 is new ATmega328P.Generic_Pin (ATmega328P.PB0);
+   package PC1 is new ATmega328P.Generic_Pin (ATmega328P.PC1);
+   package PD2 is new ATmega328P.Generic_Pin (ATmega328P.PD2);
+   package PB0_Check is new Machine.GPIO.Generic_Digital_Out (Set => PB0.Set);
+   package PC1_Check is new Machine.GPIO.Generic_Digital_Out (Set => PC1.Set);
+   package PD2_Check is new Machine.GPIO.Generic_Digital_In  (Get => PD2.Get);
+
+   --  ATmega328P.Timer1 cannot be checked against Machine.Generic_Clock:
+   --  its rate per second does not fit a 16-bit Integer (TODO.md #16).
+   --  ATmega328P.EEPROM has no signature to conform to yet.
 end Conformance;

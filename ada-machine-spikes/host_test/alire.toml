@@ -21,6 +21,8 @@ machine_async   = "*"
 machine_regmap  = "*"
 bme280          = "*"
 time_rng_target = "*"
+cc2500          = "*"
+frsky_d8        = "*"
 
 [[pins]]
 machine         = { path = "../machine" }
@@ -29,6 +31,8 @@ machine_async   = { path = "../machine_async" }
 machine_regmap  = { path = "../machine_regmap" }
 bme280          = { path = "../bme280" }
 time_rng_target = { path = "../time_rng_target" }
+cc2500          = { path = "../cc2500" }
+frsky_d8        = { path = "../frsky_d8" }
 
 # The only crate in this spike meant to be built with the *host* GNAT
 # (no MCU HAL/PAC, no cross runtime) -- it exercises exactly the part

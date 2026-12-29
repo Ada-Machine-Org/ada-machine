@@ -1,16 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-# simavr harness for spike2_avr's test-mode ELFs (TODO.md #15 Step 3).
+# simavr harnesses for spike2_avr's test-mode ELFs (TODO.md #15 Step 3) and
+# for spike 5's receiver firmware.
 #
-#   make            build avr_harness
+#   make            build avr_harness and rx_harness
 #   make run-diag   the same cases with two model behaviours relaxed (see below)
 #   make run        run the four cases (SPI/I2C x good/wrong-chip-id sensor)
 #                   against the test-mode ELFs and print a pass/fail summary
-#   make clean      remove the harness binary and captured logs
+#   make run-rx     run the receiver firmware against a simulated CC2500 and
+#                   transmitter (rx_harness.c)
+#   make clean      remove the harness binaries and captured logs
 #
 # Variables:
 #   ELF_DIR         directory holding {spi,i2c}/test/spike2_avr (default: the
 #                   crate's own bin/, i.e. what `make cross-test` builds; CI
 #                   points it at the downloaded artifact)
+#   RX_ELF          the receiver firmware (default: what `make cross` builds)
 #   OUT_DIR         where captured USART0 bytes and decoded logs go (logs/)
 #   SIMAVR_PREFIX   install prefix of simavr (include/simavr, lib/libsimavr.a,
 #                   linked statically); if unset, pkg-config is used. Set by
@@ -23,6 +27,7 @@
 
 CC      ?= cc
 ELF_DIR ?= ../../spike2_avr/bin
+RX_ELF  ?= ../../spike5_rx_f801/bin/spike5_rx_f801
 OUT_DIR ?= logs
 DECODE  := ../../tools/decode_log.py
 PYTHON  ?= python3
@@ -43,10 +48,13 @@ SHELL := /bin/bash
 # Wrong chip id: 0x58 is what a real BMP280 answers.
 BAD_ID := 0x58
 
-all: avr_harness
+all: avr_harness rx_harness
 
 avr_harness: avr_harness.c bme280_model.c bme280_model.h
 	$(CC) $(CFLAGS) -o $@ avr_harness.c bme280_model.c $(SIM_LIBS)
+
+rx_harness: rx_harness.c
+	$(CC) $(CFLAGS) -o $@ rx_harness.c $(SIM_LIBS)
 
 # Cases: name bus chip-id expected-verdict expected-exit-status [harness flags]
 WRONG := FAIL INIT-WRONG_CHIP_ID
@@ -79,7 +87,7 @@ runcase() { \
 }
 endef
 
-.PHONY: all run run-diag clean
+.PHONY: all run run-diag run-rx clean
 
 # The real check: hardware-faithful SPIF/TWINT behaviour, no diagnostics.
 run: avr_harness
@@ -106,5 +114,8 @@ run-diag: avr_harness
 	if [ -n "$$failed" ]; then echo "sim-avr diagnostics failed:$$failed"; exit 1; fi; \
 	echo "sim-avr diagnostics: all $$total cases passed."
 
+run-rx: rx_harness
+	./rx_harness $(RX_ELF)
+
 clean:
-	rm -rf avr_harness avr_harness.dSYM $(OUT_DIR)
+	rm -rf avr_harness avr_harness.dSYM rx_harness rx_harness.dSYM $(OUT_DIR)

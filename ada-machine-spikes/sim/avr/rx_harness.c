@@ -1,0 +1,553 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+/* rx_harness.c -- run spike 5's receiver firmware (spike5_rx_f801) in simavr
+ * against a simulated CC2500 and a simulated FrSky-D8 transmitter, and check
+ * what the outside world sees: servo pulses, LED, EEPROM, telemetry.
+ *
+ *   rx_harness [-v] <elf>
+ *
+ * The firmware is the one that goes on the board; it has no test mode. The
+ * phases, each a power-up of its own:
+ *   bind      erased EEPROM, channel 8 shorted to GND, a transmitter binding
+ *   fly       the EEPROM that phase left behind; transmitter off, on, with
+ *             other values, off, on
+ *   unbound   erased EEPROM, no jumper
+ *   no radio  another chip, or none, answers on the bus
+ *
+ * Wiring: spike5_rx_f801/src/rx_wiring.ads. A change there must be made in
+ * the pin table below too.
+ *
+ * What the chip model does and does not do: it decodes SPI bit by bit, keeps
+ * registers and FIFOs, and knows idle, receive, transmit and calibration with
+ * their durations. It hears a packet if it was listening on the packet's
+ * channel from the start (within the preamble), with the protocol's radio
+ * settings, at a frequency offset the transmitter is audible at. There is no
+ * noise and no RF.
+ *
+ * Exit status: 0 all checks passed, 1 a check failed, 64 usage or set-up.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <stdarg.h>
+
+#include "sim_avr.h"
+#include "sim_elf.h"
+#include "sim_irq.h"
+#include "sim_cycle_timers.h"
+#include "avr_ioport.h"
+#include "avr_eeprom.h"
+
+#define FREQ 16000000UL
+#define US(n) ((avr_cycle_count_t)(n) * (FREQ / 1000000UL))
+#define MS(n) US((avr_cycle_count_t)(n) * 1000)
+
+/* ---- wiring ------------------------------------------------------------ */
+
+typedef struct { char port; int bit; } pin_t;
+static const pin_t SCK = {'D', 4}, MOSI = {'D', 5}, MISO = {'D', 6},
+		   CSN = {'D', 2}, GDO0 = {'D', 3}, LED = {'C', 3},
+		   HUB = {'D', 0}, JUMPER = {'C', 0};
+static const pin_t SERVO[8] = {{'D', 7}, {'B', 0}, {'B', 1}, {'B', 2},
+			       {'B', 3}, {'B', 4}, {'B', 5}, {'C', 0}};
+
+static avr_t *avr;
+static int verbose, failures;
+
+static avr_irq_t *pin_irq(pin_t p)
+{
+	return avr_io_getirq(avr, AVR_IOCTL_IOPORT_GETIRQ(p.port), p.bit);
+}
+
+static int is_output(pin_t p)                       /* DDRB 24h, DDRC, DDRD */
+{
+	return (avr->data[0x24 + 3 * (p.port - 'B')] >> p.bit) & 1;
+}
+
+static void check(int ok, const char *fmt, ...)
+{
+	va_list ap;
+	printf(ok ? "PASS  " : "FAIL  ");
+	va_start(ap, fmt);
+	vprintf(fmt, ap);
+	va_end(ap);
+	printf("\n");
+	if (!ok) failures++;
+}
+
+static double ms(avr_cycle_count_t c) { return (double)c / (FREQ / 1000); }
+
+/* ---- transmitter ------------------------------------------------------- */
+
+enum { TX_OFF, TX_BIND, TX_SEND };
+static const uint8_t ID[2] = {0xD7, 0x2D};
+#define HEARD_FROM 20                      /* FSCTRL0 values it is heard at */
+#define HEARD_TO 60
+#define SLOT US(9000)
+#define AIR US(7200)
+#define PREAMBLE US(500)
+
+static struct {
+	int mode, slot;
+	avr_cycle_count_t start;                /* of the slot */
+	uint16_t raw[8];                        /* channel values, 2/3 us */
+	unsigned sent, lost, replies, bad_replies, telemetry_slots;
+	uint8_t reply[18], echo;
+} tx;
+
+static uint8_t hop(int i) { return (uint8_t)((i * 30 + (i == 3 || i == 23)) % 235); }
+static uint8_t tx_channel(void) { return tx.mode == TX_BIND ? 0 : hop(tx.slot % 47); }
+
+/* ---- CC2500 ------------------------------------------------------------ */
+
+enum { ADDR = 0x09, CHANNR = 0x0A, FSCTRL0 = 0x0C, FSCAL1 = 0x25 };
+enum { IDLE, RX, TX, CAL };
+
+static struct {
+	uint8_t part, reg[0x2F];
+	int state;
+	avr_cycle_count_t since;
+	uint8_t rx[64], txf[64];
+	int rx_n, rx_at, tx_n;
+	int selected, bits, have_header, index;
+	uint8_t header, in, out;
+	unsigned uncalibrated, resets, overruns;
+	avr_cycle_count_t packet_end, worst_hop;
+} cc;
+
+static void gdo0(void) { avr_raise_irq(pin_irq(GDO0), cc.rx_n > cc.rx_at); }
+
+static void enter(int state) { cc.state = state; cc.since = avr->cycle; }
+
+static uint8_t calibration_of(uint8_t channel) { return channel ^ 0x5A; }
+
+static void settle(void)                      /* transitions of its own accord */
+{
+	if (cc.state == TX && avr->cycle - cc.since >= AIR) cc.state = IDLE;
+	if (cc.state == CAL && avr->cycle - cc.since >= US(721)) {
+		cc.reg[FSCAL1] = calibration_of(cc.reg[CHANNR]);
+		cc.state = IDLE;
+	}
+}
+
+static int protocol_settings(void)
+{
+	static const uint8_t want[][2] = {
+		{0x02, 0x01}, {0x06, 0x19}, {0x07, 0x0D}, {0x08, 0x05},
+		{0x0D, 0x5C}, {0x0E, 0x76}, {0x0F, 0x27}, {0x10, 0xAA},
+		{0x11, 0x39}, {0x12, 0x11}, {0x13, 0x23}, {0x14, 0x7A},
+		{0x15, 0x42}};
+	for (size_t i = 0; i < sizeof want / sizeof want[0]; i++)
+		if (cc.reg[want[i][0]] != want[i][1]) return 0;
+	return 1;
+}
+
+static void send_reply(void)
+{
+	/* For the telemetry slot that begins about now: it must not start on
+	 * the transmitter's own packet, nor after it has begun to listen. */
+	int next = tx.slot % 4 != 3;
+	int slot = next ? (tx.slot + 1) % 188 : tx.slot;
+	avr_cycle_count_t begins = tx.start + (next ? SLOT : 0);
+	if (tx.mode == TX_SEND && slot % 4 == 3 && avr->cycle + US(600) >= begins &&
+	    avr->cycle <= begins + PREAMBLE && cc.reg[CHANNR] == hop(slot % 47) &&
+	    cc.tx_n == 18 && protocol_settings()) {
+		tx.replies++;
+		memcpy(tx.reply, cc.txf, 18);
+	} else {
+		tx.bad_replies++;
+	}
+	if (cc.reg[FSCAL1] != calibration_of(cc.reg[CHANNR])) cc.uncalibrated++;
+	cc.tx_n = 0;
+	enter(TX);
+}
+
+static void strobe(uint8_t s)
+{
+	switch (s) {
+	case 0x30:
+		memset(cc.reg, 0, sizeof cc.reg);
+		cc.rx_n = cc.rx_at = cc.tx_n = 0;
+		cc.resets++;
+		enter(IDLE);
+		break;
+	case 0x33: enter(CAL); break;
+	case 0x34:
+		enter(RX);
+		if (cc.packet_end) {
+			avr_cycle_count_t t = avr->cycle - cc.packet_end;
+			if (t > cc.worst_hop) cc.worst_hop = t;
+			cc.packet_end = 0;
+		}
+		break;
+	case 0x35: send_reply(); cc.packet_end = 0; break;   /* no hop to measure */
+	case 0x36: enter(IDLE); break;
+	case 0x3A: cc.rx_n = cc.rx_at = 0; break;
+	case 0x3B: cc.tx_n = 0; break;
+	}
+	gdo0();
+}
+
+static int is_strobe(uint8_t h) { return (h & 0x3F) >= 0x30 && (h & 0x3F) <= 0x3D && (h & 0xC0) != 0xC0; }
+
+static uint8_t next_out(void)            /* what the next data byte will return */
+{
+	uint8_t a = cc.header & 0x3F;
+	if (!(cc.header & 0x80)) return 0;
+	if (a == 0x3F) return cc.rx_at < cc.rx_n ? cc.rx[cc.rx_at] : 0;
+	if (a >= 0x30) return a == 0x30 ? cc.part : 0;
+	return a < 0x2F ? cc.reg[a] : 0;
+}
+
+static void byte_done(uint8_t v)
+{
+	uint8_t a = cc.header & 0x3F;
+	if (!cc.have_header) {
+		cc.header = v;
+		cc.have_header = !is_strobe(v);
+		if (is_strobe(v)) { strobe(v & 0x3F); cc.out = 0; return; }
+		cc.out = next_out();
+		return;
+	}
+	if (a == 0x3F && (cc.header & 0x80)) {
+		if (cc.rx_at < cc.rx_n && ++cc.rx_at == cc.rx_n) cc.rx_at = cc.rx_n = 0;
+		gdo0();
+	} else if (a == 0x3F) {
+		if (cc.tx_n < 64) cc.txf[cc.tx_n++] = v; else cc.overruns++;
+	} else if (a < 0x2F && !(cc.header & 0x80)) {
+		cc.reg[a] = v;
+		if (a == CHANNR || a == FSCTRL0) cc.since = avr->cycle;
+	}
+	if (!(cc.header & 0x40)) cc.have_header = 0;
+	cc.out = next_out();
+}
+
+static void miso(void) { avr_raise_irq(pin_irq(MISO), cc.out >> 7); }
+
+static void on_cs(avr_irq_t *irq, uint32_t value, void *param)
+{
+	(void)irq; (void)param;
+	cc.selected = !value && is_output(CSN);
+	cc.bits = cc.have_header = cc.out = 0;
+	if (cc.selected) miso();
+}
+
+static void on_sck(avr_irq_t *irq, uint32_t value, void *param)
+{
+	(void)irq; (void)param;
+	if (!cc.selected) return;
+	settle();
+	if (value) {
+		cc.in = (uint8_t)(cc.in << 1 | (pin_irq(MOSI)->value & 1));
+		if (++cc.bits == 8) byte_done(cc.in);
+	} else {
+		if (cc.bits == 8) cc.bits = 0;          /* byte_done has set out */
+		else cc.out = (uint8_t)(cc.out << 1);
+		miso();
+	}
+}
+
+/* ---- on air ------------------------------------------------------------ */
+
+static avr_cycle_count_t packet_end(avr_t *a, avr_cycle_count_t when, void *param)
+{
+	uint8_t p[20] = {17};
+	int offset = (int8_t)cc.reg[FSCTRL0];
+	(void)a; (void)when; (void)param;
+	if (tx.mode == TX_OFF) return 0;
+	settle();
+	if (tx.mode == TX_BIND) {
+		p[1] = 3; p[2] = 1; p[3] = ID[0]; p[4] = ID[1];
+		p[5] = (uint8_t)(5 * tx.slot);
+		for (int i = 0; i < 5; i++)
+			p[6 + i] = p[5] + i < 47 ? hop(p[5] + i) : 0;
+		p[17] = 1;
+	} else {
+		tx.sent++;
+		p[1] = ID[0]; p[2] = ID[1]; p[3] = (uint8_t)tx.slot;
+		p[4] = tx.echo = (uint8_t)(tx.slot / 4);
+		p[5] = 1;
+		for (int i = 0; i < 4; i++) {
+			p[6 + i] = (uint8_t)tx.raw[i];
+			p[12 + i] = (uint8_t)tx.raw[4 + i];
+		}
+		p[10] = (uint8_t)(tx.raw[0] >> 8 | tx.raw[1] >> 8 << 4);
+		p[11] = (uint8_t)(tx.raw[2] >> 8 | tx.raw[3] >> 8 << 4);
+		p[16] = (uint8_t)(tx.raw[4] >> 8 | tx.raw[5] >> 8 << 4);
+		p[17] = (uint8_t)(tx.raw[6] >> 8 | tx.raw[7] >> 8 << 4);
+	}
+	p[18] = 0xE0;                                    /* -88 dBm */
+	p[19] = 0xB0;                                    /* CRC ok */
+	if (cc.state == RX && cc.since <= tx.start + PREAMBLE &&
+	    cc.reg[CHANNR] == tx_channel() && protocol_settings() &&
+	    offset >= HEARD_FROM && offset <= HEARD_TO && cc.reg[ADDR] == p[1] &&
+	    cc.rx_n + 20 <= 64) {
+		if (cc.reg[FSCAL1] != calibration_of(cc.reg[CHANNR])) cc.uncalibrated++;
+		memcpy(cc.rx + cc.rx_n, p, 20);
+		cc.rx_n += 20;
+		cc.packet_end = avr->cycle;
+		gdo0();
+	} else if (tx.mode == TX_SEND) {
+		tx.lost++;
+	}
+	return 0;
+}
+
+static avr_cycle_count_t slot_start(avr_t *a, avr_cycle_count_t when, void *param)
+{
+	(void)param;
+	if (tx.mode == TX_OFF) return 0;
+	tx.start = when;
+	tx.slot = (tx.slot + 1) % (tx.mode == TX_BIND ? 10 : 188);
+	if (tx.mode == TX_BIND || tx.slot % 4 != 3)
+		avr_cycle_timer_register(a, AIR - (a->cycle - when), packet_end, NULL);
+	else
+		tx.telemetry_slots++;
+	return when + SLOT;
+}
+
+static void transmit(int mode)
+{
+	avr_cycle_timer_cancel(avr, slot_start, NULL);
+	avr_cycle_timer_cancel(avr, packet_end, NULL);
+	tx.mode = mode;
+	tx.slot = -1;
+	if (mode != TX_OFF) avr_cycle_timer_register(avr, US(100), slot_start, NULL);
+}
+
+static void reset_counts(void)
+{
+	tx.sent = tx.lost = tx.replies = tx.bad_replies = tx.telemetry_slots = 0;
+	cc.uncalibrated = 0;
+	cc.worst_hop = 0;
+}
+
+/* ---- outputs ----------------------------------------------------------- */
+
+static struct {
+	int high;
+	avr_cycle_count_t rose, fell;
+	unsigned count;
+	double shortest, longest;                        /* us */
+	double shortest_frame, longest_frame;            /* ms, rise to rise */
+} servo[8];
+static int overlaps, driven_inputs;
+static struct { int on; unsigned changes; avr_cycle_count_t last; } led;
+
+static void reset_pulses(void)
+{
+	overlaps = 0;
+	for (int i = 0; i < 8; i++) {
+		servo[i].count = 0;
+		servo[i].shortest = servo[i].shortest_frame = 1e9;
+		servo[i].longest = servo[i].longest_frame = 0;
+		servo[i].rose = 0;
+	}
+}
+
+static unsigned pulses(void)
+{
+	unsigned n = 0;
+	for (int i = 0; i < 8; i++) n += servo[i].count + (unsigned)servo[i].high;
+	return n;
+}
+
+static void on_servo(avr_irq_t *irq, uint32_t value, void *param)
+{
+	int i = (int)(intptr_t)param;
+	int high = value && is_output(SERVO[i]);  /* not the pull-up at power-up */
+	(void)irq;
+	if (high == servo[i].high) return;
+	servo[i].high = high;
+	if (high) {
+		if (servo[i].rose) {
+			double f = ms(avr->cycle - servo[i].rose);
+			if (f < servo[i].shortest_frame) servo[i].shortest_frame = f;
+			if (f > servo[i].longest_frame) servo[i].longest_frame = f;
+		}
+		servo[i].rose = avr->cycle;
+		for (int k = 0; k < 8; k++)
+			if (k != i && servo[k].high) overlaps++;
+	} else {
+		servo[i].fell = avr->cycle;
+		if (servo[i].rose) {
+			double w = 1000 * ms(avr->cycle - servo[i].rose);
+			if (w < servo[i].shortest) servo[i].shortest = w;
+			if (w > servo[i].longest) servo[i].longest = w;
+			servo[i].count++;
+		}
+	}
+}
+
+static void on_led(avr_irq_t *irq, uint32_t value, void *param)
+{
+	(void)irq; (void)param;
+	if ((int)value != led.on) {
+		led.on = (int)value;
+		led.changes++;
+		led.last = avr->cycle;
+	}
+}
+
+static void check_pulses(const char *when)
+{
+	double worst = 0, frame = 0;
+	unsigned least = ~0U;
+	for (int i = 0; i < 8; i++) {
+		double want = tx.raw[i] * 2.0 / 3.0;
+		double lo = want - servo[i].shortest, hi = servo[i].longest - want;
+		if (lo > worst) worst = lo;
+		if (hi > worst) worst = hi;
+		if (servo[i].count < least) least = servo[i].count;
+		if (20 - servo[i].shortest_frame > frame) frame = 20 - servo[i].shortest_frame;
+		if (servo[i].longest_frame - 20 > frame) frame = servo[i].longest_frame - 20;
+	}
+	check(least >= 45 && worst < 10,
+	      "%s: every channel's pulses as sent, worst error %.1f us (at least %u per channel)",
+	      when, worst, least);
+	check(frame < 0.02 && !overlaps,
+	      "%s: one after the other, every 20 ms (worst %.1f us off)", when, 1000 * frame);
+}
+
+/* ---- running ----------------------------------------------------------- */
+
+static elf_firmware_t fw;
+
+static void no_sleep(avr_t *a, avr_cycle_count_t t) { (void)a; (void)t; }
+
+static void power_up(const char *name, uint8_t *eeprom, int jumper, uint8_t part)
+{
+	printf("-- %s\n", name);
+	avr = avr_make_mcu_by_name("atmega328p");
+	if (!avr) exit(64);
+	avr_init(avr);
+	avr_load_firmware(avr, &fw);
+	avr->frequency = FREQ;
+	avr->log = verbose ? LOG_TRACE : LOG_ERROR;
+	avr->sleep = no_sleep;
+	avr_eeprom_desc_t d = {.ee = eeprom, .offset = 0, .size = 1024};
+	avr_ioctl(avr, AVR_IOCTL_EEPROM_SET, &d);
+
+	memset(&cc, 0, sizeof cc);
+	cc.part = part;
+	memset(&tx, 0, sizeof tx);
+	memset(servo, 0, sizeof servo);
+	memset(&led, 0, sizeof led);
+	reset_pulses();
+	if (jumper) {
+		avr_ioport_external_t e = {.name = JUMPER.port, .mask = 1U << JUMPER.bit, .value = 0};
+		avr_ioctl(avr, AVR_IOCTL_IOPORT_SET_EXTERNAL(JUMPER.port), &e);
+	}
+	avr_irq_register_notify(pin_irq(CSN), on_cs, NULL);
+	avr_irq_register_notify(pin_irq(SCK), on_sck, NULL);
+	avr_irq_register_notify(pin_irq(LED), on_led, NULL);
+	for (int i = 0; i < 8; i++)
+		avr_irq_register_notify(pin_irq(SERVO[i]), on_servo, (void *)(intptr_t)i);
+}
+
+static void run(avr_cycle_count_t cycles)
+{
+	avr_cycle_count_t end = avr->cycle + cycles;
+	while (avr->cycle < end) {
+		int s = avr_run(avr);
+		if (is_output(MISO) || is_output(GDO0) || is_output(HUB)) driven_inputs++;
+		if (s == cpu_Done || s == cpu_Crashed) {
+			check(0, "the CPU stopped at %.1f ms, pc 0x%x", ms(avr->cycle), (unsigned)avr->pc);
+			exit(1);
+		}
+	}
+}
+
+static void blinks(const char *why)
+{
+	run(MS(2000));
+	check(led.changes >= 7 && led.changes <= 9 && pulses() == 0,
+	      "%s: blinks (%u changes in 2 s), no pulses", why, led.changes);
+}
+
+int main(int argc, char **argv)
+{
+	const char *elf = NULL;
+	uint8_t erased[1024], bound[1024];
+	static const uint16_t first[8] = {1500, 3000, 2250, 1650, 1200, 3300, 2249, 2047};
+	static const uint16_t second[8] = {3300, 1200, 1800, 2700, 2251, 2250, 2100, 2400};
+
+	for (int i = 1; i < argc; i++)
+		if (!strcmp(argv[i], "-v")) verbose = 1; else elf = argv[i];
+	if (!elf || elf_read_firmware(elf, &fw)) {
+		fprintf(stderr, "usage: rx_harness [-v] <elf>\n");
+		return 64;
+	}
+	strcpy(fw.mmcu, "atmega328p");
+	fw.frequency = FREQ;
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	memset(erased, 0xFF, sizeof erased);
+
+	power_up("bind", erased, 1, 0x80);
+	run(MS(200));
+	check(led.on, "LED on while binding");
+	transmit(TX_BIND);
+	for (int i = 0; i < 80 && led.on; i++) run(MS(100));
+	check(!led.on, "LED off when bound, after %.1f s", ms(led.last) / 1000);
+	check(pulses() == 0 && !is_output(JUMPER), "channel 8 never driven against the jumper");
+	avr_eeprom_desc_t d = {.ee = bound, .offset = 0, .size = sizeof bound};
+	avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &d);
+	int table = bound[1] == ID[0] && bound[2] == ID[1];
+	for (int i = 0; i < 47; i++) table = table && bound[4 + i] == hop(i);
+	check(table, "EEPROM: the transmitter's id and hop table");
+	check((int8_t)bound[3] >= 37 && (int8_t)bound[3] <= 43,
+	      "EEPROM: frequency offset %d, the middle is 40", (int8_t)bound[3]);
+
+	power_up("fly", bound, 0, 0x80);
+	run(MS(500));
+	check(pulses() == 0 && !led.on, "transmitter off: no pulses");
+	memcpy(tx.raw, first, sizeof first);
+	avr_cycle_count_t t = avr->cycle;
+	transmit(TX_SEND);
+	for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
+	check(led.on, "transmitter on: found after %.0f ms", ms(avr->cycle - t));
+	run(MS(100));
+	reset_pulses();
+	reset_counts();
+	run(MS(5000));
+	check(tx.lost == 0 && tx.sent > 400, "5 s: %u packets sent, %u lost", tx.sent, tx.lost);
+	check(cc.worst_hop < US(1800), "slowest hop %.2f ms after a packet's end (1.80 allowed)", ms(cc.worst_hop));
+	check(tx.bad_replies == 0 && tx.replies + 1 >= tx.telemetry_slots && tx.replies > 130,
+	      "telemetry: %u replies in %u slots, %u at a wrong time or on a wrong channel",
+	      tx.replies, tx.telemetry_slots, tx.bad_replies);
+	check(tx.reply[0] == 17 && tx.reply[1] == ID[0] && tx.reply[2] == ID[1] && (int8_t)tx.reply[5] == -88,
+	      "telemetry: id and signal strength (%d dBm)", (int8_t)tx.reply[5]);
+	check(cc.uncalibrated == 0, "every channel used with its own calibration");
+	check_pulses("first values");
+	memcpy(tx.raw, second, sizeof second);
+	run(MS(100));
+	reset_pulses();
+	run(MS(1000));
+	check_pulses("other values");
+
+	transmit(TX_OFF);
+	t = avr->cycle;
+	run(MS(2000));
+	avr_cycle_count_t last = 0;
+	for (int i = 0; i < 8; i++) if (servo[i].fell > last) last = servo[i].fell;
+	check(!led.on && last > t && last - t > MS(960) && last - t < MS(1040),
+	      "transmitter off: pulses end after %.0f ms", ms(last - t));
+	reset_pulses();
+	run(MS(500));
+	check(pulses() == 0, "... and stay away");
+	transmit(TX_SEND);
+	for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
+	run(MS(100));
+	reset_pulses();
+	run(MS(1000));
+	check_pulses("transmitter back");
+
+	power_up("unbound", erased, 0, 0x80);
+	blinks("no binding stored");
+	power_up("no radio", bound, 0, 0x00);
+	blinks("radio does not answer");
+
+	check(driven_inputs == 0, "the radio's outputs are never driven by the MCU");
+	printf(failures ? "sim-rx: %d checks FAILED\n" : "sim-rx: all checks passed\n", failures);
+	return failures != 0;
+}

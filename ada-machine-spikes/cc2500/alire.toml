@@ -1,0 +1,19 @@
+name = "cc2500"
+version = "0.1.0-dev"
+description = "Portable driver for the CC2500 2.4 GHz transceiver"
+long-description = "Portable driver for TI's CC2500 2.4 GHz transceiver over the Ada Machine SPI, chip-select and delay contracts"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "radio", "cc2500"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+[[depends-on]]
+machine = "*"
+
+[[pins]]
+machine = { path = "../machine" }
