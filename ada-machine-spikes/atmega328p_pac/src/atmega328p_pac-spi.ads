@@ -9,13 +9,13 @@ package ATmega328P_PAC.SPI
   with Preelaborate, SPARK_Mode
 is
    SPCR : Unsigned_8         --  control: SPE, MSTR, CPOL, CPHA, SPR1:0, SPIE
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#4C#);
    SPSR : Unsigned_8         --  status: SPIF (bit7), WCOL (bit6), SPI2X (bit0)
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#4D#);
    SPDR : Unsigned_8         --  data: write starts a transfer, read fetches it
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Effective_Reads => True, Effective_Writes => True,
           Address => System'To_Address (16#4E#);
 

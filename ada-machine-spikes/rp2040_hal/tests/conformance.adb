@@ -20,7 +20,10 @@ is
      (Set => GPIO5_Set);
 
    function GPIO6_Get return Machine.GPIO.Level is
-     (if RP2040.GPIO.Is_High (6) then High else Low);
+      High_Now : constant Boolean := RP2040.GPIO.Is_High (6);
+   begin                       --  volatile call alone (SPARK RM 7.1.3(9))
+      return (if High_Now then High else Low);
+   end GPIO6_Get;
 
    package GPIO6_Check is new Machine.GPIO.Generic_Digital_In
      (Get => GPIO6_Get);

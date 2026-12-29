@@ -16,6 +16,7 @@
 with Machine.I2C;
 use type Machine.I2C.Bus_Status;
 use type Machine.Byte;
+with ATmega328P_HAL_Config;
 with ATmega328P_PAC.TWI;
 
 package ATmega328P.I2C
@@ -26,8 +27,15 @@ is
    --  Configuration: ATmega-specific (D8), like ATmega328P.SPI.Config.
    --  Long_Integer, not Positive/Integer: AVR's Integer is 16 bits (max
    --  32_767), too narrow for a 100_000..400_000 Hz baud rate.
+   --  Below Slowest, the divider does not fit TWBR (prescaler 1).
+   Slowest : constant := ATmega328P_HAL_Config.F_CPU / (16 + 2 * 255) + 1;
+   Fastest : constant := 400_000;
+   pragma Compile_Time_Error
+     (ATmega328P_HAL_Config.F_CPU < 16 * Fastest,
+      "F_CPU is too low for a TWI clock of 400 kHz");
+   subtype SCL_Rate is Long_Integer range Slowest .. Fastest;
    type Config is record
-      Baud_Hz : Long_Integer range 1 .. 400_000 := 100_000;
+      Baud_Hz : SCL_Rate := 100_000;
    end record;
 
    procedure Enable (Cfg : Config := (others => <>))

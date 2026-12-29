@@ -11,21 +11,21 @@ package ATmega328P_PAC.TWI
   with Preelaborate, SPARK_Mode
 is
    TWBR : Unsigned_8         --  bit rate divisor
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#B8#);
    TWSR : Unsigned_8         --  status: TWS7:3 (code), TWPS1:0 (prescaler)
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#B9#);
    TWAR : Unsigned_8         --  own slave address TWA6:0 << 1, bit 0 = TWGCE
                              --  (used only by ATmega328P.I2C_Target)
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#BA#);
    TWDR : Unsigned_8         --  data: address+R/W or one data byte
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Effective_Reads => True, Effective_Writes => True,
           Address => System'To_Address (16#BB#);
    TWCR : Unsigned_8         --  control: TWINT, TWEA, TWSTA, TWSTO, TWEN, TWIE
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#BC#);
                               --  no Effective_Reads/Writes: read by
                               --  Can_Push/Can_Pop, and SPARK forbids a

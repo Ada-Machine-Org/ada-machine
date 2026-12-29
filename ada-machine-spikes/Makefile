@@ -14,12 +14,9 @@
 # the *native host* GNAT as a stand-in (real target code generation is
 # out of scope); host_test and tasking_test are the crates meant to actually
 # run, which `make test` does (tasking_test under the Ravenscar profile,
-# with real tasks). (stm32g474_hal additionally has a tests/conformance.gpr,
-# not built by this Makefile -- see its own comment for why, and build it
-# directly with `alr exec -- gnatprove -P tests/conformance.gpr` from
-# inside stm32g474_hal/ for the deepest instantiated check of the new
-# I2C-target/RNG signatures against real, if unverified-on-silicon,
-# volatile registers.)
+# with real tasks). Each MCU's HAL also has a tests/conformance.gpr, which
+# instantiates Machine's signatures against its real register bindings. It is
+# not compiled here, but `make gnatprove` checks and proves it.
 #
 # spike2_avr is the exception: it really does cross-build (avrada_rts is
 # a local fork of RREE/AVRAda_RTS, patched to build against gnat_avr_elf
@@ -165,13 +162,21 @@ BOARD_CRATES := \
 	spike1_pico_board \
 	esp32c3_hal_check
 
+# HALs with a tests/conformance.gpr.
+CONFORMANCE_CRATES := rp2040_hal atmega328p_hal esp32c3_hal stm32g474_hal
+
 # No -f: GNATprove reuses its why3 proof session under each crate's obj/ dir,
 # re-proving only changed units. Establishing that cache cold is expensive
 # (notably on Apple silicon), so we keep it incremental and never `make clean`
 # between proof runs. Pass -f manually if you ever need a from-scratch re-proof.
 GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 
-.PHONY: gnatprove-atmega328p_hal-conformance all cross cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rp2040 check-wokwi-token \
+# `alr gnatprove` does not write the config/ files the projects import; only a
+# build does. This is one without the compiling, so that a proof needs no
+# earlier build.
+WRITE_CONFIG = $(ALR) build --stop-after=generation
+
+.PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rp2040 check-wokwi-token \
         cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
@@ -289,7 +294,7 @@ gnatprove:
 	failed=""; \
 	for c in $(CRATES); do \
 		echo "==> $$c"; \
-		if ( cd "$$c" && $(ALR) gnatprove $(GNATPROVE_FLAGS) ); then \
+		if ( cd "$$c" && $(WRITE_CONFIG) && $(ALR) gnatprove $(GNATPROVE_FLAGS) ); then \
 			echo "==> $$c: OK"; \
 		else \
 			echo "==> $$c: FAILED"; \
@@ -305,31 +310,34 @@ gnatprove:
 		failed="$$failed spike2_avr-i2c"; \
 	fi; \
 	echo; \
-	echo "==> atmega328p_hal conformance"; \
-	if $(MAKE) gnatprove-atmega328p_hal-conformance; then \
-		echo "==> atmega328p_hal conformance: OK"; \
-	else \
-		echo "==> atmega328p_hal conformance: FAILED"; \
-		failed="$$failed atmega328p_hal-conformance"; \
-	fi; \
+	for c in $(CONFORMANCE_CRATES); do \
+		echo "==> $$c conformance"; \
+		if $(MAKE) gnatprove-$$c-conformance; then \
+			echo "==> $$c conformance: OK"; \
+		else \
+			echo "==> $$c conformance: FAILED"; \
+			failed="$$failed $$c-conformance"; \
+		fi; \
+	done; \
 	echo; \
 	if [ -n "$$failed" ]; then \
 		echo "Failed:$$failed"; \
 		exit 1; \
 	fi; \
-	echo "GNATprove ran clean (errors only -- see above for any unproved checks) on $(words $(CRATES)) crates (+ spike2_avr's I2C variant, atmega328p_hal's conformance unit)."
+	echo "GNATprove ran clean (errors only -- see above for any unproved checks) on $(words $(CRATES)) crates (+ spike2_avr's I2C variant, the conformance units of $(words $(CONFORMANCE_CRATES)) HALs)."
 
 # Per-crate GNATprove targets, e.g. `make gnatprove-bme280`.
 $(addprefix gnatprove-,$(CRATES)):
-	cd $(patsubst gnatprove-%,%,$@) && $(ALR) gnatprove $(GNATPROVE_FLAGS)
+	cd $(patsubst gnatprove-%,%,$@) && $(WRITE_CONFIG) && $(ALR) gnatprove $(GNATPROVE_FLAGS)
 
 gnatprove-spike2_avr-i2c:
-	cd spike2_avr && $(ALR) gnatprove $(GNATPROVE_FLAGS) -XBME280_BUS=I2C
+	cd spike2_avr && $(WRITE_CONFIG) && $(ALR) gnatprove $(GNATPROVE_FLAGS) -XBME280_BUS=I2C
 
-# atmega328p_hal's conformance unit: its signature instantiations, and the
-# proved Tier A interface switch of USART0 (UART -> MSPIM, README §8.6).
-gnatprove-atmega328p_hal-conformance:
-	cd atmega328p_hal && $(ALR) exec -- gnatprove -P tests/conformance.gpr $(GNATPROVE_FLAGS)
+# The HALs' conformance units: their signature instantiations, and for
+# atmega328p_hal the proved Tier A interface switch of USART0 (UART -> MSPIM,
+# README §8.6).
+$(CONFORMANCE_CRATES:%=gnatprove-%-conformance): gnatprove-%-conformance:
+	cd $* && $(WRITE_CONFIG) && $(ALR) exec -- gnatprove -P tests/conformance.gpr $(GNATPROVE_FLAGS)
 
 # Per-crate targets, e.g. `make bme280`, `make host_test`.
 $(CRATES) $(BOARD_CRATES):

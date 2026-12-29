@@ -580,7 +580,8 @@ silently glossed over (README §18 D19, Appendix D). All closed:
       the expected "Status not modified" on the health-less RNG. The two
       pre-existing `tests/conformance.adb` SPARK errors (a volatile call in
       `GPIO*_Get`) in the ATmega/ESP32 conformance projects are unrelated and
-      untouched.
+      untouched. (Fixed since, in RP2040's too; `make gnatprove` now covers the
+      conformance projects of all four HALs.)
 
 ### 12. Chip-select semantics over Digital_Out (`Machine.SPI.Generic_Chip_Select`)
 Proposal (review feedback, 2026-07-22): a zero-cost wrapper over
@@ -1233,6 +1234,16 @@ medium, recipes mostly known) → Step 2 (small) → simavr (medium: the BME280 
 the work) → Wokwi decision → ESP32-C3 on `espidf_gnat_runtime` (medium: IDF-project
 restructure plus checks 1–5; large only if it falls back to a bare-metal port) → Renode G4
 (stretch).
+
+### 18. Close the open proof checks in spike 2's closure
+The AVR programs are built with run-time checks suppressed (`-gnatp`), so an unproved
+check is a check nobody makes. In spike 2's closure these remain:
+- [ ] `machine-async-spi.adb`: index and overflow checks on the caller's buffers
+      (lines 128 to 234).
+- [ ] `machine-regmap-generic_spi_binding.adb`: index arithmetic on `Data` (lines 51, 70).
+- [ ] `bme280.adb`: overflow in the compensation formulas, which needs bounds on the
+      calibration data.
+- [ ] `spike2_avr/src/main.adb` has a `pragma Assume` that USART0 is off at start.
 
 ---
 

@@ -11,22 +11,22 @@ package ATmega328P_PAC.USART0
   with Preelaborate, SPARK_Mode
 is
    UCSR0A : Unsigned_8       --  status: RXC0, TXC0, UDRE0, FE0, DOR0, UPE0, U2X0
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#C0#);
    UCSR0B : Unsigned_8       --  control: RXCIE0, TXCIE0, UDRIE0, RXEN0, TXEN0
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#C1#);
    UCSR0C : Unsigned_8       --  frame format: UMSEL01:0, UPM01:0, USBS0, UCSZ01:0
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#C2#);
    UBRR0L : Unsigned_8       --  baud divisor, low byte
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#C4#);
    UBRR0H : Unsigned_8       --  baud divisor, high nibble (bits 11:8)
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#C5#);
    UDR0   : Unsigned_8       --  data: write starts TX, read fetches RX
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Effective_Reads => True, Effective_Writes => True,
           Address => System'To_Address (16#C6#);
 

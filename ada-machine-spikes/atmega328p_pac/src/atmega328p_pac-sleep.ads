@@ -9,7 +9,7 @@ package ATmega328P_PAC.Sleep
   with Preelaborate, SPARK_Mode
 is
    SMCR : Unsigned_8
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#53#);
 
    SMCR_SE : constant := 2#1#;   --  bit 0: sleep enable (arm, one shot)

@@ -42,7 +42,7 @@ is
    --  a fixed pin (§6.4): a real conformance unit wraps RP2040.GPIO the
    --  same way board wiring does (the §6.4 CS_Set pattern).
    procedure GPIO5_Set (To : Machine.GPIO.Level)
-     with Global => (Output => (RP2040_PAC.SIO.GPIO_OUT_SET,
+     with Global => (In_Out => (RP2040_PAC.SIO.GPIO_OUT_SET,
                                 RP2040_PAC.SIO.GPIO_OUT_CLR));
 
    --  Machine.GPIO.Generic_Digital_In needs one formal function bound to

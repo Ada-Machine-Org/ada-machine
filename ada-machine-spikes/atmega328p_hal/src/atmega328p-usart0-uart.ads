@@ -6,6 +6,7 @@
 with Machine, Machine.UART;
 use type Machine.UART.Line_Status;  --  for the Post contract's "="/"/="
 with Interfaces;
+with ATmega328P_HAL_Config;
 with ATmega328P_PAC.USART0;
 
 package ATmega328P.USART0.UART
@@ -17,8 +18,15 @@ is
    --  (PD1/PD0), only the baud rate varies. Not part of the portable
    --  contract. Unsigned_32, not Positive: AVR's Standard.Integer is
    --  16 bits, too narrow for the upper end of this range.
+   --  Below Slowest, the divider does not fit the 12 bits of UBRR0.
+   Slowest : constant := ATmega328P_HAL_Config.F_CPU / (16 * 4_096) + 1;
+   Fastest : constant := 115_200;
+   pragma Compile_Time_Error
+     (ATmega328P_HAL_Config.F_CPU < 16 * Fastest,
+      "F_CPU is too low for 115200 baud");
+   subtype Baud_Rate is Interfaces.Unsigned_32 range Slowest .. Fastest;
    type Config is record
-      Baud_Hz : Interfaces.Unsigned_32 range 1 .. 115_200 := 9_600;
+      Baud_Hz : Baud_Rate := 9_600;
    end record;
 
    --  Is this interface the one the hardware runs? Mode select = UART and

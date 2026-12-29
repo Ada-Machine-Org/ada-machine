@@ -9,13 +9,13 @@ with Interfaces; use Interfaces;
 package ATmega328P_PAC.Port_B
   with Preelaborate, SPARK_Mode
 is
-   PINB  : Unsigned_8
-     with Volatile, Async_Writers, Effective_Writes => False,
+   PINB  : Unsigned_8       --  the pins; writing a 1 toggles that bit of PORTB
+     with Import, Volatile, Async_Readers, Async_Writers, Effective_Writes,
           Address => System'To_Address (16#23#);
    DDRB  : Unsigned_8
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#24#);
    PORTB : Unsigned_8
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#25#);
 end ATmega328P_PAC.Port_B;

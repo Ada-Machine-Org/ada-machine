@@ -14,13 +14,13 @@ package ATmega328P_PAC.Timer0
   with Preelaborate, SPARK_Mode
 is
    TCCR0A : Unsigned_8       --  mode: WGM01:0 (Normal = 00)
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#44#);
    TCCR0B : Unsigned_8       --  clock select: CS02:0 (prescaler)
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#45#);
    TIMSK0 : Unsigned_8       --  interrupt mask: TOIE0
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#6E#);
 
    TCCR0B_CS0_DIV_64 : constant := 2#011#;  --  CS02:0 = 011 -> clk/64

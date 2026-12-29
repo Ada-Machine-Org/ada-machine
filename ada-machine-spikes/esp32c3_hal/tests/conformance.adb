@@ -16,6 +16,9 @@ is
    end GPIO10_Set;
 
    function GPIO11_Get return Machine.GPIO.Level is
-     (if ESP32C3.GPIO.Is_High (11) then High else Low);
+      High_Now : constant Boolean := ESP32C3.GPIO.Is_High (11);
+   begin                       --  volatile call alone (SPARK RM 7.1.3(9))
+      return (if High_Now then High else Low);
+   end GPIO11_Get;
 
 end Conformance;

@@ -10,14 +10,14 @@ with Interfaces; use Interfaces;
 package ATmega328P_PAC.Port_D
   with Preelaborate, SPARK_Mode
 is
-   PIND  : Unsigned_8
-     with Volatile, Async_Writers, Effective_Writes => False,
+   PIND  : Unsigned_8       --  the pins; writing a 1 toggles that bit of PORTD
+     with Import, Volatile, Async_Readers, Async_Writers, Effective_Writes,
           Address => System'To_Address (16#29#);
    DDRD  : Unsigned_8
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#2A#);
    PORTD : Unsigned_8
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#2B#);
 
    PD4_XCK0 : constant := 2#1# * 2**4;   --  bit 4: XCK0

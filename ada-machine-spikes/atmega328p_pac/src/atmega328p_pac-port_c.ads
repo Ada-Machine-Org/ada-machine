@@ -7,13 +7,13 @@ with Interfaces; use Interfaces;
 package ATmega328P_PAC.Port_C
   with Preelaborate, SPARK_Mode
 is
-   PINC  : Unsigned_8
-     with Volatile, Async_Writers, Effective_Writes => False,
+   PINC  : Unsigned_8       --  the pins; writing a 1 toggles that bit of PORTC
+     with Import, Volatile, Async_Readers, Async_Writers, Effective_Writes,
           Address => System'To_Address (16#26#);
    DDRC  : Unsigned_8
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#27#);
    PORTC : Unsigned_8
-     with Volatile, Async_Readers, Async_Writers,
+     with Import, Volatile, Async_Readers, Async_Writers,
           Address => System'To_Address (16#28#);
 end ATmega328P_PAC.Port_C;
