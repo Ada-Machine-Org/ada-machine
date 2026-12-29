@@ -33,6 +33,11 @@ is
       Is_Rx_Ready => RP2040.UART0.Is_Rx_Ready,
       Get_Frame   => RP2040.UART0.Get_Frame);
 
+   package I2C0_Pins  is new RP2040.I2C0.Generic_Pins
+     (SDA_Pin => 28, SCL_Pin => 29);
+   package UART0_Pins is new RP2040.UART0.Generic_Pins
+     (TX_Pin => 12, RX_Pin => 13);
+
    --  Machine.GPIO.Generic_Digital_Out needs one formal procedure bound to
    --  a fixed pin (§6.4): a real conformance unit wraps RP2040.GPIO the
    --  same way board wiring does (the §6.4 CS_Set pattern).

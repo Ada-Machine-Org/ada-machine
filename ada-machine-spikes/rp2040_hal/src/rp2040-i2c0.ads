@@ -14,27 +14,42 @@ package RP2040.I2C0
        Abstract_State => State,   --  direction of the open transfer, for RESTART
        Initializes    => State
 is
-   --  Configuration: deliberately RP2040-specific (D8) -- pins, pad
-   --  options, bus speed. Not part of the portable contract.
+   --  Configuration: deliberately RP2040-specific (D8) -- pad options, bus
+   --  speed. Not part of the portable contract.
    type Config is record
       Baud_Hz : Positive range 1 .. 1_000_000 := 100_000;
-      SDA_Pin : Pin_Id := 4;
-      SCL_Pin : Pin_Id := 5;
       --  ... pull-ups, slew, RP2040 pad controls
    end record;
 
-   --  Pins/Pads: In_Out, not Output (TODO #8) -- they are whole-array
-   --  Globals but Enable only writes the two elements at SDA_Pin/SCL_Pin,
-   --  so Output's "the whole array is (re)written" claim would overclaim.
-   procedure Enable  (Cfg : Config := (others => <>))
-     with Global => (In_Out => (RP2040_PAC.Resets.RESET,
-                                RP2040_PAC.IO_Bank0.Pins,
-                                RP2040_PAC.Pads_Bank0.Pads),
-                     Input  => RP2040_PAC.Resets.RESET_DONE,
-                     Output => (RP2040_PAC.I2C0.IC_ENABLE,
-                                RP2040_PAC.I2C0.IC_CON,
-                                RP2040_PAC.I2C0.IC_FS_SCL_HCNT,
-                                RP2040_PAC.I2C0.IC_FS_SCL_LCNT));
+   --  The pins, chosen by the board's wiring. The chip can connect I2C0 to
+   --  some pins only (datasheet, 1.4.3 GPIO Functions). Any other pin, and
+   --  one not known at compile time, is a compile error with every switch;
+   --  a subtype would not be (RATIONALE.md 6.8).
+   generic
+      SDA_Pin : Pin_Id;
+      SCL_Pin : Pin_Id;
+   package Generic_Pins is
+      pragma Compile_Time_Error
+        (SDA_Pin not in 0 | 4 | 8 | 12 | 16 | 20 | 24 | 28,
+         "I2C0 SDA is not available on this pin");
+      pragma Compile_Time_Error
+        (SCL_Pin not in 1 | 5 | 9 | 13 | 17 | 21 | 25 | 29,
+         "I2C0 SCL is not available on this pin");
+
+      --  Pins/Pads: In_Out, not Output (TODO #8) -- they are whole-array
+      --  Globals but Enable only writes the two elements at SDA_Pin/SCL_Pin,
+      --  so Output's "the whole array is (re)written" claim would overclaim.
+      procedure Enable  (Cfg : Config := (others => <>))
+        with Global => (In_Out => (RP2040_PAC.Resets.RESET,
+                                   RP2040_PAC.IO_Bank0.Pins,
+                                   RP2040_PAC.Pads_Bank0.Pads),
+                        Input  => RP2040_PAC.Resets.RESET_DONE,
+                        Output => (RP2040_PAC.I2C0.IC_ENABLE,
+                                   RP2040_PAC.I2C0.IC_CON,
+                                   RP2040_PAC.I2C0.IC_FS_SCL_HCNT,
+                                   RP2040_PAC.I2C0.IC_FS_SCL_LCNT));
+   end Generic_Pins;
+
    procedure Disable
      with Global => (Output => RP2040_PAC.I2C0.IC_ENABLE);
    --  Writes IC_ENABLE too: DW_apb_i2c only accepts IC_TAR while the

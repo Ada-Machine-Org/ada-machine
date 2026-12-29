@@ -19,7 +19,8 @@ is
    --  configuration (D8), not part of the portable contract.
    Sys_Clock_Hz : constant := 125_000_000;
 
-   procedure Enable (Cfg : Config := (others => <>)) is
+   --  For the pins that Generic_Pins has checked.
+   procedure Start (Cfg : Config; TX_Pin, RX_Pin : Pin_Id) is
       --  pico-sdk's hardware_uart baud divisor formula: IBRD.FBRD is a
       --  22.6 fixed-point ratio of clk_peri/(16*baud); FBRD rounds to
       --  the nearest 1/64th rather than truncating.
@@ -63,13 +64,20 @@ is
       --  enable + Schmitt, TX needs neither (fully qualified: both
       --  IO_Bank0 and Pads_Bank0 are "use"d above and both declare
       --  Pin_Index, same fix as RP2040.I2C0.Enable).
-      Pins (RP2040_PAC.IO_Bank0.Pin_Index (Cfg.TX_Pin)).Ctrl := FUNCSEL_UART;
-      Pins (RP2040_PAC.IO_Bank0.Pin_Index (Cfg.RX_Pin)).Ctrl := FUNCSEL_UART;
-      Pads (RP2040_PAC.Pads_Bank0.Pin_Index (Cfg.RX_Pin)) :=
+      Pins (RP2040_PAC.IO_Bank0.Pin_Index (TX_Pin)).Ctrl := FUNCSEL_UART;
+      Pins (RP2040_PAC.IO_Bank0.Pin_Index (RX_Pin)).Ctrl := FUNCSEL_UART;
+      Pads (RP2040_PAC.Pads_Bank0.Pin_Index (RX_Pin)) :=
         PAD_IE or PAD_SCHMITT;
 
       UARTCR := UARTCR_UARTEN or UARTCR_TXE or UARTCR_RXE;
-   end Enable;
+   end Start;
+
+   package body Generic_Pins is
+      procedure Enable (Cfg : Config := (others => <>)) is
+      begin
+         Start (Cfg, TX_Pin, RX_Pin);
+      end Enable;
+   end Generic_Pins;
 
    procedure Disable is
    begin

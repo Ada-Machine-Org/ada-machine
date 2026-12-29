@@ -10,7 +10,7 @@ with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with ATmega328P.SPI, ATmega328P.GPIO, ATmega328P.I2C, ATmega328P.I2C_Target,
      ATmega328P.Clock,
      ATmega328P.USART0, ATmega328P.USART0.UART, ATmega328P.USART0.MSPIM;
-with ATmega328P_PAC.Port_B;
+with ATmega328P_PAC.Port_B, ATmega328P_PAC.Port_C, ATmega328P_PAC.Port_D;
 
 package Conformance
   with SPARK_Mode
@@ -75,12 +75,16 @@ is
                                            ATmega328P.USART0.Master_SPI);
 
    procedure CS2_Set (To : Machine.GPIO.Level)
-     with Global => (In_Out => ATmega328P_PAC.Port_B.PORTB);
+     with Global => (In_Out => (ATmega328P_PAC.Port_B.PORTB,
+                                ATmega328P_PAC.Port_C.PORTC,
+                                ATmega328P_PAC.Port_D.PORTD));
 
    --  Machine.GPIO.Generic_Digital_In needs one formal function bound to
    --  a fixed pin, checked against ATmega328P.GPIO.Is_High -- the gap
    --  TODO.md P0 #3 closes: Is_High conformed to nothing before this.
    function CS3_Get return Machine.GPIO.Level
-     with Volatile_Function, Global => (Input => ATmega328P_PAC.Port_B.PINB);
-
+     with Volatile_Function,
+          Global => (Input => (ATmega328P_PAC.Port_B.PINB,
+                               ATmega328P_PAC.Port_C.PINC,
+                               ATmega328P_PAC.Port_D.PIND));
 end Conformance;

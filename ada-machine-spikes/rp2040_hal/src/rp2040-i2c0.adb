@@ -28,7 +28,8 @@ is
    function Route (Address : Machine.I2C.Address_7_Bit) return Unsigned_32 is
      (Unsigned_32 (Address));
 
-   procedure Enable (Cfg : Config := (others => <>)) is
+   --  For the pins that Generic_Pins has checked.
+   procedure Start (Cfg : Config; SDA_Pin, SCL_Pin : Pin_Id) is
       Period : constant Unsigned_32 := Sys_Clock_Hz / Unsigned_32 (Cfg.Baud_Hz);
       Lcnt   : constant Unsigned_32 := Period * 3 / 5;
       Hcnt   : constant Unsigned_32 := Period - Lcnt;
@@ -62,15 +63,22 @@ is
       --  Fully qualified: both IO_Bank0 and Pads_Bank0 are "use"d above
       --  and both declare Pin_Index, so the bare name is ambiguous --
       --  same fix as RP2040.GPIO's Configure.
-      Pins (RP2040_PAC.IO_Bank0.Pin_Index (Cfg.SDA_Pin)).Ctrl := FUNCSEL_I2C;
-      Pins (RP2040_PAC.IO_Bank0.Pin_Index (Cfg.SCL_Pin)).Ctrl := FUNCSEL_I2C;
-      Pads (RP2040_PAC.Pads_Bank0.Pin_Index (Cfg.SDA_Pin)) :=
+      Pins (RP2040_PAC.IO_Bank0.Pin_Index (SDA_Pin)).Ctrl := FUNCSEL_I2C;
+      Pins (RP2040_PAC.IO_Bank0.Pin_Index (SCL_Pin)).Ctrl := FUNCSEL_I2C;
+      Pads (RP2040_PAC.Pads_Bank0.Pin_Index (SDA_Pin)) :=
         PAD_IE or PAD_SCHMITT or PAD_PUE;
-      Pads (RP2040_PAC.Pads_Bank0.Pin_Index (Cfg.SCL_Pin)) :=
+      Pads (RP2040_PAC.Pads_Bank0.Pin_Index (SCL_Pin)) :=
         PAD_IE or PAD_SCHMITT or PAD_PUE;
 
       IC_ENABLE := IC_ENABLE_ENABLE;
-   end Enable;
+   end Start;
+
+   package body Generic_Pins is
+      procedure Enable (Cfg : Config := (others => <>)) is
+      begin
+         Start (Cfg, SDA_Pin, SCL_Pin);
+      end Enable;
+   end Generic_Pins;
 
    procedure Disable is
    begin

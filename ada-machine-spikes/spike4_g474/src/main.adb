@@ -15,7 +15,7 @@ procedure Main
 is
    use type STM32G474.Clock.Ticks;
 
-   LED : constant STM32G474.GPIO.Pin_Id := 5;
+   LED : constant STM32G474.GPIO.Pin_Id := STM32G474.PA5;
 
    Next_Toggle : STM32G474.Clock.Ticks := 1;   --  Ticks_Per_Second = 1
    LED_On      : Boolean := False;

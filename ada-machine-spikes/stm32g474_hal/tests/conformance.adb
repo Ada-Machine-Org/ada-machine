@@ -6,7 +6,7 @@ package body Conformance
   with SPARK_Mode
 is
 
-   LED : constant STM32G474.GPIO.Pin_Id := 5;
+   LED : constant STM32G474.GPIO.Pin_Id := STM32G474.PA5;
 
    procedure LED_Set (To : Machine.GPIO.Level) is
    begin

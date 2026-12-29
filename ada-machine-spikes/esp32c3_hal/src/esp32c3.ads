@@ -11,5 +11,6 @@ is
    --  GPIO11..GPIO17 are reserved for in-package flash and not brought
    --  out (curation note, not modeled as a narrower subtype here since
    --  it is a board/module property, not a chip property).
-   subtype Pin_Id is Natural range 0 .. 21;
+   --  A type of its own: a count or a baud rate is not a pin.
+   type Pin_Id is range 0 .. 21;
 end ESP32C3;

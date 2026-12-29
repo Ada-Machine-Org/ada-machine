@@ -7,7 +7,7 @@ with STM32G474_PAC.GPIOA;
 package STM32G474.GPIO
   with Preelaborate, SPARK_Mode
 is
-   subtype Pin_Id is STM32G474.Pin_Id;
+   subtype Pin_Id is STM32G474.Pin_Id range PA0 .. PA15;
 
    procedure Configure_Output (Pin : Pin_Id)
      with Global => (In_Out => STM32G474_PAC.GPIOA.MODER);

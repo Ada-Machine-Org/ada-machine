@@ -59,6 +59,78 @@ Exec-first also keeps the **L2/L3 layer visible in the parent**. The L2 data-pha
 | Execution-only contracts (`Generic_DMA_SPI`) | natural (`Machine.Tasking.*`) | mixes tiers under the peripheral node |
 | Third ordering (generic parent) | — | ruled out by RM 10.1.1(19) |
 
+## 6.8 Pin identity: one enumeration per MCU
+
+**Problem.** Chips whose datasheets name pins by port and bit (ATmega: `PD4`; STM32: `PA5`) invite splitting that name in two. The spikes, drafts included, did so in both ways that go wrong:
+
+```ada
+package SCK_Pin is new ATmega328P.Generic_Pin (Radio_SCK_Port, Radio_SCK_Bit);   --  a draft of spike 5: a pair
+LED : constant STM32G474.GPIO.Pin_Id := 5;                                       --  spike 4: port implied
+```
+
+The pair is two constants that belong together only by their names. Combine one pin's port with another pin's bit, and the program compiles and drives the wrong line. The bare number says which pin it means only to a reader who knows that this package covers port A. Neither form is what the datasheet or the schematic says.
+
+**Rule as adopted** (§6.1, D23). `Pin_Id` is one discrete type per MCU. Where the datasheet numbers its pins (RP2040, ESP32-C3), it is an integer type of its own, `type Pin_Id is range 0 .. 29`, not a subtype of `Natural`: a counter is not a pin. Where the datasheet names them by port and bit, it is an enumeration of those names:
+
+```ada
+type Pin_Id is
+  (PB0, PB1, PB2, PB3, PB4, PB5, PB6, PB7,
+   PC0, PC1, PC2, PC3, PC4, PC5,
+   PD0, PD1, PD2, PD3, PD4, PD5, PD6, PD7)
+  with Discard_Names;
+
+package SCK_Pin is new ATmega328P.Generic_Pin (Pin => PD4);
+```
+
+Port and bit are derived where registers are accessed (`Port_Of`, `Bit_Of`), and nowhere else. There is no operation that takes only some of the pins: `ATmega328P.GPIO` covered port B alone at first, and now covers all three. Where a restriction is unavoidable, because a peripheral reaches only certain pins, the pin is a generic parameter and the generic rejects the others itself:
+
+```ada
+generic                                  --  in RP2040.UART0
+   TX_Pin : Pin_Id;
+   RX_Pin : Pin_Id;
+package Generic_Pins is
+   pragma Compile_Time_Error
+     (TX_Pin not in 0 | 12 | 16 | 28, "UART0 TX is not available on this pin");
+   …
+   procedure Enable (Cfg : Config := (others => <>));
+end Generic_Pins;
+```
+
+`Enable` exists only in there, so the peripheral cannot be switched on with a pin that was not checked. A pin that is not known at compile time is rejected as well.
+
+**Alternatives considered:**
+
+- **One enumeration per port** (`Port_B_Pin`, `Port_C_Pin`, …). It excludes missing pins just as well. But every port is then a type of its own: a generic over a pin needs one variant per port, and moving a signal to another port changes types, not one name in the wiring table. What it has over the rule as adopted: the compiler always rejects a pin of the wrong port, which subtypes of one enumeration do not achieve (below).
+- **A plain record** `(Port, Bit)`. It keeps the two halves together, but `(Port_C, 7)` is a legal value for a pin that the ATmega328P does not have. A record is also not discrete: it cannot be a `case` selector, an array index or a subtype range.
+- **A discriminated record**, with the port as discriminant, to give each port its own width. Ada has no neat way to write it. A discriminant cannot constrain a scalar component (RM 3.8), and two variants cannot both have a component called `Bit`, so each width needs a component name of its own. The result is still not discrete.
+
+| Criterion | Port and bit apart | Enumeration per port | Record | One enumeration |
+|---|---|---|---|---|
+| Halves cannot be mixed up | no | yes | yes | yes |
+| Missing pins cannot be written | no | yes | no (discriminated: only with a component name per width) | yes |
+| One type for every pin | no (two) | no | yes | yes |
+| Discrete (`case`, array index, subtype) | each half | yes | no | yes |
+| Reads like the datasheet | no | yes | only through constants | yes |
+
+**What it costs.**
+
+- *A few bytes.* GCC, which compiles unit by unit here, adds 184 bytes to spike 2 (SPI) and 28 bytes to spike 4.
+- *`Discard_Names` is part of the rule.* Without it, GCC linked a table of the names into spike 4, about 250 bytes that nothing used. The price is that `Pin_Id'Image` no longer yields the name.
+- *A subtype per port does not protect*, which is why the rule has none. A pin that does not exist is rejected. But a pin of the wrong port, passed to an operation for `Pin_Id range PB0 .. PB7`, only violates a range, and what the compiler says depends on the switches. GCC 15 and GNAT-LLVM 16 agree:
+
+  | How the wrong pin gets there | Default | Default, `SPARK_Mode` | `-gnatp` (the AVR builds) | GNATprove |
+  |---|---|---|---|---|
+  | literal, or constant of type `Pin_Id`, as parameter or generic actual | warning | error | **nothing** | error |
+  | constant declared with the port's subtype | warning | error | warning; error with `SPARK_Mode` | error |
+  | `pragma Compile_Time_Error (Pin not in PB0 .. PB7, …)` in a generic | error | error | error | error |
+  | one enumeration type per port | error | error | error | error |
+
+  `-gnatwe` does not help with `-gnatp`: without the check there is no warning to promote. A static predicate on the subtype is no better: the compiler warns at most, with `-gnatp` usually not at all, and GNATprove leaves an unproved check, which does not fail the build.
+- *The proof contracts are wider.* The pin of `ATmega328P.GPIO.Set_High` is only known at the call, so its `Global` contract names the registers of all three ports.
+- *It does not detect a pin that is used twice.* On 32-bit targets the board description will check that (§13). An ATmega program is wired by hand and has only its wiring table to look at.
+
+Beginners' integer pins (§12, D9) are not affected: `maker` numbers the pins of a board, and maps those numbers to `Pin_Id` inside.
+
 ## 7.1 Alternative considered: discriminated result records (Rust-style `Result`)
 
 The idiomatic Ada rendering of Rust's `Result<T, E>` is a function returning a variant record whose discriminant *is* the status, making the payload structurally inaccessible on error:
@@ -234,3 +306,4 @@ Where Ada Machine sits relative to the platforms an embedded developer would act
 | D20 | Shared-bus exclusion | Bus claims (§8.5) in L3: `Machine.Generic_Bus_Claim` signature implemented per execution model; drivers take `Acquire`/`Release` as `is null` formals (§14.1); one arbiter per bus wired by application/L6; `Busy` in `Transaction_Status`; common `Config` records for the usual I²C/SPI settings; `Release` is a §7.1 teardown, non-recursive, ghost `Held` for proof | Claims in L2: stateful and execution-model-specific, breaks never-block (D2); drivers deciding sharing themselves: it is a system property, and hard-wires locking cost into single-device AVR builds; reusing the §7.1 chained status alone: error scope gives no exclusion; one global bus lock: serialises unrelated buses. |
 | D21 | Multi-interface peripherals | Data phase decides (§8.6): framing/modulation → `Config` field; extra capability → companion signature (`Generic_Modem_Lines`); different data phase (Microwire, command-oriented QSPI, USART-as-SPI) → own signature + L2 child package under the instance parent (amends D7: one *parent* package per instance, interface children); no mode state in L2 (hardware bits are the state); `Disable` aborts without waiting, adapter waits on `Is_Idle`; Tier A static (SPARK preconditions) / Tier B within-class switching via the D20 claim / cross-class switching static only | One flat package per instance mixing every interface: unbounded subprogram set, no conformance story per interface; `Config` flag for everything: hides different data phases (Microwire control phase, half-duplex) behind a type that cannot express them; mode state mirrored in RAM: duplicates the hardware, can drift (violates D7's stateless L2); variant `Config` for cross-class runtime switching: unrelated status types, pins and drivers share no vocabulary. |
 | D22 | Documentation | Four documents with one glossary (§14.6): the normative AMRM for implementers; an informative *Ada Machine Rationale* per AMRM release in the tradition of the Ada standard Rationales (problem, rejected alternatives, adopted rule, worked examples — seeded from this document and §18); a narrative *Ada Machine Book* for C programmers new to Ada, a short getting-started guide for `maker`; a written style guide with a named reader; every listing compiled (host + each target class) and API names quote-checked in CI; per-driver verification status and a proof ledger documented with the crates; the book in its own repository, pinning an Alire crate set per edition (adopted from [ada_esp32s3](GLOSSARY.md#g-adaesp32s3), §17.1) | AMRM only: normative text teaches nobody to use the platform; rationale inside the AMRM: bloats normative clauses and blurs what is binding; decision record alone: one table row cannot carry the argument and examples reviewers need; README-per-crate only: no narrative, no shared vocabulary, no place for cross-crate topics such as bus claims; untested listings: prose drifts from code silently; one monorepo for book and crates: contradicts D1/§16 decentralization. |
+| D23 | Pin identity | `Pin_Id` is one discrete type per MCU: a range where the datasheet numbers its pins, an enumeration of the datasheet names (`PB0 … PD7`, with `Discard_Names`) where it names them by port and bit; every `GPIO` operation takes every pin; a generic limited to certain pins rejects the others with `Compile_Time_Error`; port and bit are derived only at the register access (§6.1, §6.8) | Port and bit as two values: they can be mixed up; a bit with the port implied: unreadable outside its package; a subtype per port: not reported at all when checks are suppressed; one enumeration per port: a separate type, and a generic variant, for each port; a record: admits pins that do not exist and is not discrete; a discriminated record: a discriminant cannot constrain a scalar, so each port width needs its own component name. |

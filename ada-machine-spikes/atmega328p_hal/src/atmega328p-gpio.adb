@@ -1,5 +1,4 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-with ATmega328P_PAC.Port_B; use ATmega328P_PAC.Port_B;
 with Interfaces; use Interfaces;
 
 package body ATmega328P.GPIO
@@ -7,39 +6,100 @@ package body ATmega328P.GPIO
 is
 
    function Mask (Pin : Pin_Id) return Unsigned_8 is
-     (Shift_Left (1, Natural (Pin)));
+     (Shift_Left (1, Natural (Bit_Of (Pin))));
 
-   --  Every volatile (DDRB/PORTB/PINB) read below is taken alone into a
-   --  local constant first, then combined with other operators via that
-   --  ordinary local -- SPARK requires a volatile read to be the whole
-   --  right-hand side of an assignment/declaration, not combined with
-   --  other operators in the same expression (SPARK RM 7.1.3(9)).
+   --  Now with the pin's bit set or cleared.
+   function Changed (Now : Unsigned_8; Pin : Pin_Id; To : Boolean)
+     return Unsigned_8
+   is (if To then Now or Mask (Pin) else Now and not Mask (Pin));
+
+   --  Every volatile read below is taken alone into a local constant first,
+   --  then combined with other operators via that ordinary local -- SPARK
+   --  requires a volatile read to be the whole right-hand side of an
+   --  assignment/declaration, not combined with other operators in the same
+   --  expression (SPARK RM 7.1.3(9)).
 
    procedure Configure (Pin : Pin_Id; Dir : Direction) is
-      Ddrb_Now : constant Unsigned_8 := DDRB;
    begin
-      case Dir is
-         when Input  => DDRB := Ddrb_Now and not Mask (Pin);
-         when Output => DDRB := Ddrb_Now or Mask (Pin);
+      case Port_Of (Pin) is
+         when Port_B =>
+            declare
+               Now : constant Unsigned_8 := B.DDRB;
+            begin
+               B.DDRB := Changed (Now, Pin, To => Dir = Output);
+            end;
+         when Port_C =>
+            declare
+               Now : constant Unsigned_8 := C.DDRC;
+            begin
+               C.DDRC := Changed (Now, Pin, To => Dir = Output);
+            end;
+         when Port_D =>
+            declare
+               Now : constant Unsigned_8 := D.DDRD;
+            begin
+               D.DDRD := Changed (Now, Pin, To => Dir = Output);
+            end;
       end case;
    end Configure;
 
    procedure Set_High (Pin : Pin_Id) is
-      Portb_Now : constant Unsigned_8 := PORTB;
    begin
-      PORTB := Portb_Now or Mask (Pin);
+      case Port_Of (Pin) is
+         when Port_B =>
+            declare
+               Now : constant Unsigned_8 := B.PORTB;
+            begin
+               B.PORTB := Changed (Now, Pin, To => True);
+            end;
+         when Port_C =>
+            declare
+               Now : constant Unsigned_8 := C.PORTC;
+            begin
+               C.PORTC := Changed (Now, Pin, To => True);
+            end;
+         when Port_D =>
+            declare
+               Now : constant Unsigned_8 := D.PORTD;
+            begin
+               D.PORTD := Changed (Now, Pin, To => True);
+            end;
+      end case;
    end Set_High;
 
    procedure Set_Low (Pin : Pin_Id) is
-      Portb_Now : constant Unsigned_8 := PORTB;
    begin
-      PORTB := Portb_Now and not Mask (Pin);
+      case Port_Of (Pin) is
+         when Port_B =>
+            declare
+               Now : constant Unsigned_8 := B.PORTB;
+            begin
+               B.PORTB := Changed (Now, Pin, To => False);
+            end;
+         when Port_C =>
+            declare
+               Now : constant Unsigned_8 := C.PORTC;
+            begin
+               C.PORTC := Changed (Now, Pin, To => False);
+            end;
+         when Port_D =>
+            declare
+               Now : constant Unsigned_8 := D.PORTD;
+            begin
+               D.PORTD := Changed (Now, Pin, To => False);
+            end;
+      end case;
    end Set_Low;
 
    function Is_High (Pin : Pin_Id) return Boolean is
-      Pinb_Now : constant Unsigned_8 := PINB;
+      Now : Unsigned_8;
    begin
-      return (Pinb_Now and Mask (Pin)) /= 0;
+      case Port_Of (Pin) is
+         when Port_B => Now := B.PINB;
+         when Port_C => Now := C.PINC;
+         when Port_D => Now := D.PIND;
+      end case;
+      return (Now and Mask (Pin)) /= 0;
    end Is_High;
 
 end ATmega328P.GPIO;

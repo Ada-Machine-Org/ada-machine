@@ -9,9 +9,9 @@ is
    procedure CS2_Set (To : Machine.GPIO.Level) is
    begin
       if To = High then
-         ATmega328P.GPIO.Set_High (2);
+         ATmega328P.GPIO.Set_High (ATmega328P.PB2);
       else
-         ATmega328P.GPIO.Set_Low (2);
+         ATmega328P.GPIO.Set_Low (ATmega328P.PB2);
       end if;
    end CS2_Set;
 
@@ -19,7 +19,8 @@ is
      (Set => CS2_Set);
 
    function CS3_Get return Machine.GPIO.Level is
-      High_Now : constant Boolean := ATmega328P.GPIO.Is_High (3);
+      High_Now : constant Boolean :=
+        ATmega328P.GPIO.Is_High (ATmega328P.PB3);
    begin                       --  volatile call alone (SPARK RM 7.1.3(9))
       return (if High_Now then High else Low);
    end CS3_Get;

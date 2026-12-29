@@ -17,20 +17,22 @@ is
    --  CS on PB2 (the hardware /SS pin, repurposed as a plain output in
    --  master mode -- §6.1's own note: chip selects are ordinary GPIOs
    --  owned by the application/binding, never part of the SPI class).
+   Chip_Select : constant ATmega328P.GPIO.Pin_Id := ATmega328P.PB2;
+
    procedure CS_Set (To : Machine.GPIO.Level) is
    begin
       if To = High then
-         ATmega328P.GPIO.Set_High (2);
+         ATmega328P.GPIO.Set_High (Chip_Select);
       else
-         ATmega328P.GPIO.Set_Low (2);
+         ATmega328P.GPIO.Set_Low (Chip_Select);
       end if;
    end CS_Set;
 
    procedure Setup is
    begin
       --  CS idle-high before the bus is touched.
-      ATmega328P.GPIO.Configure (2, ATmega328P.GPIO.Output);
-      ATmega328P.GPIO.Set_High (2);
+      ATmega328P.GPIO.Configure (Chip_Select, ATmega328P.GPIO.Output);
+      ATmega328P.GPIO.Set_High (Chip_Select);
 
       ATmega328P.SPI.Enable ((Divisor => ATmega328P.SPI.Div_16, Mode => 0,
                               MSB_First => True));

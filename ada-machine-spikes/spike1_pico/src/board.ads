@@ -31,6 +31,11 @@ is
       Is_Rx_Ready => RP2040.UART0.Is_Rx_Ready,
       Get_Frame   => RP2040.UART0.Get_Frame);
 
+   package I2C0_Pins  is new RP2040.I2C0.Generic_Pins
+     (SDA_Pin => 4, SCL_Pin => 5);
+   package UART0_Pins is new RP2040.UART0.Generic_Pins
+     (TX_Pin => 0, RX_Pin => 1);
+
    package Delays is new Machine.Blocking.Delays (Clock => Clock_Sig);
    package I2C    is new Machine.Blocking.I2C (Port => I2C0_Sig, Clock => Clock_Sig);
 
@@ -58,7 +63,7 @@ is
       Log_Event => Log_Event);
 
    --  Native configuration stays native (D8): main calls
-   --    RP2040.I2C0.Enable ((Baud_Hz => 400_000, SDA_Pin => 4, SCL_Pin => 5));
-   --    RP2040.UART0.Enable ((Baud_Hz => 115_200, TX_Pin => 0, RX_Pin => 1));
+   --    I2C0_Pins.Enable ((Baud_Hz => 400_000));
+   --    UART0_Pins.Enable ((Baud_Hz => 115_200));
    --  before first use of Env_Sensor / Sink.
 end Board;

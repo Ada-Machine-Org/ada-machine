@@ -9,7 +9,8 @@ with Machine.SPI.Generic_Master, Machine.GPIO.Generic_Digital_Out,
 with Machine.UART.Generic_Port, Machine.Blocking.Log_Sink, Machine.Log;
 with ATmega328P.SPI, ATmega328P.Delays, ATmega328P.GPIO, ATmega328P.USART0.UART,
      ATmega328P.Critical_Section;
-with ATmega328P_PAC.Port_B, ATmega328P_PAC.SPI, ATmega328P_PAC.USART0;
+with ATmega328P_PAC.Port_B, ATmega328P_PAC.Port_C, ATmega328P_PAC.Port_D;
+with ATmega328P_PAC.SPI, ATmega328P_PAC.USART0;
 with BME280;
 package AVR_Board
   with SPARK_Mode
@@ -51,7 +52,9 @@ is
      (Sleep_Until_Interrupt => ATmega328P.Delays.Sleep_Idle);
 
    procedure CS_Set (To : Machine.GPIO.Level)    --  (body: PB2; §6.4 pattern)
-     with Global => (In_Out => ATmega328P_PAC.Port_B.PORTB);
+     with Global => (In_Out => (ATmega328P_PAC.Port_B.PORTB,
+                                ATmega328P_PAC.Port_C.PORTC,
+                                ATmega328P_PAC.Port_D.PORTD));
    package CS_Pin is new Machine.GPIO.Generic_Digital_Out (Set => CS_Set);
 
    --  BME280 CS is active-low: polarity lives here, in the wiring, not in
@@ -105,6 +108,10 @@ is
           Global => (In_Out => (ATmega328P.USART0.Active,
                                  ATmega328P_PAC.Port_B.DDRB,
                                  ATmega328P_PAC.Port_B.PORTB,
+                                 ATmega328P_PAC.Port_C.DDRC,
+                                 ATmega328P_PAC.Port_C.PORTC,
+                                 ATmega328P_PAC.Port_D.DDRD,
+                                 ATmega328P_PAC.Port_D.PORTD,
                                  ATmega328P_PAC.SPI.SPCR),
                      Output => (ATmega328P_PAC.SPI.SPSR, ATmega328P.SPI.State,
                                 ATmega328P.Critical_Section.State,

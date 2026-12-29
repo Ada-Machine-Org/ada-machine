@@ -74,7 +74,7 @@ Every conforming `<mcu>_hal` crate provides a root package named after the crate
 - `<Root>.Clock` — monotonic time
 - `<Root>.HAL_Info` — static constants describing what is implemented
 
-Fixed *names and profiles*, MCU-specific *types*: `Pin_Id` is `range 0 .. 29` on RP2040 and `range 0 .. 5` per port on ATmega — portable code never assumes a width, it instantiates generics with what the MCU offers. Instance packages (`UART0`, `UART1`) rather than objects sidestep the "which abstraction for multiplicity" problem entirely: multiplicity is naming, dispatch is `with`-ing.
+Fixed *names and profiles*, MCU-specific *types*: `Pin_Id` is `range 0 .. 29` on RP2040, whose datasheet numbers its pins, and the enumeration `(PB0, …, PD7)` on ATmega and STM32, whose datasheets name them by port and bit — portable code never assumes either, it instantiates generics with what the MCU offers. A pin is always *one* value: never a port and a bit side by side, and never a bit whose port is only implied. Every operation of `GPIO` accepts every `Pin_Id`. A peripheral that the chip connects to certain pins only takes them as generic parameters and rejects the others with `pragma Compile_Time_Error` (`RP2040.I2C0.Generic_Pins`, §6.2); a subtype is not enough, because a build with checks suppressed accepts any pin without a word. Why an enumeration: [RATIONALE.md §6.8](RATIONALE.md#68-pin-identity-one-enumeration-per-mcu), D23. Instance packages (`UART0`, `UART1`) rather than objects sidestep the "which abstraction for multiplicity" problem entirely: multiplicity is naming, dispatch is `with`-ing.
 
 **Instance-numbering rule:** an instance package is named after the MCU's own datasheet designation, not after some crate-wide renumbering. Where the silicon has a single, unnumbered instance of a peripheral, the package is bare (`ATmega328P.SPI` — the datasheet just says "SPI"). Where the silicon numbers its instances, the package carries that number, gaps and all (`RP2040.I2C0`/`.I2C1`; `ESP32C3.SPI2`, because SPI0/SPI1 are reserved for the chip's internal flash controller and the datasheet's user-facing instance really is called SPI2). So `ATmega328P.SPI` next to `RP2040.I2C0` is not an inconsistency to fix — it's each MCU's own naming, carried through unchanged (the TinyGo/modm convention). Portable app code should expect the instance suffix (or its absence) to match the datasheet for whichever MCU it targets, not a normalized scheme.
 
@@ -102,9 +102,20 @@ is
       Baud    : Natural  := 115_200;
       Bits    : Positive range 5 .. 8 := 8;
       Parity  : Parity_Kind := None;
-      --  … RP2040-specific fields (FIFO thresholds, pins via GPIO)
+      --  … RP2040-specific fields (FIFO thresholds)
    end record;
-   procedure Enable  (Cfg : Config := (others => <>));
+
+   --  Enable is in a generic, because the chip can connect UART0 to some
+   --  pins only. Where the pins are fixed (ATmega328P), it is not.
+   generic
+      TX_Pin : Pin_Id;
+      RX_Pin : Pin_Id;
+   package Generic_Pins is
+      pragma Compile_Time_Error
+        (TX_Pin not in 0 | 12 | 16 | 28, "UART0 TX is not available on this pin");
+      --  … RX_Pin likewise
+      procedure Enable (Cfg : Config := (others => <>));
+   end Generic_Pins;
    procedure Disable;
 
    --  Portable data phase: never blocks, bounded time, IRQ-safe.
@@ -247,6 +258,8 @@ On tasking runtimes the body reads the same hardware as `Ada.Real_Time.Clock` (o
 This is the direct answer to [ADL #401](https://github.com/AdaCore/Ada_Drivers_Library/issues/401): the reason the current [`hal` crate](GLOSSARY.md#g-halcrate) cannot be proved (`access all …'Class`) is structurally impossible here, because the contract layer has no access types by construction.
 
 > **§6.7** (package-hierarchy ordering: exec-first vs. peripheral-first) is in the Rationale: [RATIONALE.md §6.7](RATIONALE.md#67-package-hierarchy-ordering-exec-first-vs-peripheral-first).
+>
+> **§6.8** (pin identity: one enumeration per MCU) is there too: [RATIONALE.md §6.8](RATIONALE.md#68-pin-identity-one-enumeration-per-mcu).
 
 ## 7. Error model
 

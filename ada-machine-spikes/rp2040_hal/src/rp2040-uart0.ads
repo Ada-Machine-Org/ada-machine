@@ -15,27 +15,42 @@ package RP2040.UART0
 is
    type Frame is mod 2**8;
 
-   --  Configuration: deliberately RP2040-specific (D8) -- pins, baud.
-   --  Not part of the portable contract.
+   --  Configuration: deliberately RP2040-specific (D8). Not part of the
+   --  portable contract.
    type Config is record
       Baud_Hz : Positive range 1 .. 3_000_000 := 115_200;
-      TX_Pin  : Pin_Id := 0;
-      RX_Pin  : Pin_Id := 1;
    end record;
 
-   --  Pins/Pads: In_Out, not Output (TODO #8) -- they are whole-array
-   --  Globals but Enable only writes the elements at TX_Pin/RX_Pin, so
-   --  Output's "the whole array is (re)written" claim would overclaim.
-   procedure Enable  (Cfg : Config := (others => <>))
-     with Global => (In_Out => (RP2040_PAC.Resets.RESET,
-                                RP2040_PAC.IO_Bank0.Pins,
-                                RP2040_PAC.Pads_Bank0.Pads),
-                     Input  => RP2040_PAC.Resets.RESET_DONE,
-                     Output => (RP2040_PAC.Clocks.CLK_PERI_CTRL,
-                                RP2040_PAC.UART0.UARTCR,
-                                RP2040_PAC.UART0.UARTLCR_H,
-                                RP2040_PAC.UART0.UARTIBRD,
-                                RP2040_PAC.UART0.UARTFBRD));
+   --  The pins, chosen by the board's wiring. The chip can connect UART0 to
+   --  some pins only (datasheet, 1.4.3 GPIO Functions). Any other pin, and
+   --  one not known at compile time, is a compile error with every switch;
+   --  a subtype would not be (RATIONALE.md 6.8).
+   generic
+      TX_Pin : Pin_Id;
+      RX_Pin : Pin_Id;
+   package Generic_Pins is
+      pragma Compile_Time_Error
+        (TX_Pin not in 0 | 12 | 16 | 28,
+         "UART0 TX is not available on this pin");
+      pragma Compile_Time_Error
+        (RX_Pin not in 1 | 13 | 17 | 29,
+         "UART0 RX is not available on this pin");
+
+      --  Pins/Pads: In_Out, not Output (TODO #8) -- they are whole-array
+      --  Globals but Enable only writes the elements at TX_Pin/RX_Pin, so
+      --  Output's "the whole array is (re)written" claim would overclaim.
+      procedure Enable  (Cfg : Config := (others => <>))
+        with Global => (In_Out => (RP2040_PAC.Resets.RESET,
+                                   RP2040_PAC.IO_Bank0.Pins,
+                                   RP2040_PAC.Pads_Bank0.Pads),
+                        Input  => RP2040_PAC.Resets.RESET_DONE,
+                        Output => (RP2040_PAC.Clocks.CLK_PERI_CTRL,
+                                   RP2040_PAC.UART0.UARTCR,
+                                   RP2040_PAC.UART0.UARTLCR_H,
+                                   RP2040_PAC.UART0.UARTIBRD,
+                                   RP2040_PAC.UART0.UARTFBRD));
+   end Generic_Pins;
+
    procedure Disable
      with Global => (Output => RP2040_PAC.UART0.UARTCR);
 
