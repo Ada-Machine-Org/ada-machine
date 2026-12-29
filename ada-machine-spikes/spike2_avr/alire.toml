@@ -48,5 +48,6 @@ avrada_rts       = { path = "../avrada_rts" }
 # (a-except, s-secsta, system.ads, etc., compiled with -gnatg against
 # gnat_avr_elf's own avr-gnat1) needed no source changes to build clean
 # against GCC 15.3 -- see ../avrada_rts/alire.toml. This crate now really
-# is cross-built (see spike2_avr.gpr for the Target/Runtime wiring);
+# is cross-built, by default with GNAT-LLVM (`make spike2_avr`, see
+# ../tools/gnat_llvm.py), with this GCC by `alr build` (see spike2_avr.gpr for the Target/Runtime wiring);
 # host_test remains the one thing exercised against the native host GNAT.

@@ -1236,8 +1236,7 @@ restructure plus checks 1–5; large only if it falls back to a bare-metal port)
 (stretch).
 
 ### 16. RX-F801 receiver firmware (spike 5, Appendix E)
-Builds, and passes in simavr (`make sim-rx`) but for the telemetry reply, which leaves too
-late with GCC's code. Open, in this order:
+Builds, and passes in simavr (`make sim-rx`). Open, in this order:
 - [x] Crystal (16 MHz), and the pins to the radio, LED and channels:
       `spike5_rx_f801/src/rx_wiring.ads`, and the same table in `sim/avr/rx_harness.c`.
 - [ ] First run on hardware, against a real D8 transmitter. Check in particular what the
@@ -1254,6 +1253,20 @@ late with GCC's code. Open, in this order:
       last values for ever, which is the opposite of a failsafe.
 - [ ] Prove more than the absence of run-time errors, for example that no pulse is output
       after `Signal_Lost`, and that `Load` returns what `Save` stored.
+
+### 17. GNAT-LLVM as the compiler for all targets
+Done: `tools/gnat_llvm.py`, `make cross`, `make cross-test`, CI. Faults found on the way:
+- [ ] **A product is lost on AVR.** LLVM leaves the result of `MUL` in r0 and then uses r0
+      to save SREG while it accesses a variable more than 63 bytes up the stack. Seen as
+      `X mod 5` giving garbage in spike 5. Avoided by `-mllvm -join-liveintervals=false`
+      for AVR (4 % more flash). Report upstream; drop the switch when it is fixed.
+- [ ] **Alias tags** are numbered per unit and clash when units are linked. Avoided by
+      `-mllvm -enable-tbaa=false`. Report upstream.
+- [ ] Interface types stop the compiler on AVR. No spike uses them.
+- [ ] `spike3_esp_board` is still built with GCC, inside ESP-IDF's CMake build.
+- [ ] `spike4_g474` is built but has never run, with either compiler.
+- [ ] The compiler is a build we maintain ourselves, with corrections that upstream does not
+      have. Getting them accepted would allow the native packages on Linux.
 
 ### 18. Close the open proof checks in spike 2's closure
 The AVR programs are built with run-time checks suppressed (`-gnatp`), so an unproved

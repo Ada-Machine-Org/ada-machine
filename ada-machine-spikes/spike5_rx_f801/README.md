@@ -53,7 +53,6 @@ make sim-rx
 ```
 
 in [`ada-machine-spikes/`](..). The second needs simavr (`nix-shell` in `sim/avr/`).
-Its two telemetry checks fail for now: with GCC's code the reply leaves too late.
 
 ## Sources
 

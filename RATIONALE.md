@@ -114,7 +114,7 @@ end Generic_Pins;
 
 **What it costs.**
 
-- *A few bytes.* GCC, which compiles unit by unit here, adds 184 bytes to spike 2 (SPI) and 28 bytes to spike 4.
+- *Nothing in the program, given whole-program optimization.* With GNAT-LLVM, spikes 2, 4 and 5 are the same size to the byte as before. GCC, which compiles unit by unit here, adds 184 bytes to spike 2 (SPI) and 28 bytes to spike 4.
 - *`Discard_Names` is part of the rule.* Without it, GCC linked a table of the names into spike 4, about 250 bytes that nothing used. The price is that `Pin_Id'Image` no longer yields the name.
 - *A subtype per port does not protect*, which is why the rule has none. A pin that does not exist is rejected. But a pin of the wrong port, passed to an operation for `Pin_Id range PB0 .. PB7`, only violates a range, and what the compiler says depends on the switches. GCC 15 and GNAT-LLVM 16 agree:
 

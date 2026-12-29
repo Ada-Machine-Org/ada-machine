@@ -18,17 +18,27 @@
 # instantiates Machine's signatures against its real register bindings. It is
 # not compiled here, but `make gnatprove` checks and proves it.
 #
-# spike2_avr is the exception: it really does cross-build (avrada_rts is
-# a local fork of RREE/AVRAda_RTS, patched to build against gnat_avr_elf
-# =15.3.1 -- see avrada_rts/alire.toml). `alr build` there invokes the
-# real AVR GNAT and produces a linked ELF for the ATmega328P, not a
-# native stand-in -- its main.adb's literal AVR inline assembly ("sei")
-# is exactly why it couldn't build natively before this. spike5_rx_f801 is
-# built the same way.
+# Two compilers. Everything that runs on a target is built with GNAT-LLVM, by
+# tools/gnat_llvm.py: `make cross`, `make cross-test`, and the crates by name.
+# The .gpr files describe the program for it as they do for gprbuild. The
+# compiler is a WebAssembly build run in Node (22 or later), the same on every
+# host; the first build downloads it (14 MB, pinned by checksum) into
+# ~/.cache/ada-machine. The GCC-based GNAT stays for
+#   - what runs on this computer: `make all`, `make test`,
+#   - GNATprove, which is built on GCC's front end,
+#   - spike3_esp_board, which links in ESP-IDF's own build,
+#   - assembler, libgcc and C library of the targets (gnat_avr_elf, ...).
+# `make cross-gcc` builds the same targets with GCC, to compare. spike5_rx_f801
+# is not among them: GCC's code for its software SPI takes twice as long, and
+# the telemetry reply leaves 0.9 ms late (seen in simavr).
+#
+# spike2_avr and spike5_rx_f801 have no host stand-in (AVR inline assembler),
+# so `make all` leaves them out; avrada_rts is their runtime, compiled along
+# with them.
 #
 # spike2_avr also has a BME280_BUS Alire config switch (alire.toml),
-# defaulting to SPI; `make spike2_avr-i2c` builds/proves the I2C variant
-# (ATmega328P's TWI, TODO.md P0 #1) via `-XBME280_BUS=I2C` -- a plain GPR
+# defaulting to SPI; `make spike2_avr-i2c` builds the I2C variant
+# (ATmega328P's TWI, TODO.md P0 #1) via `-X BME280_BUS=I2C` -- a plain GPR
 # external in spike2_avr.gpr, not Alire's own config-value mechanism
 # (which only offers a depending crate's [configuration.values], with no
 # command-line override), so both variants stay reachable from one crate
@@ -59,18 +69,16 @@
 # build it first when the file is missing.
 #
 # `make cross` builds the real cross-compiled targets, separately from `all`
-# (they download large toolchains/runtimes via Alire on first use):
-#   spike4_g474_board  STM32G474, light_stm32g4xx + gnat_arm_elf -> ELF
-#   spike1_pico_board  RP2040, light_rp2040 + gnat_arm_elf -> ELF (with boot2)
-#   spike2_avr (SPI and I2C)  ATmega328P, avrada_rts + gnat_avr_elf -> ELF
-#   spike5_rx_f801     ATmega328P, avrada_rts + gnat_avr_elf -> ELF
-#   esp32c3_hal_check  esp32c3_pac/_hal compiled (NOT linked) for RISC-V with
-#                      gnat_riscv64_elf. spike3_esp is not part of `cross`: it
-#                      links on ESP-IDF, see `make cross-esp32c3` below
+# (Alire downloads the GNU toolchains and runtimes on first use):
+#   spike4_g474_board  STM32G474, light_stm32g4xx -> ELF
+#   spike1_pico_board  RP2040, light_rp2040 -> ELF (with boot2)
+#   spike2_avr (SPI and I2C)  ATmega328P, avrada_rts -> ELF
+#   spike5_rx_f801     ATmega328P, avrada_rts -> ELF
+#   esp32c3_hal_check  esp32c3_pac/_hal compiled (NOT linked) for RISC-V.
+#                      spike3_esp is not part of `cross`: it links on ESP-IDF,
+#                      see `make cross-esp32c3` below
 # The board crates reuse the host spike's sources (Source_Dirs) and only add
 # the runtime wiring; the host crates stay the native stand-ins built by `all`.
-# Note the cross builds share the imported crates' obj/ dirs with the host
-# builds (as spike2_avr always has), so a later `make all` recompiles those.
 #
 # Test mode (TODO.md #15 Step 2): the BME280 spikes can be built so that they
 # run a few measurement cycles, write `ADA-MACHINE-TEST: PASS` / `FAIL <code>`
@@ -114,12 +122,12 @@
 #
 # `make sim-rx` runs spike 5's receiver firmware in simavr against a simulated
 # radio chip and transmitter (sim/avr/rx_harness.c). It needs what sim-avr
-# needs. Its two telemetry checks fail: GCC's code for the software SPI is too
-# slow, and the reply leaves late.
+# needs.
 #
 # Usage:
 #   make             build every crate, report a pass/fail summary
 #   make cross       cross-build every board crate, spike2_avr, spike5_rx_f801
+#   make cross-gcc   the same with GCC instead of GNAT-LLVM, without spike 5
 #   make cross-test  cross-build the test-mode variants (see above)
 #   make sim-avr     run spike2_avr's test-mode ELFs in simavr (4 cases)
 #   make sim-rx      run spike5_rx_f801's firmware in simavr
@@ -139,8 +147,13 @@
 
 SHELL := /bin/bash
 ALR ?= alr
+PYTHON ?= python3
 
-CRATES := \
+# Builds the crate in the given directory: $(GNAT_LLVM) spike2_avr -X NAME=VALUE
+GNAT_LLVM = ALR="$(ALR)" $(PYTHON) tools/gnat_llvm.py build
+
+# Built for this computer by `make all`.
+HOST_CRATES := \
 	machine \
 	machine_async \
 	machine_blocking \
@@ -154,7 +167,6 @@ CRATES := \
 	rp2040_hal \
 	atmega328p_pac \
 	atmega328p_hal \
-	avrada_rts \
 	esp32c3_pac \
 	esp32c3_hal \
 	stm32g474_pac \
@@ -162,10 +174,15 @@ CRATES := \
 	host_test \
 	tasking_test \
 	spike1_pico \
-	spike2_avr \
 	spike3_esp \
-	spike4_g474 \
+	spike4_g474
+
+# AVR only.
+AVR_CRATES := \
+	spike2_avr \
 	spike5_rx_f801
+
+CRATES := $(HOST_CRATES) avrada_rts $(AVR_CRATES)
 
 # Board crates / checks built by `make cross` (not part of `all`).
 BOARD_CRATES := \
@@ -184,10 +201,10 @@ GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 
 # `alr gnatprove` does not write the config/ files the projects import; only a
 # build does. This is one without the compiling, so that a proof needs no
-# earlier build.
+# earlier build (`make all` leaves out the AVR crates).
 WRITE_CONFIG = $(ALR) build --stop-after=generation
 
-.PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
+.PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
         cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
@@ -195,7 +212,7 @@ WRITE_CONFIG = $(ALR) build --stop-after=generation
 all:
 	@set -e; \
 	failed=""; \
-	for c in $(CRATES); do \
+	for c in $(HOST_CRATES); do \
 		echo "==> $$c"; \
 		if ( cd "$$c" && $(ALR) build ); then \
 			echo "==> $$c: OK"; \
@@ -205,24 +222,16 @@ all:
 		fi; \
 		echo; \
 	done; \
-	echo "==> spike2_avr-i2c"; \
-	if $(MAKE) spike2_avr-i2c; then \
-		echo "==> spike2_avr-i2c: OK"; \
-	else \
-		echo "==> spike2_avr-i2c: FAILED"; \
-		failed="$$failed spike2_avr-i2c"; \
-	fi; \
-	echo; \
 	if [ -n "$$failed" ]; then \
 		echo "Failed:$$failed"; \
 		exit 1; \
 	fi; \
-	echo "All $(words $(CRATES)) crates built (+ spike2_avr's I2C variant)."
+	echo "All $(words $(HOST_CRATES)) host crates built."
 
 cross:
 	@set -e; \
 	failed=""; \
-	for c in $(BOARD_CRATES) spike2_avr spike2_avr-i2c spike5_rx_f801; do \
+	for c in $(BOARD_CRATES) $(AVR_CRATES) spike2_avr-i2c; do \
 		echo "==> $$c"; \
 		if $(MAKE) --no-print-directory ALR="$(ALR)" $$c; then \
 			echo "==> $$c: OK"; \
@@ -236,21 +245,27 @@ cross:
 		echo "Failed:$$failed"; \
 		exit 1; \
 	fi; \
-	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates, spike2_avr SPI and I2C, spike5_rx_f801)."
+	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates, $(AVR_CRATES) and spike2_avr's I2C variant)."
+
+cross-gcc:
+	@set -e; for c in $(BOARD_CRATES) spike2_avr; do \
+		echo "==> $$c (GCC)"; ( cd $$c && $(ALR) build ); \
+	done
+	cd spike2_avr && $(ALR) build -- -XBME280_BUS=I2C
 
 # Test-mode cross builds: only the BME280 spikes that have a real target
 # build (spike3_esp is not linked yet, spike4_g474 has no test mode).
-TEST_MODE_X := -XADA_MACHINE_TEST_MODE=on
+TEST_MODE_X := -X ADA_MACHINE_TEST_MODE=on
 
 cross-test: cross-test-avr cross-test-rp2040
 	@echo "Test-mode ELFs built: spike1_pico_board/bin/test, spike2_avr/bin/{spi,i2c}/test"
 
 cross-test-rp2040:
-	cd spike1_pico_board && $(ALR) build -- $(TEST_MODE_X)
+	$(GNAT_LLVM) spike1_pico_board $(TEST_MODE_X)
 
 cross-test-avr:
-	cd spike2_avr && $(ALR) build -- $(TEST_MODE_X)
-	cd spike2_avr && $(ALR) build -- -XBME280_BUS=I2C $(TEST_MODE_X)
+	$(GNAT_LLVM) spike2_avr $(TEST_MODE_X)
+	$(GNAT_LLVM) spike2_avr -X BME280_BUS=I2C $(TEST_MODE_X)
 
 # simavr runs of the spike2_avr test-mode ELFs (needs simavr, see header).
 sim-avr: cross-test-avr
@@ -354,12 +369,15 @@ gnatprove-spike2_avr-i2c:
 $(CONFORMANCE_CRATES:%=gnatprove-%-conformance): gnatprove-%-conformance:
 	cd $* && $(WRITE_CONFIG) && $(ALR) exec -- gnatprove -P tests/conformance.gpr $(GNATPROVE_FLAGS)
 
-# Per-crate targets, e.g. `make bme280`, `make host_test`.
-$(CRATES) $(BOARD_CRATES):
+# Per-crate targets, e.g. `make bme280`, `make host_test`, `make spike2_avr`.
+$(HOST_CRATES) avrada_rts:
 	cd $@ && $(ALR) build
 
+$(BOARD_CRATES) $(AVR_CRATES):
+	$(GNAT_LLVM) $@
+
 spike2_avr-i2c:
-	cd spike2_avr && $(ALR) build -- -XBME280_BUS=I2C
+	$(GNAT_LLVM) spike2_avr -X BME280_BUS=I2C
 
 test: host_test tasking_test test-decoder
 	./host_test/bin/host_test

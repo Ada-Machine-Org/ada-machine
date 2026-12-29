@@ -12,3 +12,6 @@ config/
 
 # Python bytecode from tools/ and sim/ scripts.
 __pycache__/
+
+# tools/gnat_llvm.py: one Alire run at a time.
+.gnat_llvm.lock

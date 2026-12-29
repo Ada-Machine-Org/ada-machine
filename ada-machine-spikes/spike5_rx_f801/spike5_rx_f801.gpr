@@ -8,7 +8,7 @@ with "../avrada_rts/avrada_rts.gpr";
 with "../avrada_rts/avr_tool_options.gpr";
 with "config/spike5_rx_f801_config.gpr";
 
---  Built by `make cross`; see spike2_avr.gpr for the runtime
+--  Built with GNAT-LLVM (make cross); see spike2_avr.gpr for the runtime
 --  wiring, which is the same.
 project Spike5_Rx_F801 is
    for Target use "avr";

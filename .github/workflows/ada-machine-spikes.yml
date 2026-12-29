@@ -64,9 +64,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Separate cache key from the host job: the cross toolchains
-      # (gnat_arm_elf, gnat_avr_elf, gnat_riscv64_elf) and runtimes are
-      # large and would bloat the host job's cache.
+      # GNAT-LLVM is a WebAssembly program, run in Node (tools/gnat_llvm.py).
+      - name: Install Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # The compiler, and the Ada runtimes it has compiled.
+      - name: Cache GNAT-LLVM
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ada-machine
+          key: gnat-llvm-${{ hashFiles('ada-machine-spikes/tools/gnat_llvm*') }}
+
+      # Separate cache key from the host job: the GNU cross toolchains
+      # (gnat_arm_elf, gnat_avr_elf, gnat_riscv64_elf; for their assembler,
+      # libgcc and C library) and runtimes are large and would bloat the host
+      # job's cache.
       - name: Cache Alire toolchains and crates
         uses: actions/cache@v6
         with:
@@ -240,7 +254,8 @@ jobs:
           if-no-files-found: error
 
   # TODO.md #15 Step 3: run the spike2_avr test-mode ELFs from the cross job
-  # in simavr against a simulated BME280 (ada-machine-spikes/sim/avr).
+  # in simavr against a simulated BME280 (ada-machine-spikes/sim/avr), and
+  # spike 5's receiver firmware against a simulated radio and transmitter.
   sim-avr:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -256,6 +271,12 @@ jobs:
         with:
           name: spike2_avr-atmega328p-testmode-elf
           path: elfs
+
+      - name: Download the spike5_rx_f801 ELF
+        uses: actions/download-artifact@v8
+        with:
+          name: spike5_rx_f801-atmega328p-elf
+          path: rx
 
       # simavr v1.7, the version nixpkgs provides for local runs
       # (sim/avr/shell.nix), built from source: Ubuntu 24.04 through 26.04
@@ -280,11 +301,14 @@ jobs:
             DESTDIR="$RUNNER_TEMP/simavr" PREFIX="$RUNNER_TEMP/simavr"
           echo "SIMAVR_PREFIX=$RUNNER_TEMP/simavr" >> "$GITHUB_ENV"
 
-      - name: Build the simavr harness
+      - name: Build the simavr harnesses
         run: make -C ada-machine-spikes/sim/avr
 
       - name: Run the four simulation cases
         run: make -C ada-machine-spikes/sim/avr run ELF_DIR="$GITHUB_WORKSPACE/elfs"
+
+      - name: Run the receiver firmware
+        run: make -C ada-machine-spikes/sim/avr run-rx RX_ELF="$GITHUB_WORKSPACE/rx/spike5_rx_f801"
 
       # Same cases with the SPIF-in-ISR and TWINT-after-STOP behaviours
       # relaxed in the model (see TODO.md #15): shows that the harness and the
