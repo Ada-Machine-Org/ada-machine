@@ -2,7 +2,7 @@
 
 Part of the [Ada Machine concept document](README.md), Draft 0.5. Section numbers are shared by all parts; the [section map](README.md#documents) says where each one is.
 
-This part says *what* the design is: the layers, the contract, the error model, the execution adapters, register bindings, runtimes, drivers, the beginner layer, the board description, cross-cutting concerns, typed I/O and the crate map. It is the text the Ada Machine Reference Manual (AMRM, §19 roadmap item 7) will be written from; until then nothing here is normative. The reasons behind it are in [RATIONALE.md](RATIONALE.md).
+This part says *what* the design is: the layers, the contract, the error model, the execution adapters, register bindings, runtimes, drivers, the beginner layer, the board wiring, cross-cutting concerns, typed I/O and the crate map. It is the text the Ada Machine Reference Manual (AMRM, §19 roadmap item 7) will be written from; until then nothing here is normative. The reasons behind it are in [RATIONALE.md](RATIONALE.md).
 
 ## 4. Architecture overview
 
@@ -33,7 +33,7 @@ flowchart TD
     L5 --> HAL
 
     HAL -. "Ada.* / System.* only" .-> RT
-    BG -. "generates wiring over" .-> HAL
+    BG -. "reads and checks the wiring over" .-> HAL
 ```
 
 The rules the graph encodes, enforced by crate manifests:
@@ -85,7 +85,7 @@ Beyond the convention packages, `<mcu>_hal` exposes its **native surface**: ever
 Conformance is checked two ways:
 
 - **At the use site** — a driver instantiation simply fails to compile against a non-conforming HAL. This is the everyday check and it is sufficient (a compile error naming the missing subprogram is a *good* error message).
-- **Mechanically, in CI of the HAL crate** — each `<mcu>_hal` includes a non-shipped `conformance.ads` that instantiates every [signature package](GLOSSARY.md#g-signature) from `machine` (§6.3) against its own packages. If it compiles, the crate conforms. This answers the "nothing machine-checks convention D" objection at zero cost to users.
+- **Mechanically, in CI of the HAL crate** — each `<mcu>_hal` instantiates every [signature package](GLOSSARY.md#g-signature) from `machine` (§6.3) against its own packages, and ships the instances so that projects use them (§13). If it compiles, the crate conforms. This answers the "nothing machine-checks convention D" objection at zero cost to users.
 
 ### 6.2 Example L2 spec (UART, shown for RP2040)
 
@@ -336,7 +336,7 @@ Busy-waits (optionally [WFI](GLOSSARY.md#g-wfi)-sleeps where the MCU HAL provide
 The [A0B](GLOSSARY.md#g-a0b) insight, ported: operations *start* a transfer and signal completion; the same async core serves non-tasking targets (main loop polls or sleeps via `Await`, which does [WFI](GLOSSARY.md#g-wfi) without tasking) and tasking targets (`Await` uses a suspension object). Unlike A0B, completion is delivered through a **generic formal procedure** (bound at instantiation), not an access-to-subprogram callback record — keeping the adapter access-free and [SPARK](GLOSSARY.md#g-spark)-compatible (§6.6). Rules:
 
 - All state is caller-provided and static — no heap, `No_Implicit_Heap_Allocations` holds; no access types.
-- **The adapter never installs interrupt handlers.** It exports `procedure On_Interrupt` (data-phase pump over L2's `Pending_Event`/`Clear_Event`); *the application* attaches it — via `Attach_Handler`, a vector-table symbol, or an RTOS ISR shim. Both attachment styles have valid uses, "so this is not something a driver author should decide" ([Grosser](https://forum.ada-lang.io/t/towards-a-hal-for-multiple-runtimes/4364)). [BSPs](GLOSSARY.md#g-bsp) or the board description (§13) may pre-wire it for convenience.
+- **The adapter never installs interrupt handlers.** It exports `procedure On_Interrupt` (data-phase pump over L2's `Pending_Event`/`Clear_Event`); *the application* attaches it — via `Attach_Handler`, a vector-table symbol, or an RTOS ISR shim. Both attachment styles have valid uses, "so this is not something a driver author should decide" ([Grosser](https://forum.ada-lang.io/t/towards-a-hal-for-multiple-runtimes/4364)). [BSPs](GLOSSARY.md#g-bsp) (§13) may pre-wire it for convenience.
 - [DMA](GLOSSARY.md#g-dma) use is an implementation detail inside `<mcu>_hal`-provided async extensions; the portable async signature stays transfer-oriented (`Start_Write`, `Start_Read`, completion with count + status).
 - On AVR, `machine_async` is available but expected to be used sparingly (completion state costs RAM); nothing forbids it.
 
@@ -375,9 +375,9 @@ generic
 package BME280 is …
 ```
 
-An application with one device per bus wires nothing and pays zero bytes — the AVR case. Whether a bus *can* safely be shared is a system question (device addresses, speed grades, voltage levels, SPI modes), so it is answered at the application or board level: the application (or the L6 description, §13) instantiates **one arbiter per bus** — D7's one-package-per-instance — and passes the same `Acquire`/`Release` to every driver on that bus. Nothing about sharing is hard-coded in a driver.
+An application with one device per bus wires nothing and pays zero bytes — the AVR case. Whether a bus *can* safely be shared is a system question (device addresses, speed grades, voltage levels, SPI modes), so it is answered at the application or board level: the application, in its `Board` package (§13), instantiates **one arbiter per bus** — D7's one-package-per-instance — and passes the same `Acquire`/`Release` to every driver on that bus. Nothing about sharing is hard-coded in a driver.
 
-**Common configuration.** Devices on one bus often need different settings, so the class packages offer a small, shared `Config` vocabulary for the *most common* settings only — `Machine.I2C.Config` (bus speed: standard/fast/fast-plus) and `Machine.SPI.Config` (mode 0–3, clock rate, bit order). `Acquire` takes the `Config` the driver needs; the arbiter re-applies it only when it differs from the active one. Anything more exotic stays native L2 configuration (D8) — the shared record is a convenience for the usual case, not a configuration abstraction. For I²C a single speed per bus is the norm, so the board description usually fixes it and `Config` merely asserts agreement; for SPI it is genuinely per-device.
+**Common configuration.** Devices on one bus often need different settings, so the class packages offer a small, shared `Config` vocabulary for the *most common* settings only — `Machine.I2C.Config` (bus speed: standard/fast/fast-plus) and `Machine.SPI.Config` (mode 0–3, clock rate, bit order). `Acquire` takes the `Config` the driver needs; the arbiter re-applies it only when it differs from the active one. Anything more exotic stays native L2 configuration (D8) — the shared record is a convenience for the usual case, not a configuration abstraction. For I²C a single speed per bus is the norm, so `Board` (§13) usually fixes it and `Config` merely asserts agreement; for SPI it is genuinely per-device.
 
 **Generalisation.** The same arbiter also serves peripherals with several interfaces (§8.6): its `Config` may select the interface within one class, so a single-interface bus is simply the degenerate case.
 
@@ -405,7 +405,7 @@ Microwire belongs in the last row: the master sends a control message (4–32 bi
 
 **Switching: two tiers, one boundary.**
 
-- **Tier A — static, the normal case.** The interface is fixed at build time; only one is instantiated and `Enable` runs once. Exclusion is *proved*, not checked: `Enable` has `Pre => not Is_Active (Any)`, each interface's data-phase operations `Pre => Is_Active (This)`, and `Disable` is a §7.1 rule 7 teardown. The L6 description declares the choice (§13).
+- **Tier A — static, the normal case.** The interface is fixed at build time; only one is instantiated and `Enable` runs once. Exclusion is *proved*, not checked: `Enable` has `Pre => not Is_Active (Any)`, each interface's data-phase operations `Pre => Is_Active (This)`, and `Disable` is a §7.1 rule 7 teardown. `Board` makes the choice by which child package it enables (§13).
 - **Tier B — dynamic, within one class.** A QSPI flash driver that needs single-line commands and quad reads, or a bus mixing Motorola and Microwire devices, switches interface per device — which is established practice: Linux's PL022 driver keeps the interface type in per-device data on a shared controller, and Embassy's `SpiDeviceWithConfig` carries per-device configuration on a shared bus. This is the §8.5 claim with an interface-selecting `Config`: `Acquire` takes the claim, waits for `Is_Idle` (with timeout), and, if the requested interface differs, runs `Disable` on the old one and `Enable (Cfg)` on the new. Contention reports `Busy` as before. No new signature is needed: the arbiter's formals are the per-interface `Enable`/`Disable`/`Is_Idle`.
 - **The boundary — cross-class switching is Tier A only.** UART ↔ SPI-master on one USART involves different drivers, status types, signatures and pins, so there is no common `Config` type an arbiter could take. An application that really needs it at runtime performs the teardown and setup itself through the native L2 calls, guarded by the preconditions above; L3 does not support it.
 
@@ -432,7 +432,7 @@ One `<mcu>_pac` crate per family (`rp2040_pac`, `atmega328p_pac`, `mpfs_pac` for
 
 1. **Own the data, never the generated code.** Vendor [SVDs](GLOSSARY.md#g-svd) are wrong in well-known ways (missing dimensioned groups, interleaved registers, blanket access attributes) — but the fix belongs in the *data*, not in hand-edits to generated Ada. Each `<mcu>_pac` repo carries the pristine vendor SVD plus a reviewed **patch overlay** (svdtools-style YAML, the proven [stm32-rs](https://github.com/stm32-rs/stm32-rs)/[svdtools](https://github.com/rust-embedded/svdtools) workflow) that yields a *curated SVD*; the Ada is regenerated from it and committed for reproducibility, but **never hand-edited**. Every would-be hand edit is by definition a bug report — against the patch set or against the generator. Regeneration thereby stays a routine, diff-reviewed event instead of a merge nightmare, and every [svd2ada](GLOSSARY.md#g-svd2ada) improvement rolls out to all PACs by re-running it.
 2. **Representation choices are codegen policy, steered by annotations — an explicit investment in svd2ada.** Grosser's catalogue (arrays instead of 32-field per-pin records; [`Volatile_Full_Access`](GLOSSARY.md#g-vfa) + explicit `Object_Size` on full-width-access buses; restructuring packed sub-word arrays to respect 32-bit write granularity; plain `Unsigned_32` views where a record hurts codegen; [SPARK](GLOSSARY.md#g-spark) volatility aspects `Async_Readers`/`Async_Writers`/`Effective_Reads`/`Effective_Writes` derived from SVD `access`/`readAction`/`modifiedWriteValues` instead of blanket `Volatile`) becomes generator capability plus per-register annotations in the patch overlay — upstreamed to svd2ada where general. Named risk: this bets on svd2ada's maintenance pace; mitigation: it is small, open source, and forkable under Alire if the bet fails (gap analysis: open question §19).
-3. **Data ownership pays four times.** The same curated SVD feeds the PAC, the runtime's private register subset (§10.1), `boardgen`'s peripheral/pin validity data (§13), *and* the debugger — probe/IDE register views consume SVD directly, so the curation that fixes the PAC also fixes what you see in the debugger. Hand-patched Ada helps exactly one of these four consumers.
+3. **Data ownership pays four times.** The same curated SVD feeds the PAC, the runtime's private register subset (§10.1), the instances and interrupts that `boardgen` checks a wiring against (§13; pin multiplexing is not in SVD and is stated in the HAL), *and* the debugger — probe/IDE register views consume SVD directly, so the curation that fixes the PAC also fixes what you see in the debugger. Hand-patched Ada helps exactly one of these four consumers.
 4. **Runtimes keep only their own registers** (damaki's actual practice): the SysTick/timer/interrupt-controller definitions a runtime needs internally stay internal to it — generated from the same curated SVD. No crate dependency between L0 and L1; rationale and duplication management in §10.1.
 5. PACs are `Preelaborate`, no subprograms beyond trivial accessors, no elaboration code.
 
@@ -452,8 +452,8 @@ The floor for the *contract* is the [light](GLOSSARY.md#g-light) profile with [`
 **PolarFire SoC** (the top of the range) is served bare-metal: [bb-runtimes](https://github.com/AdaCore/bb-runtimes) carries `polarfiresoc` and `polarfiresoc-smp` targets, so light/light-tasking/embedded profiles are available; `mpfs_pac` + `mpfs_hal` follow the same rules as any MCU. The scope features above the single-core baseline are allocated as follows, none of them touching the HAL contract:
 
 - **[SMP](GLOSSARY.md#g-smp)** is a runtime concern (Ravenscar task dispatching domains; `polarfiresoc-smp`). L2 stays per-peripheral; concurrent access control is the application's protected objects, as on one core.
-- **[AMP](GLOSSARY.md#g-amp)** is a *system composition* concern: each partition (e.g. the E51 monitor core vs. the U54 application cores, or RP2040's core1) is its own Ada Machine program with its own runtime, sharing the SoC's PACs. Inter-core channels reuse the §10.3 pattern — SPSC RAM FIFOs are core-to-core links when the consumer is another core rather than a probe. Peripheral ownership across partitions is declared in the board description (§13), making cross-core double-assignment a build-time error like any other.
-- **[MPU](GLOSSARY.md#g-mpu)/PMP and privilege levels** are runtime/board-layer concerns (stack guards, U-Mode task partitions): the runtime configures regions; the board description declares which peripheral regions a U-Mode partition may touch, so L2 code — being plain statically-bound register access — runs unprivileged wherever its MPU window allows. Nothing in the contract assumes M-Mode.
+- **[AMP](GLOSSARY.md#g-amp)** is a *system composition* concern: each partition (e.g. the E51 monitor core vs. the U54 application cores, or RP2040's core1) is its own Ada Machine program with its own runtime, sharing the SoC's PACs. Inter-core channels reuse the §10.3 pattern — SPSC RAM FIFOs are core-to-core links when the consumer is another core rather than a probe. Peripheral ownership across partitions is declared in each partition's `Board` (§13), so that `boardgen` can report an instance that two cores claim.
+- **[MPU](GLOSSARY.md#g-mpu)/PMP and privilege levels** are runtime/board-layer concerns (stack guards, U-Mode task partitions): the runtime configures regions; the board layer (§13) declares which peripheral regions a U-Mode partition may touch, so L2 code — being plain statically-bound register access — runs unprivileged wherever its MPU window allows. Nothing in the contract assumes M-Mode.
 
 > **§10.1** (the L0/L1 seam: why the runtime must not depend on the PAC) is in the Rationale: [RATIONALE.md §10.1](RATIONALE.md#101-the-l0l1-seam-why-the-runtime-must-not-depend-on-the-pac).
 
@@ -517,7 +517,7 @@ end Console_FIFO;
 - **SPSC, lock-free, non-blocking on both sides.** Single producer (the runtime), single consumer; head/tail indices are atomic/`Volatile`, buffer size a power-of-two Alire configuration variable — **and size 0 is legal, folding the whole FIFO (buffer *and* bookkeeping) out to zero RAM**, so the one design also covers the AVR floor and silent production builds with no separate `none` backend. The producer never waits: on overflow it drops and counts (`Dropped`) — a runtime must not stall the application because nobody is listening. No access types; [SPARK](GLOSSARY.md#g-spark) throughout.
 - **Probe compatibility is optional.** Where the debug toolchain supports it (typically Cortex-M / RISC-V with J-Link/OpenOCD/probe-rs), the control block can be laid out in SEGGER [RTT](GLOSSARY.md#g-rtt) format (magic string, buffer descriptors, dedicated linker section) so the probe reads it with no target cooperation. It is a convenience, **not** a requirement: on targets where RTT tooling is uncommon (AVR), the buffer is plain probe-readable / application-drained `Volatile` RAM. Either way one binary serves both workflows — probe attached during bring-up, application drain in the field.
 - **Exactly one consumer at a time.** A probe and an application drain would race on the read index; the drain mode is declared (config variable / `HAL_Info`) rather than discovered.
-- **Consumer API obeys L2 rules** (bounded time, never blocks), so it composes with every execution adapter: poll it from the main loop on a [light](GLOSSARY.md#g-light) runtime, drain on TX-ready events with `machine_async`, or dedicate a low-priority task under `machine_tasking`. `boardgen` (§13) can generate the drain wiring.
+- **Consumer API obeys L2 rules** (bounded time, never blocks), so it composes with every execution adapter: poll it from the main loop on a [light](GLOSSARY.md#g-light) runtime, drain on TX-ready events with `machine_async`, or dedicate a low-priority task under `machine_tasking`. A `<board>_bsp` (§13) can provide the drain wiring.
 - **Crash semantics are honest.** `Last_Chance_Handler` writes are non-blocking like all others; if the drain died with the application, the message still sits in RAM for a post-mortem probe read — strictly better than a hung polled-UART loop in a crashed system. Products that need guaranteed crash delivery add it at application level (e.g. LCH-triggered flush to flash), where such policy belongs. When the FIFO is compiled out (size 0), the `Last_Chance_Handler` has nowhere to record and simply parks or resets (board policy) — the honest cost of the zero-footprint setting.
 - **Input direction is symmetric and optional:** an RTT-style down-buffer gives `Get`-side data (host→target or application-fed), enabling interactive diagnostics without any runtime changes.
 
@@ -526,7 +526,7 @@ end Console_FIFO;
 1. **The runtime console is a *diagnostic* channel, not the application console.** Application text output goes through L2/L3 like any other UART traffic — `maker`'s `Print` is implemented over the board's L2 UART, never over `Ada.Text_IO`, so beginner code neither depends on runtime IO presence nor fights the runtime over a peripheral. Portable L4/application code that wants logging takes a byte-sink [signature](GLOSSARY.md#g-signature) (§14.2), not `Ada.Text_IO`.
 2. **The sink is board-layer content (§10.2), selected at crate level:** `console := fifo | semihosting | htif`, resolved at build time into the `System.Text_IO`-equivalent body; `fifo` with **size 0** is the zero-footprint option (it subsumes the old `none`). Defaults: `fifo` (probe-read) on 32-bit targets, `htif` for simulators; on **AVR and production** the `fifo` size defaults to **0**, so the console is present in the API but costs zero RAM until an application opts in with a nonzero size.
 3. **No UART driver in the runtime — ever.** The runtime's I/O register footprint is zero on every path, completing the §10.1 argument: the only hardware the runtime touches is the clock and the interrupt plumbing.
-4. **Ownership is declared, not discovered.** The chosen drain (probe vs. application, and which peripheral it uses) is stated in the board description/`HAL_Info`; `boardgen` rejects descriptions that double-assign the drain peripheral. The interleaving/double-init failure mode becomes a build-time error.
+4. **Ownership is declared, not discovered.** The chosen drain (probe vs. application, and which peripheral it uses) is stated in `Board`/`HAL_Info`; `boardgen` reports a `Board` that uses the drain peripheral a second time (§13). The interleaving/double-init failure mode is found before the program runs.
 5. **The `Last_Chance_Handler` uses the same sink** — a crash message that needs a *differently configured* channel than ordinary output is a classic bring-up trap.
 
 ## 11. Device driver crates (L4)
@@ -546,35 +546,85 @@ Per Fabien Chouteau's design in [thread 4296](https://forum.ada-lang.io/t/an-emb
 - **Implementation:** `maker_<board>` (e.g. `maker_pico`) implements the spec by instantiating `machine_blocking` over the board's `<mcu>_hal` — *not* a binary blob. Source-based keeps [SPARK](GLOSSARY.md#g-spark), inlining, and single-toolchain builds; the "users never build the HAL" goal is met by [Alire](GLOSSARY.md#g-alire) binary artifact caching and by the Hub IDE pre-building, which is where that complexity belongs.
 - The graduation path is real and visible: a `maker` user opens `maker_pico`'s source and finds ordinary instantiations of the same HAL they'll use professionally. Arduino never offered that continuity; it is the pedagogical payoff of this architecture.
 
-## 13. Board description (L6): a compile-time devicetree
+## 13. Board wiring (L6): the `Board` package
 
-Initialization is MCU-specific by design (§2, §6.1) — but *wiring a known board* is mechanical, and above the smallest targets it deserves tooling. L6 is an optional, declarative board/product description resolved **entirely at build time**, in the spirit of [Zephyr's devicetree](GLOSSARY.md#g-devicetree) and [modm's lbuild](https://modm.io) but with a crucial difference: the output is ordinary, inspectable, SPARK-checkable Ada source — no runtime structs, no macros, no reflection.
+Initialization is MCU-specific by design (§2, §6.1) — but *wiring a known board* is mechanical. L6 is the convention for it: the project's package **`Board`**, ordinary Ada that the developer writes and commits, on every target from 8 bit up. An application developer writes Ada and nothing else: there is no description file and no generation step in the build, and nothing at run time knows how the board was wired. A tool, `boardgen`, reads the same Ada, reports what a compiler cannot see, and edits `Board` on request. An earlier draft described the wiring in TOML and generated `Board` from it; why that was dropped is in [RATIONALE.md](RATIONALE.md#131-alternative-considered-a-board-description-in-toml-and-a-generator).
 
-- **Input:** a declarative file (TOML, Alire-friendly) describing the board and attached devices:
+**Who states what** — all of it in Ada:
 
-  ```toml
-  [board]            # maps to a <board>_bsp or product crate
-  mcu = "rp2040"
-  [uart0]
-  baud = 115200
-  tx = 0            # GPIO pin mux
-  rx = 1
-  [i2c0]
-  sda = 4
-  scl = 5
-  [devices.env_sensor]
-  driver = "bme280"
-  bus = "i2c0"
-  address = 0x76
+| Fact | Stated by | As |
+|---|---|---|
+| Which instances an MCU has, and that each meets its signature | `<mcu>_hal` | one package per instance (D7) that instantiates its own signature: `RP2040.I2C0.Master` |
+| Which pins a signal can use | `<mcu>_hal` | one enumeration type per signal: `RP2040.I2C0.SDA_Pin_Id` |
+| What a board calls its pins, what is on it, which UART is its debug port | `<board>_bsp` | pin names, `Clock`, `Delays`, `Report`, `Setup` |
+| What a driver needs | the driver crate | its generic formal part: each formal package names the signature it needs |
+| What a chip allows: addresses, top bus rate, SPI modes | the driver crate | declarations in the driver's spec |
+| Which devices hang on which pins | the project | `Board` |
+
+**Example** — a BME280 on I2C0 of a Raspberry Pi Pico:
+
+```ada
+with Rpi_Pico;  use Rpi_Pico;
+with Machine.Blocking.I2C, Machine.Regmap.Generic_I2C_Binding, BME280;
+
+package Board
+  with SPARK_Mode
+is
+   procedure Setup;
+
+   package I2C  is new Machine.Blocking.I2C (Port => I2C0.Master, Clock => Clock);
+   package Regs is new Machine.Regmap.Generic_I2C_Binding
+     (Bus => I2C.As_Signature, Device_Address => 16#76#);
+   package Env_Sensor is new BME280
+     (Regs => Regs.As_Device, Wait => Delays.As_Signature, Log_Event => Report);
+end Board;
+
+package body Board
+  with SPARK_Mode
+is
+   procedure Setup is
+   begin
+      Rpi_Pico.Setup;
+      I2C0.Enable ((Baud_Hz => 400_000, SDA_Pin => GP4, SCL_Pin => GP5));
+   end Setup;
+end Board;
+```
+
+- **`Board` is short because the providers wrote the part that repeats.** Each `<mcu>_hal` instantiates the §6.3 signatures against its own packages and ships the instances (`I2C0.Master`, `UART0.Port`, `Clock.Signature`). That instance is the conformance check of §6.1 and the thing a project uses, so no project repeats it. The `<board>_bsp` adds what is true of the board whatever is attached: its pin names, `Delays`, and `Report` over its debug UART.
+- **A pin that cannot carry a signal does not compile.** The HAL declares one enumeration type per signal, with the pin numbers as its representation, and `Enable` takes that type:
+
+  ```ada
+  type SDA_Pin_Id is (GPIO0, GPIO4, GPIO8, GPIO12, GPIO16, GPIO20, GPIO24, GPIO28);
+  for SDA_Pin_Id use (GPIO0 => 0, GPIO4 => 4, GPIO8 => 8, GPIO12 => 12,
+                      GPIO16 => 16, GPIO20 => 20, GPIO24 => 24, GPIO28 => 28);
   ```
 
-- **Output:** a generated Ada package (`Board`) containing the L2 `Enable`/`Configure` calls in correct order, the [signature](GLOSSARY.md#g-signature) instantiations, and the driver instantiations (`Board.Env_Sensor` ready to use) — plus optionally pre-wired `On_Interrupt` attachments for `machine_async` users. Precedent for gpr-metadata-driven generation: [startup_gen](https://github.com/AdaCore/startup-gen).
-- **A tool crate (`boardgen`), not a library:** it runs before compilation (Alire pre-build action or explicit invocation); its output is committed or generated into the build tree. Nothing at runtime knows a devicetree existed. Generation-not-ifdef is the proven approach for covering hardware diversity ([svd2rust](https://docs.rust-embedded.org/book/design-patterns/hal/gpio.html), modm-devices).
-- **Interface selection is declared here:** a peripheral that supports several interfaces takes an `interface =` key (`[usart0] interface = "uart"`); the generator checks that the pins the interface needs (RTS/CTS, IO2/IO3) are mapped and instantiates the matching §6.3 signatures — only one interface per instance unless a Tier B arbiter (§8.6) is requested.
-- **Bus sharing is declared here:** when a `[devices.*]` entry names a bus that already has another device, the file must say `shared = true` on the bus, and the generator then instantiates one §8.5 arbiter and wires its `Acquire`/`Release` into every driver on that bus; without it, a second device on the bus is a generation-time error rather than a silent interleaving hazard.
-- **Validation at generation time:** pin-mux conflicts, wrong bus assignments, address clashes are reported by the generator with board-schematic vocabulary — errors caught before the compiler runs, in terms a hardware person understands.
-- **Scope:** 32-bit-class targets and up. Not offered for AVR: an ATmega program wires two or three instantiations by hand (§6.3) and gains nothing from a generator; keeping AVR out preserves the "no machinery below the floor" rule.
-- **Relation to L5:** `maker_<board>` crates are natural consumers — a `maker` board port can be largely `boardgen` output.
+  The board crate gives each header pin one name, declared once for every use the pin has:
+
+  ```ada
+  function GP4 return RP2040.Pin_Id is (4);
+  function GP4 return I2C0.SDA_Pin_Id renames I2C0.GPIO4;
+  ```
+
+  `SDA_Pin => GP4` then resolves by the type that `Enable` expects. `SDA_Pin => GP6` has no such declaration and is an error, with any compiler and any switches.
+- **The portable part.** Code outside `Board` uses only names that every variant of `Board` declares: `Setup`, `Delays`, `Report`, and one package per device (`Env_Sensor`). A project that supports several targets has one variant of `Board` for each; everything else is the same source. Which names are fixed is settled with [#46](https://github.com/Ada-Machine-Org/ada-machine/issues/46).
+- **`Setup` configures; it does not start devices.** It makes the calls that cannot fail (`Enable`, pin functions) in the right order. A device's `Initialize (Status)` stays with the application, which owns the status (§7.1 rule 3).
+- **What `boardgen` checks.** A compiler sees one declaration at a time; these faults lie between declarations:
+  - a pin or an instance used twice;
+  - two devices at one address on a bus, an address the chip does not have, a bus rate above what a device on that bus allows;
+  - a second device on a bus without the §8.5 arbiter. The developer instantiates the arbiter and passes its `Acquire`/`Release` to every driver on the bus; the tool reports where that is missing;
+  - more than one interface of an instance enabled without a Tier B arbiter (§8.6). Which interface is used follows from which child package `Setup` enables;
+  - the drain peripheral of the console used a second time (§10.3);
+  - variants of `Board` that do not declare the same portable names.
+
+  It reports them in the words of the schematic: the board's names for pins, the project's names for devices.
+- **What `boardgen` writes.** On request it inserts or changes declarations in `Board`: to add a device it offers the pins that are free and fit, and writes the instantiations. The result is source that the developer owns. There is no generated file and no marker in the source.
+- **Form of the tool.** A library: source text in, diagnostics with positions out. A command line and an IDE are two fronts of it; the library has to run inside a browser as well. It reads Ada, and only what wiring consists of: declarations in the specs of the HAL, the board crate and the drivers, generic formal parts, and the instantiations and `Enable` calls of `Board`.
+- **What is not Ada.** SVD yields the instances and interrupts, as it does for the PAC (§9). It carries no pin multiplexing, so the pin types are written in the HAL, or generated into it from a vendor's other data where that exists. What a tool chain has to know about a board (target, linker script, upload protocol, USB identifiers) is not wiring and not part of `Board`; where it is published is open ([#45](https://github.com/Ada-Machine-Org/ada-machine/issues/45)).
+- **Scope:** every target, AVR included. L6 adds nothing on the target, and the `Board` of an Arduino Uno has the same shape as the one above.
+- **Relation to L5:** a `maker_<board>` crate builds on the `<board>_bsp`.
+
+**Tried, and not yet.** Tried with GNAT 15.2 for the host, semantic check only, against the spike crates: the example compiles once the HAL ships its signature instances and the pin types, and a pin that cannot carry the signal is an error. Not tried: GNAT 16 and GNAT-LLVM, the code generated for AVR, and proof of a HAL spec that holds its own signature instance.
 
 ## 14. Cross-cutting concerns
 
@@ -604,7 +654,7 @@ The main event, and where the pattern needs the most discipline:
 
 - **Levels and static thresholds.** `type Level is (Error, Warning, Info, Debug, Trace)` in `machine`; the enabled threshold is an Alire configuration variable rendered as a static constant. `if L <= Enabled_Level then …` against a static constant folds at compile time — disabled log statements vanish from the binary, which is the 8-bit requirement and also the release-build requirement.
 - **Deferred formatting — the [defmt](GLOSSARY.md#g-defmt) lesson.** L2–L4 code never formats strings. A log statement emits a discrete `Event_Id` plus scalar arguments; rendering to text happens on the host. This keeps format strings out of flash, keeps log calls bounded-time (callable from ISR pumps), and keeps SPARK happy (no secondary stack, no `'Image` machinery). Without Rust's proc macros, event IDs are ordinary enumerations declared per crate; a `boardgen`-style helper can harvest them into a host-side rendering table (open question §19). Human-readable `Put_Line`-style convenience remains available *at application level* over the byte sink — it is an application luxury, not a library facility.
-- **Transport reuse.** A log sink is just the §10.3 diagnostic channel wearing a different hat: the runtime's non-blocking FIFO by default on 32-bit targets — read by a probe, or drained to any I/O peripheral by application/`boardgen` code — and `null` in production. One sink, three producers (`Ada.Text_IO` diagnostics, `Last_Chance_Handler`, logging), any transport: that is itself the homogeneity the ecosystem lacks.
+- **Transport reuse.** A log sink is just the §10.3 diagnostic channel wearing a different hat: the runtime's non-blocking FIFO by default on 32-bit targets — read by a probe, or drained to any I/O peripheral by application or board-crate code — and `null` in production. One sink, three producers (`Ada.Text_IO` diagnostics, `Last_Chance_Handler`, logging), any transport: that is itself the homogeneity the ecosystem lacks.
 - **What libraries may log:** state transitions, error paths, recovery actions. Never per-byte data phases (bandwidth and timing poison), never in L2 (L2 primitives are 4–8 instructions; logging belongs to the layers that have decisions to report).
 
 ### 14.3 Fault reporting
@@ -762,13 +812,13 @@ Vendors do not ship SVD for external chips, so these descriptions will be commun
 | `machine_classes` | opt | tagged wrappers | `machine` |
 | `<mcu>_pac` | L1 | curated register bindings | — |
 | `<mcu>_hal` | L2 | convention packages + native full-feature surface + CI conformance unit | `machine`, `<mcu>_pac` |
-| `<board>_bsp` | L2+ | pin names, board init, pre-wired instantiations | `<mcu>_hal` |
+| `<board>_bsp` | L2+ | pin names for every use of a pin, board init, `Clock`/`Delays`/`Report` ready to use (§13) | `machine`, `machine_blocking`, `<mcu>_hal` |
 | `machine_<device>` | L4 | portable device drivers | `machine` |
 | `machine_typed_io` | L4 | flat record codecs (§15.2) | `machine` |
 | `machine_regmap` | L4 | typed remote-register access over buses (§15.4) | `machine` |
 | `machine_streams` | opt | `Root_Stream_Type` over byte sinks (§15.3, non-SPARK, embedded profile) | `machine` |
 | `maker`, `maker_<board>` | L5 | beginner API + board impls | `machine`, `machine_blocking`, `<mcu>_hal` |
-| `boardgen` | L6 | board-description → Ada generator (tool) | — (its *output* uses L2–L4) |
+| `boardgen` | L6 | reads a project's `Board` and the specs it uses, checks the wiring, edits `Board` on request (tool, §13) | — (it reads L2–L4, and links none of it) |
 | `light_*` / `embedded_*` / `avrada_rts` | L0 | runtimes (existing ecosystem) | — |
 
 **Namespace reservation.** Several platform crates contribute child units to the root package `Machine`: the spec crate owns every *contract* unit (the class packages, the `Machine.<Exec>` roots and their `Generic_*` signatures), while adapter crates own the *implementation* children (`machine_blocking` provides `Machine.Blocking.I2C`/`.UART`/`.Delays`, `machine_classes` provides `Machine.Classes`, and so on — cross-crate children of one root are established practice, cf. GNATCOLL). That privilege is *reserved*: only crates defined by the AMRM (§19 roadmap item 7) may declare children of `Machine`, exactly as `Ada.*` is reserved to the language. Third-party code — device drivers above all — uses its own root units: the crate may be *named* `bme280` for registry discoverability, but its library unit is `BME280`, never `Machine.BME280`. This keeps the `Machine` namespace a readable table of contents of the standard, and name clashes structurally impossible.

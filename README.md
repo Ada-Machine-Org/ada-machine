@@ -57,7 +57,8 @@ The design documents are maintained on `main` only. `RTS.md` and `RTS-GUIDE.md` 
 | 10.1 | The L0/L1 seam: why the runtime must not depend on the PAC | [RATIONALE.md](RATIONALE.md#101-the-l0l1-seam-why-the-runtime-must-not-depend-on-the-pac) |
 | 11 | Device driver crates (L4) | [ARCHITECTURE.md](ARCHITECTURE.md#11-device-driver-crates-l4) |
 | 12 | The beginner layer (L5): `maker` | [ARCHITECTURE.md](ARCHITECTURE.md#12-the-beginner-layer-l5-maker) |
-| 13 | Board description (L6): a compile-time devicetree | [ARCHITECTURE.md](ARCHITECTURE.md#13-board-description-l6-a-compile-time-devicetree) |
+| 13 | Board wiring (L6): the `Board` package | [ARCHITECTURE.md](ARCHITECTURE.md#13-board-wiring-l6-the-board-package) |
+| 13.1 | Alternative considered: a board description in TOML and a generator | [RATIONALE.md](RATIONALE.md#131-alternative-considered-a-board-description-in-toml-and-a-generator) |
 | 14 | Cross-cutting concerns | [ARCHITECTURE.md](ARCHITECTURE.md#14-cross-cutting-concerns) |
 | 15 | Typed I/O: records on the wire | [ARCHITECTURE.md](ARCHITECTURE.md#15-typed-io-records-on-the-wire) |
 | 15.1 | Why `'Read`/`'Write` cannot be the core mechanism | [RATIONALE.md](RATIONALE.md#151-why-readwrite-cannot-be-the-core-mechanism) |
@@ -82,7 +83,7 @@ Ada Machine is a layered hardware abstraction architecture for embedded Ada, des
 2. **The core API never blocks.** Every hardware-access operation either completes in bounded short time or returns immediately with status. Blocking, interrupt/[DMA](GLOSSARY.md#g-dma)-driven, and tasking behavior are *adapters* layered on top, each compiled only when the runtime profile supports it.
 3. **Register access lives in per-MCU [PAC](GLOSSARY.md#g-pac) crates** — generated from [SVD](GLOSSARY.md#g-svd), then hand-curated — separate from both the runtime and the HAL implementation.
 4. **[SPARK](GLOSSARY.md#g-spark) is mandatory, 8-bit viability is mandatory.** Every core crate carries `SPARK_Mode` specs and must pass [GNATprove](GLOSSARY.md#g-gnatprove) flow analysis; any construct GNATprove rejects, or that costs RAM on an ATtiny (512 B), is excluded from the core contract. Non-provable conveniences are quarantined in one clearly marked optional crate.
-5. **Initialization stays MCU-specific.** The contract abstracts only the data phase; configuration is native. On 32-bit-class targets, an optional *compile-time board description* (devicetree-like, resolved entirely at build time into ordinary Ada — §13) generates the wiring; it is a generator, never a runtime mechanism, and not offered for AVR.
+5. **Initialization stays MCU-specific.** The contract abstracts only the data phase; configuration is native. Wiring a board is a short Ada package, `Board`, which the developer writes from pieces that the HAL, the board crate and the drivers provide (§13). A tool reads it and checks what a compiler cannot see; nothing of it exists at run time, and it is the same on AVR.
 6. **Beginner ergonomics are a separate layer** (`maker`), an Arduino-API clone where pins are integers — never a constraint on the HAL itself.
 
 This resolves the tension identified in the forum threads ([4364](https://forum.ada-lang.io/t/towards-a-hal-for-multiple-runtimes/4364), [4296](https://forum.ada-lang.io/t/an-embedded-ecosystem-for-beginners/4296)): the [ADL](GLOSSARY.md#g-adl)'s tagged-interface [`hal` crate](GLOSSARY.md#g-halcrate) works well on Cortex-M with the [light runtime](GLOSSARY.md#g-light) but is not SPARK-provable, effectively unusable on AVR, and forces one synchronous API onto runtimes with different capabilities. Ada Machine instead follows the path Rust's [embedded-hal](GLOSSARY.md#g-eh) 1.0 validated — a tiny, stable, dependency-light contract with per-MCU implementations and execution-model variants in separate crates — translated into Ada's compile-time idioms.
@@ -91,7 +92,7 @@ This resolves the tension identified in the forum threads ([4364](https://forum.
 
 | Layer | Role | Ships as |
 |---|---|---|
-| L6 | board description — compile-time wiring generator (optional) | `boardgen` |
+| L6 | board wiring — the project's `Board` package, and the tool that checks it | `<board>_bsp`, `boardgen` |
 | L5 | `maker` — Arduino-like beginner API | `maker_<board>` |
 | L4 | portable device drivers | one crate per device |
 | L3 | execution adapters — blocking / async / tasking | `machine_blocking` · `_async` · `_tasking` |
@@ -110,7 +111,7 @@ This resolves the tension identified in the forum threads ([4364](https://forum.
 - [SPARK](GLOSSARY.md#g-spark) as a hard requirement: all specs in `machine`, PACs, L2 HALs, adapters and portable drivers are `SPARK_Mode`; the contract must never force a user program out of SPARK (see §6.6).
 - Zero-cost on the smallest targets: a GPIO toggle through the HAL must compile to the same instructions as direct register access (`sbi`/`cbi` on AVR, single `str` on Cortex-M).
 - Honest abstraction: standardize only what is actually common (data-phase operations); leave configuration MCU-specific, because "the abstraction is leaky by design" ([Grosser, thread 4364](https://forum.ada-lang.io/t/towards-a-hal-for-multiple-runtimes/4364)) — no two MCUs configure an I2C peripheral the same way.
-- **Declarative, compile-time board/device configuration** as an optional top layer for 32-bit-class targets: a [devicetree](GLOSSARY.md#g-devicetree)-like description resolved entirely at build time into ordinary Ada instantiations and init calls (§13). Explicitly not offered for AVR-class targets.
+- **Board and device wiring in Ada, resolved at compile time**, on every target: the project's `Board` package holds the instantiations and init calls, a wrong pin does not compile, and a tool checks what lies between declarations (§13). What a [devicetree](GLOSSARY.md#g-devicetree) describes in a language of its own is ordinary source here.
 
 **Non-goals**
 
