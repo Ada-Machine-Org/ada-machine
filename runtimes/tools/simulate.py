@@ -11,11 +11,14 @@ The table [simulator] of families/<family>.toml says how to run an image:
     machine   argument of -M; for Renode a file of tools/renode/, without .repl
     args      more arguments; {elf} is the image. Default: -kernel {elf}
     pointer   bytes of an address, default 4
+    chip, mhz for run_rp2: "rp2040" or "rp2350", and clk_sys without a setting
     only      settings for which the simulator is true to the chip, for example
               { Device = ["stm32f405", "stm32f407"] }; else the test is skipped
 """
+import json
 import os
 import re
+import shutil
 import socket
 import struct
 import subprocess
@@ -211,3 +214,34 @@ def run_qemu(elf, simulator, settings, spec, timeout):
         process.terminate()
         process.wait()
     return {'console': text.replace('\r', ''), 'simulator': os.path.basename(cmd[0]) + ' ' + simulator['machine']}
+
+
+def run_rp2(elf, simulator, settings, spec, timeout):
+    """rp2040js or rp2350js; "npm ci --ignore-scripts" in tools/rp2sim gets them"""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rp2sim')
+    packages = os.environ.get('RTS_RP2JS', f'{here}/node_modules')
+    chip = simulator['chip']
+    if not shutil.which('node') or not os.path.isdir(f'{packages}/{chip}js'):
+        return {'skip': f'node or {chip}js is missing: see tools/rp2sim'}
+    end = spec.get('end', r'^(DONE|FAILED)')
+    try:     # "timeout" is simulated time, which may pass faster or slower
+        r = subprocess.run(['node', f'{here}/run.cjs', packages, chip, elf, str(timeout), end,
+                            str(settings['XOSC_Hz'] / 1e6)], capture_output=True, text=True, timeout=90)
+    except subprocess.TimeoutExpired:
+        return {'console': 'FAILED simulator: no end after 90 s', 'simulator': f'{chip}js'}
+    with open(f'{elf[:-4]}.simulator.log', 'w') as f:
+        f.write(r.stdout + r.stderr)
+    if r.returncode:
+        return {'console': f'FAILED simulator\n{r.stderr}', 'simulator': f'{chip}js'}
+    result = json.loads(r.stdout)
+    text, clocks = result['console'], result['clocks']
+    wanted = {'sys': settings['SYSCLK_MHz'] or simulator['mhz'], 'timer': 1, 'usb': 48, 'adc': 48}
+    wanted['peri'] = wanted['sys']
+    problems = [f'clk_{k} is {clocks[k]} MHz, not {v}' for k, v in wanted.items()
+                if abs(clocks[k] - v) > 1e-6]
+    problems += result['errors'] + ([result['stopped']] if result['stopped'] else [])
+    if 'DONE' not in text:
+        text += f'\n[stopped at {result["pc"]} after {result["nanos"] / 1e6} ms]\n'
+    if problems:
+        text += '\n' + ''.join(f'FAILED simulator: {x}\n' for x in problems)
+    return {'console': text, 'simulator': f'{chip}js, clk_sys {clocks["sys"]} MHz'}
