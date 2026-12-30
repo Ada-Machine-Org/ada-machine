@@ -410,7 +410,11 @@ abstract project Target_Options is
         t += self.gen_mcu(triple)
         t += '''   Section_Switches := ("-ffunction-sections", "-fdata-sections");
 '''
-        t += f'''   Ada_Switches := Target_Ada & Section_Switches;
+        properties = ''
+        if 'target_properties' in a:
+            self.write('ada_target_properties', open(f'{ROOT}/families/{a["target_properties"]}').read())
+            properties = '\n     & ("-gnateT=" & Project\'Project_Dir & "ada_target_properties")'
+        t += f'''   Ada_Switches := Target_Ada & Section_Switches{properties};
    C_Switches   := Target_C & Section_Switches & ("-ffreestanding");
 
    Optimize := ("{opt}", "-g");
