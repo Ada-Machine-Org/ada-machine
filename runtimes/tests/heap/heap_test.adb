@@ -57,7 +57,7 @@ procedure Heap_Test is
             Items (Which) := new Bytes'(1 .. Random (200) => Unsigned_8 (Which));
             Aligned := Aligned
               and then To_Integer (Items (Which).all'Address)
-                         mod Integer'Alignment = 0;
+                         mod Standard'Maximum_Alignment = 0;
          end if;
       end loop;
       for Item of Items loop

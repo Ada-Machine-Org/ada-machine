@@ -11,7 +11,7 @@ The three profiles, so that there is something to test a runtime against. Where 
 | Console | `Ada.Text_IO` writes to a buffer in memory (`Console_FIFO`), never to a peripheral, and never waits. What does not fit is counted in `Dropped`. With `Console_Size = 0` nothing of it is in the program. | `console` |
 | Last chance handler | Writes name or place of the exception and the message to the console, disables interrupts, then stops the processor; or restarts it with `Restart_On_Fault = true`. An application can export its own `__gnat_last_chance_handler`. | `last_chance`, `own_last_chance` |
 | Processor fault | One line on the console with the number, the program counter and the status registers, then as the last chance handler. | `overflow_main` (Armv8-M) |
-| Stack of the main program | `Main_Stack_Size` bytes at the start of the memory, so an overflow leaves the memory where the chip has nothing below, and does not change data. With Armv8-M the processor checks the limit. | `overflow_main` |
+| Stack of the main program | `Main_Stack_Size` bytes at the start of the memory, so an overflow leaves the memory where the chip has nothing below, and does not change data. With tasking the stack of the interrupts lies in between: a longer overflow is detected, a short one spoils an interrupt that comes at that time. With Armv8-M the processor checks the limit. | `overflow_main` |
 | Secondary stack | `Secondary_Stack_Size` bytes for each task, static. Too small a one raises `Storage_Error`. | `console` |
 | Heap | What is left of the memory. `Heap_Reserve` bytes must be left, else the program does not link. In `light` and `light_tasking`, `Unchecked_Deallocation` frees nothing. | `console` (alloc.), `heap` and `heap_error` (`embedded`) |
 | Atomic objects | `System.Atomic_Operations` and `Atomic` up to the size of a word. | `atomics`, `atomics_c` |
@@ -36,10 +36,10 @@ The three profiles, so that there is something to test a runtime against. Where 
 | Tasks | At library level, static, never end. Priorities `System.Priority`; a higher one preempts at once. | `tasking` |
 | Stack of a task | `Default_Task_Stack_Size` or `Storage_Size`. An overflow is detected on Armv8-M only; elsewhere it changes the memory below. | `overflow_task` |
 | Protected objects | Ceiling locking: a call raises the priority to the ceiling. A caller above the ceiling is an error that raises `Program_Error`. Several entries, barriers of components, literals and comparisons (`Pure_Barriers`), queues in the order of arrival. | `jorvik`, `ceiling` |
-| Timing events | The handler runs in the interrupt of the kernel timer, not early. | `jorvik` |
+| Timing events | The handler runs in the interrupt of the kernel timer, not early, and not while a protected action of its object goes on. An exception that leaves the handler has no effect in `embedded`; in the other profiles it ends the program. | `jorvik`, `event_ceiling`, `interrupt_raise` |
 | Suspension objects | `Ada.Synchronous_Task_Control` | `tasking` |
 | Time | `Ada.Real_Time.Clock` never goes back and does not wrap within centuries. `delay until` never ends early, and at most one tick late if no other task runs: a tick is 1 ms where the kernel uses SysTick, else that of the timer. | `tasking` |
-| Interrupts | `Attach_Handler` on a protected procedure; `Interrupt_Priority` gives the priority in the interrupt controller, so handlers nest where it has several levels. Armv6-M masks all interrupts at once: no nesting. All handlers share `Interrupt_Stack_Size` bytes. | `tasking` (one handler, no nesting) |
+| Interrupts | `Attach_Handler` on a protected procedure; `Interrupt_Priority` gives the priority in the interrupt controller, so handlers nest where it has several levels. Armv6-M masks all interrupts at once: no nesting. All handlers share `Interrupt_Stack_Size` bytes. A function that returns a `String` or the like uses `Interrupt_Secondary_Stack_Size` bytes that belong to the interrupts. | `tasking` (one handler, no nesting) |
 | Floating point | Registers of the FPU are kept over a task switch and in handlers. | `tasking` |
 | Idle | The processor sleeps (`wfi`, `sleep`). | — |
 

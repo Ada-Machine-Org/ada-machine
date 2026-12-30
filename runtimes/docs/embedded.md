@@ -32,7 +32,9 @@ llvm-addr2line -fe program.elf 0x80004c3 0x8000527 0x8001535
 
 To let a task survive its errors, put a handler with `when others` around the body of its loop.
 
-An exception must not leave an interrupt handler or a subprogram that C or assembler has called: there is no frame above that could take it.
+A handler of an interrupt or of a timing event can raise and handle exceptions as well. One that leaves it has no effect, as the Ada standard asks for. The default of `Interrupt_Stack_Size` has room for one `raise` in the handlers; if handlers interrupt each other, add up.
+
+An exception must not leave a subprogram that C or assembler has called: there is no frame above that could take it.
 
 ## Heap
 

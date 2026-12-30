@@ -107,7 +107,8 @@ first = 128
 last = 1048576
 default = 2048
 
-#  Bytes for results of unknown size in interrupt handlers.
+#  Bytes for results of unknown size, such as String, in interrupt handlers;
+#  they do not use that of the interrupted task.
 [configuration.variables.Interrupt_Secondary_Stack_Size]
 type = "Integer"
 first = 0

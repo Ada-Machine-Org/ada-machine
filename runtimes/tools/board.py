@@ -55,12 +55,17 @@ package body Board_LED is
 
    procedure Write (Where : Integer_Address; Mask, Value : Reg) is
       Item : Reg with Volatile, Import, Address => To_Address (Where);
+      Last : Reg with Volatile, Unreferenced;
    begin
       if Mask = Reg'Last then
          Item := Value;
       else
          Item := (Item and not Mask) or Value;
       end if;
+
+      --  A peripheral whose clock was just switched on is ready after this
+
+      Last := Item;
    end Write;
 
    procedure Initialize is

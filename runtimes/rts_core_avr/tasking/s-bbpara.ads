@@ -42,8 +42,6 @@ package System.BB.Parameters is
    Interrupt_Stack_Size : constant := Cfg.Interrupt_Stack_Size;
    --  Bytes for the one stack that all interrupts share
 
-   Interrupt_Sec_Stack_Size : constant := Cfg.Interrupt_Secondary_Stack_Size;
-
    Max_Number_Of_CPUs : constant := 1;
 
    Multiprocessor : constant Boolean := Max_Number_Of_CPUs /= 1;

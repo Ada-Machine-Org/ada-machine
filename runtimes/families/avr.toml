@@ -179,7 +179,7 @@ first = 0
 last = 4_096
 default = 32
 profiles = ["light_tasking"]
-help = "Bytes for results of unknown size in interrupt handlers."
+help = "Bytes for results of unknown size, such as String, in interrupt handlers; they do not use that of the interrupted task."
 
 [variables.CPU_Hz]
 type = "Integer"

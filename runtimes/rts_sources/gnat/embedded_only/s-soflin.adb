@@ -32,6 +32,7 @@
 --  This is a Ravenscar bare board version of this body. Tasking version of
 --  these functions are always used.
 
+with System.BB.Threads;
 with System.Tasking;
 with System.Task_Primitives.Operations;
 
@@ -54,6 +55,10 @@ package body System.Soft_Links is
 
    function Get_Current_Excep_Soft return EOA is
    begin
+      if System.BB.Threads.Thread_Self.In_Interrupt then
+         return System.Tasking.Interrupt_Data.Current_Excep'Access;
+      end if;
+
       return Self.Common.Compiler_Data.Current_Excep'Access;
    end Get_Current_Excep_Soft;
 

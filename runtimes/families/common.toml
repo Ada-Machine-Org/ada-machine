@@ -31,7 +31,7 @@ help = "Bytes for the stack of a task without the aspect Storage_Size."
 type = "Integer"
 first = 128
 last = 1_048_576
-default = 2048
+default = { light_tasking = 2048, embedded = 4096 }
 profiles = ["light_tasking", "embedded"]
 help = "Bytes for the stack that all interrupt handlers of a core share."
 
@@ -39,9 +39,9 @@ help = "Bytes for the stack that all interrupt handlers of a core share."
 type = "Integer"
 first = 0
 last = 1_048_576
-default = 128
+default = { light_tasking = 128, embedded = 512 }
 profiles = ["light_tasking", "embedded"]
-help = "Bytes for results of unknown size in interrupt handlers."
+help = "Bytes for results of unknown size, such as String, in interrupt handlers; they do not use that of the interrupted task."
 
 [variables.Console_Size]
 type = "Integer"
