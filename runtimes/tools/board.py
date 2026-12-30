@@ -13,8 +13,8 @@ boards/<board>.toml:
                     bits of the mask only; without one, use 0xFFFFFFFF.
                     width: bits of the registers (32), turns: loops of a wait
                     in the light runtime for 0.1 s
-    [image]         format: hex, bin or uf2; uf2_family; offset: address of the
-                    first byte, for bin
+    [image]         format: hex, bin or uf2; uf2_family, not for the boot ROMs
+                    of Raspberry Pi; offset: address of the first byte, for bin
     flash           text: how to write the image {image} to the board
     note            text: more about the board (optional)
 """
@@ -134,7 +134,9 @@ def uf2(elf, family):
 
 def make_image(elf, image, target):
     kind = image['format']
-    if kind == 'uf2':
+    if kind == 'uf2' and 'uf2_family' not in image:
+        subprocess.run([sys.executable, f'{HERE}/uf2.py', elf, target], check=True, stdout=subprocess.DEVNULL)
+    elif kind == 'uf2':
         open(target, 'wb').write(uf2(elf, image['uf2_family']))
     else:
         subprocess.run(['llvm-objcopy', '-O', {'hex': 'ihex', 'bin': 'binary'}[kind], elf, target], check=True)
@@ -190,8 +192,9 @@ def main():
             leaf = f'{profile}_{board["family"]}'
             for t in tests:
                 spec = gen_leaves.load(f'tests/{t}/test.toml')
-                if profile not in spec.get('profiles', gen_leaves.PROFILES) or not spec.get('common', True) \
-                        or board['family'] not in spec.get('families', [board['family']]):
+                if profile not in spec.get('profiles', gen_leaves.PROFILES) \
+                        or board['family'] not in spec.get('families', [board['family']]) \
+                        or not spec.get('common', True) or not spec.get('board', True):
                     continue
                 r = subprocess.run([sys.executable, f'{HERE}/rts.py', 'build', leaf, t, *settings,
                                     '--name', f'board-{name}-{leaf}', '--signal', f'{ROOT}/tests/signal_led',

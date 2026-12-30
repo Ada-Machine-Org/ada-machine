@@ -3,6 +3,7 @@
 main = "overflow_task"
 profiles = ["light_tasking"]
 families = ["rp2350", "test_armv8m"]
+board = false
 expect = ['^start', '^fault 00000006 .* stack overflow$']
 refuse = ['still running']
 end = 'stack overflow|still running'

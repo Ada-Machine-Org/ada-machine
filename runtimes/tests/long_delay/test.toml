@@ -4,6 +4,7 @@
 main = "long_delay"
 profiles = ["light_tasking"]
 families = ["rp2040", "rp2350"]
+board = false
 expect = ['^DONE']
 refuse = ['FAILED']
 timeout = 20_000
