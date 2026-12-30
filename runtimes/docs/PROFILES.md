@@ -13,7 +13,7 @@ The three profiles, so that there is something to test a runtime against. Where 
 | Processor fault | One line on the console with the number, the program counter and the status registers, then the processor stops or restarts. In between, an application can have [a handler of its own](#a-handler-for-faults-of-the-processor). An AVR has no faults; there it is about interrupts without a handler. | `overflow`, `overflow_main`, `faults`, `own_fault_handler*` |
 | Stack of the main program | `Main_Stack_Size` bytes at the start of the memory, so an overflow leaves the memory where the chip has nothing below, and does not change data. On the ESP32 the first 8 KB below are variables of the ROM, and an overflow into them is not noticed. With tasking the stack of the interrupts lies in between: a longer overflow is detected, a short one spoils an interrupt that comes at that time. With Armv8-M the processor checks the limit. | `overflow_main` |
 | Secondary stack | `Secondary_Stack_Size` bytes for each task, static. Too small a one raises `Storage_Error`. | `console` |
-| Heap | What is left of the memory. `Heap_Reserve` bytes must be left, else the program does not link. In `light` and `light_tasking`, `Unchecked_Deallocation` frees nothing. | `console` (alloc.), `heap` and `heap_error` (`embedded`) |
+| Heap | What is left of the memory. `Heap_Reserve` bytes must be left, else the program does not link. In `light` and `light_tasking`, `Unchecked_Deallocation` frees nothing. | `heap_light`; `heap` and `heap_error` (`embedded`) |
 | Atomic objects | `System.Atomic_Operations` and `Atomic` up to the size of a word. | `atomics`, `atomics_c` |
 
 ## Exceptions and finalization

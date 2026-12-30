@@ -67,6 +67,11 @@ package System.BB.Parameters is
    Interrupt_Stack_Size : constant := Rts_Config.Interrupt_Stack_Size;
    --  Size of each of the interrupt stacks in bytes
 
+   pragma Compile_Time_Error
+     (Interrupt_Stack_Size mod 16 /= 0,
+      "Interrupt_Stack_Size must be a multiple of 16");
+   --  The kernel takes the end of the stack as the first stack pointer
+
    ----------
    -- CPUS --
    ----------

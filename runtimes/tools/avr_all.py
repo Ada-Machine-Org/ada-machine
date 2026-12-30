@@ -3,8 +3,9 @@
 
     avr_all.py [-j N] [--keep] [--only TEST] [DEVICE...]
 
-Every device gets tests/tiny; tests/console if its memory is large enough, and
-tests/tasking if light_tasking_avr supports it.
+Every device gets tests/tiny; tests/console if its memory is large enough,
+tests/tasking if light_tasking_avr supports it, and tests/heap_light if its
+memory goes beyond 16#8000#.
 One line for each: the program and the memory used, and the result. A build
 directory has 15 MB, so it is deleted afterwards unless --keep is given.
 """
@@ -43,13 +44,16 @@ def test(device, d, keep, only):
         todo.append(('light', 'console', CONSOLE))
     if 'timers' in d:
         todo.append(('light_tasking', 'tasking', TASKING if d['ram'] < 8192 else []))
+    if d['ram_start'] + d['ram'] > 0x8000 and not mapped:
+        #  Memory on both sides of the largest Storage_Offset
+        todo += [(p, 'heap_light', ['Main_Stack_Size=200']) for p in ('light', 'light_tasking')]
     row, good = f'{device:<17} {d["arch"]:<9} {d["flash"]:>6} {d["ram"]:>5}', True
     for profile, name, settings in todo:
         if only and name != only:
             continue
         if name == 'tasking' and device in NO_TIMER5:
             settings = settings + ['Tick_Timer=timer1']
-        tag = f'all-{device}-{name}'
+        tag = f'all-{device}-{profile}-{name}'
         cmd = [sys.executable, f'{ROOT}/tools/rts.py', '--name', tag, '-j', '1', 'run',
                f'{profile}_avr', name, f'Device={device}'] + settings
         r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

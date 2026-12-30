@@ -281,8 +281,9 @@ without = ["avr_interrupt", "own_fault_handler_avr", "tiny"]
 [[variants]]
 profile = "light"
 Device = "attiny85"
-without = ["atomics", "avr_interrupt", "avr_interrupt_tca", "console", "last_chance", "numerics",
-           "own_fault_handler_avr", "own_fault_handler_tca", "own_last_chance"]
+without = ["atomics", "avr_interrupt", "avr_interrupt_tca", "console", "heap_light",
+           "last_chance", "numerics", "own_fault_handler_avr", "own_fault_handler_tca",
+           "own_last_chance"]
 
 [[variants]]
 profile = "light_tasking"

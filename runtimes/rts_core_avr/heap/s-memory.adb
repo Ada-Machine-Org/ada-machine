@@ -69,6 +69,10 @@ package body System.Memory is
    procedure C_Free (Ptr : System.Address);
    pragma Export (C, C_Free, "free");
 
+   function Memory_Set
+     (Target : Address; Value : Integer; Size : size_t) return Address;
+   pragma Import (C, Memory_Set, "memset");
+
    -----------
    -- Alloc --
    -----------
@@ -109,7 +113,13 @@ package body System.Memory is
 
       Interrupt_Lock.Acquire (Before);
       Res := Top;
-      Too_Large := Max_Size >= Storage_Count'(Heap_End'Address - Res);
+
+      --  Modular, since the difference may not fit in Storage_Offset: an AVR
+      --  can have memory on both sides of 16#8000#. Top is not behind the end.
+
+      Too_Large := Integer_Address (Max_Size)
+                     >= To_Integer (Heap_End'Address) - To_Integer (Res);
+
       if not Too_Large then
          Top := Res + Max_Size;
       end if;
@@ -138,8 +148,15 @@ package body System.Memory is
    function Calloc
      (N_Elem : size_t; Elem_Size : size_t) return System.Address
    is
+      Result : Address;
    begin
-      return Malloc (N_Elem * Elem_Size);
+      if Elem_Size /= 0 and then N_Elem > size_t'Last / Elem_Size then
+         raise Storage_Error;
+      end if;
+
+      Result := Malloc (N_Elem * Elem_Size);
+
+      return Memory_Set (Result, 0, N_Elem * Elem_Size);
    end Calloc;
 
    ----------

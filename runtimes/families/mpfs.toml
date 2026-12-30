@@ -174,3 +174,8 @@ Memory = "ddr"
 Boot_Role = "secondary"
 Restart_On_Fault = true
 message = "a program that a boot loader has started"
+
+[[refused]]
+Interrupt_Stack_Size = 8200
+profile = "light_tasking"
+message = "Interrupt_Stack_Size must be a multiple of 16"
