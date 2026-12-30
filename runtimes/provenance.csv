@@ -1132,3 +1132,4 @@ rts_unwind/libunwind/src/dwarf2.h,verbatim,llvm/llvm-project,2078da43e25a4623cab
 rts_unwind/libunwind/src/libunwind.cpp,modified,llvm/llvm-project,2078da43e25a4623cab2d0d60decddf709aaea28,libunwind/src/libunwind.cpp,cf39ec5f7dbdf9b6485cccb804f5104f3b3a83d1,Apache-2.0 WITH LLVM-exception,
 rts_unwind/libunwind/src/libunwind_ext.h,verbatim,llvm/llvm-project,2078da43e25a4623cab2d0d60decddf709aaea28,libunwind/src/libunwind_ext.h,28db43a4f6eef20dd5967f420a8d8fea552cf8c5,Apache-2.0 WITH LLVM-exception,
 rts_unwind/libunwind/src/shadow_stack_unwind.h,verbatim,llvm/llvm-project,2078da43e25a4623cab2d0d60decddf709aaea28,libunwind/src/shadow_stack_unwind.h,1f229d83171167c52e7f6460a2c3d547d2d83c27,Apache-2.0 WITH LLVM-exception,
+rts_support_teensy4/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
