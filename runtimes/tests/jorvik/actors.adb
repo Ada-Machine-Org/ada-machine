@@ -32,7 +32,7 @@ package body Actors is
    Event : Timing_Event;
 
    task type Caller (Number : Positive; Urgency : Priority)
-     with Priority => Urgency, Storage_Size => 1536;
+     with Priority => Urgency;
 
    One   : Caller (1, Priority'First + 1);
    Two   : Caller (2, Priority'First + 2);
