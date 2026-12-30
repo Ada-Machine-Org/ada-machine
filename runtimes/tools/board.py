@@ -190,7 +190,8 @@ def main():
             leaf = f'{profile}_{board["family"]}'
             for t in tests:
                 spec = gen_leaves.load(f'tests/{t}/test.toml')
-                if profile not in spec.get('profiles', gen_leaves.PROFILES) or not spec.get('common', True):
+                if profile not in spec.get('profiles', gen_leaves.PROFILES) or not spec.get('common', True) \
+                        or board['family'] not in spec.get('families', [board['family']]):
                     continue
                 r = subprocess.run([sys.executable, f'{HERE}/rts.py', 'build', leaf, t, *settings,
                                     '--name', f'board-{name}-{leaf}', '--signal', f'{ROOT}/tests/signal_led',
