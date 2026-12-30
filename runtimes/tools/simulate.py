@@ -29,6 +29,10 @@ and only for Renode:
     models    a C# file of tools/renode/ with peripherals of our own. A line
               "MODEL ERROR" in the log means that the program did what the chip
               does not allow; the test then fails.
+    memory_start  of a Cortex-M: an access to the 2 KB below is a fault. The
+              chip answers it with a bus error, Renode only logs it; so the
+              MPU of the simulator forbids it. That tests the fault handler,
+              not the bus of the chip.
     commands  for the monitor, after the image has been loaded
     final     for the monitor, at the end: command = regular expression that
               the answer has to match; {NAME} stands for the value of a setting
@@ -238,6 +242,21 @@ def write_log(process, path):
                 break
 
 
+def forbid_below(simulator):
+    """Commands that set up the MPU for the key memory_start"""
+    if 'memory_start' not in simulator:
+        return []
+    #  Region 0 allows the first 512 MB, where some chips have a part of their RAM
+    #  and Renode expects only flash; region 1 allows the registers of the
+    #  processor, region 2 forbids the 2 KB. All else as without an MPU.
+    regions = [(0, 0x03000039), (0xE0000000, 0x13000027), (simulator['memory_start'] - 0x800, 0x10000015)]
+    values = []
+    for number, (base, attributes) in enumerate(regions):
+        values += [(0xE000ED98, number), (0xE000ED9C, base), (0xE000EDA0, attributes)]
+    values.append((0xE000ED94, 5))
+    return [f'sysbus WriteDoubleWord {address:#x} {value:#x}' for address, value in values]
+
+
 def run_renode(elf, simulator, settings, spec, timeout):
     """timeout is in seconds of the simulated chip"""
     with socket.socket() as s:
@@ -255,7 +274,8 @@ def run_renode(elf, simulator, settings, spec, timeout):
         if 'models' in simulator:
             renode.command(f'include @{os.path.dirname(machine)}/{simulator["models"]}')
         for c in ('mach create "chip"', f'machine LoadPlatformDescription @{machine}',
-                  f'sysbus LoadELF @{elf}', *simulator.get('commands', [])):
+                  f'sysbus LoadELF @{elf}', *forbid_below(simulator),
+                  *simulator.get('commands', [])):
             renode.command(c)
         console = Console(renode.memory, symbol(elf, '_SEGGER_RTT'))
         renode.command('emulation SetAdvanceImmediately true')    # not in real time
