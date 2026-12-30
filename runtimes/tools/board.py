@@ -24,7 +24,6 @@ boards/<board>.toml:
 """
 import argparse
 import os
-import re
 import struct
 import subprocess
 import sys
@@ -98,13 +97,9 @@ def led_sources(board, led, folder):
         on=write(led['on'], 9), off=write(led['off'], 9)))
 
 
-def check_list(test, spec):
-    """The names of the checks in the order of the source text"""
-    folder = f'{ROOT}/tests/{test}'
-    files = sorted((f for f in os.listdir(folder) if f.endswith('.adb')),
-                   key=lambda f: (f != spec['main'] + '.adb', f))
-    text = '\n'.join(re.sub(r'--.*', '', open(f'{folder}/{f}').read()) for f in files)
-    names = re.findall(r'\bCheck\s*\((?:[^;"]|"(?=[^"]*"[^;]*"))*"([^"]*)"\s*\)\s*;', text)
+def check_list(test):
+    """The names of the checks in their order; tools/rts.py keeps the file right"""
+    names = open(f'{ROOT}/tests/{test}/checks.txt').read().splitlines()
     return f'### Checks of {test}\n\n' + '\n'.join(f'{n}. {x}' for n, x in enumerate(names, 1)) + '\n'
 
 
@@ -202,7 +197,7 @@ def main():
         target = f'{args.out}/{name}'
         os.makedirs(target, exist_ok=True)
         shared = [f'{k}={v}' for k, v in board.get('settings', {}).items()]
-        images, used = [], {}
+        images, used = [], set()
         for profile in board['profiles']:
             leaf = f'{profile}_{board["family"]}'
             led = f'{rts.OUT}/board_led/{name}-{profile}'
@@ -227,13 +222,13 @@ def main():
                 image = f'{base}.{board["image"]["format"]}'
                 make_image(elf, board['image'], image)
                 open(f'{base}.elf', 'wb').write(open(elf, 'rb').read())
-                used[t] = spec
+                used.add(t)
                 images.append(os.path.basename(image))
         note = board.get('note', '').strip()
         open(f'{target}/README.md', 'w').write(SHEET.format(
             title=board['title'], note=note + '\n\n' if note else '', images=', '.join(f'`{i}`' for i in images),
             settings=', '.join(f'`{s}`' for s in shared) or 'the defaults', flash=board['flash'].strip(),
-            rows='\n'.join(f'| `{i}` | | |' for i in images), checks='\n'.join(check_list(t, x) for t, x in sorted(used.items()))))
+            rows='\n'.join(f'| `{i}` | | |' for i in images), checks='\n'.join(check_list(t) for t in sorted(used))))
         print(name, len(images), 'images', flush=True)
 
 

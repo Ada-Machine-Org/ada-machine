@@ -1,6 +1,7 @@
 title = "ESP8266: NodeMCU, D1 mini, ESP-12E and ESP-12F"
 family = "esp8266"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
+without = ["containers"]     #  too large
 note = "The blue LED on the module, at GPIO 2."
 flash = '''
 ```bash

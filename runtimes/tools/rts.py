@@ -200,6 +200,8 @@ def main():
     p.add_argument('rest', nargs='*')
     p.add_argument('-j', '--jobs', default='4')
     p.add_argument('-v', '--verbose', action='store_true')
+    p.add_argument('--write-checks', action='store_true',
+                   help='write the names of the checks to checks.txt of the test, for the sheets of tools/board.py')
     p.add_argument('--name', help='name of the work directory; default: made of the settings')
     p.add_argument('--signal', default=f'{ROOT}/tests/signal_none', help='how a test shows its result')
     p.add_argument('--extra', help='one more source directory for the test')
@@ -273,10 +275,21 @@ def main():
     text = result['console']
     write(f'{app}/console.txt', text)
     print(text.rstrip())
+    listed = f'{folder}/checks.txt'
+    names = re.findall(r'^ok     (.*)$', text, re.M)
+    if args.write_checks:
+        write(listed, ''.join(f'{n}\n' for n in names))
     missing = [e for e in spec.get('expect', []) if not re.search(e, text, re.M)]
     refused = [e for e in spec.get('refuse', []) if re.search(e, text, re.M)]
     if missing or refused:
         sys.exit(f'FAIL {label}: missing {missing}, unwanted {refused}')
+
+    #  The LED of a board shows the number of a check. The families test_* are
+    #  no boards, and leave out what their simulator does not have.
+
+    if os.path.exists(listed) and 'result' not in spec and not family.startswith('test_') \
+            and names != open(listed).read().splitlines():
+        sys.exit(f'FAIL {label}: the checks are not those of {listed}; see --write-checks')
     print(f'PASS {label} ({result["simulator"]})')
 
 

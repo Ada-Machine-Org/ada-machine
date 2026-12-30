@@ -6,3 +6,5 @@ expect = ['^start$', '^fault 00000009 cause 00000000 pc 4[0-9a-f]{7} address [0-
 refuse = ['still running']
 end = '^fault .*\n|still running'
 timeout = 20
+#  It never reaches the code for the LED
+board = false
