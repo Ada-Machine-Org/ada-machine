@@ -3,6 +3,7 @@
 #  RISC-V processors with 64-bit floating-point registers
 main = "fpu_test"
 languages = ["Ada", "Asm_Cpp"]
+families = ["mpfs"]
 profiles = ["light_tasking", "embedded"]
 expect = ['^DONE']
 refuse = ['FAILED']

@@ -7,6 +7,7 @@ For each profile and each entry of "variants" in families/<family>.toml, the
 runtime is built and checked for completeness, and every test of tests/ that is
 meant for the profile is built and, where there is a simulator, run. Prints a
 table, and also writes it to the summary of a GitHub job.
+A variant may name tests that do not fit into its memory: "without".
 
 A test with the key "compiler_fault" is expected to fail; if it passes, that is
 an error, so that the key gets removed when the compiler is corrected.
@@ -64,6 +65,7 @@ def main():
                     spec = gen_leaves.load(f'tests/{t}/test.toml')
                     if code or profile not in spec.get('profiles', gen_leaves.PROFILES) \
                             or name in spec.get('not_for', []) \
+                            or t in variant.get('without', []) \
                             or name not in spec.get('families', [name]):
                         result[t] = ''
                         continue

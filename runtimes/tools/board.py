@@ -14,7 +14,8 @@ boards/<board>.toml:
                     width: bits of the registers (32), turns: loops of a wait
                     in the light runtime for 0.1 s
     [image]         format: hex, bin or uf2; uf2_family, not for the boot ROMs
-                    of Raspberry Pi; offset: address of the first byte, for bin
+                    of Raspberry Pi; esp: chip for tools/esp_image.py, for bin;
+                    elf: nothing but the ELF file, for a debugger
     flash           text: how to write the image {image} to the board
     note            text: more about the board (optional)
 """
@@ -134,7 +135,12 @@ def uf2(elf, family):
 
 def make_image(elf, image, target):
     kind = image['format']
-    if kind == 'uf2' and 'uf2_family' not in image:
+    if kind == 'elf':
+        return      # is copied anyway
+    if 'esp' in image:
+        subprocess.run([sys.executable, f'{HERE}/esp_image.py', '--chip', image['esp'], elf, target],
+                       check=True, stdout=subprocess.DEVNULL)
+    elif kind == 'uf2' and 'uf2_family' not in image:
         subprocess.run([sys.executable, f'{HERE}/uf2.py', elf, target], check=True, stdout=subprocess.DEVNULL)
     elif kind == 'uf2':
         open(target, 'wb').write(uf2(elf, image['uf2_family']))
@@ -193,6 +199,7 @@ def main():
             for t in tests:
                 spec = gen_leaves.load(f'tests/{t}/test.toml')
                 if profile not in spec.get('profiles', gen_leaves.PROFILES) \
+                        or board['family'] in spec.get('not_for', []) \
                         or board['family'] not in spec.get('families', [board['family']]) \
                         or not spec.get('common', True) or not spec.get('board', True):
                     continue

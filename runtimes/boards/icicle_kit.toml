@@ -1,0 +1,31 @@
+title = "Microchip PolarFire SoC Icicle Kit"
+family = "mpfs"
+profiles = ["light", "light_tasking", "embedded"]
+note = "LED 1. It is connected through the FPGA, so the kit needs the reference design of Microchip, with which it is delivered. The images run in the L2-LIM and are loaded with a debugger; they are gone after a reset."
+flash = '''
+Stop the boot loader first: hold it in its console, or set boot mode 0. Then start the OpenOCD of Microchip's SoftConsole (the debug probe is on the kit) and load the ELF file in GDB on the hart `u54_1`:
+
+```
+target extended-remote :3333
+load light_tasking-tasking.elf
+set $pc = _start
+continue
+```
+
+If the boot loader has already run, a part of the L2-LIM may be cache. Boot mode 0 avoids that.
+'''
+
+[settings]
+Memory = "lim"
+Hart = 1
+
+[led]
+init = [[0x20002084, 0x00400000, 0x00400000],
+        [0x20002088, 0x00400000, 0x00000000],
+        [0x20122040, 0xFFFFFFFF, 0x00000005]]
+on = [0x20122088, 0x00010000, 0x00010000]
+off = [0x20122088, 0x00010000, 0x00000000]
+turns = 800_000
+
+[image]
+format = "elf"
