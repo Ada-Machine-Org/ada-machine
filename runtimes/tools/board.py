@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Builds the tests as images for boards, with a sheet that says how to flash
+them and what the LED has to show.
+
+    board.py [--out DIR] [BOARD...]        default: all of boards/
+
+boards/<board>.toml:
+
+    title, family, profiles
+    [settings]      configuration variables of the runtime
+    [led]           init: register writes [address, mask, value] before the
+                    first use; on, off: one write each. A write changes the
+                    bits of the mask only; without one, use 0xFFFFFFFF.
+                    width: bits of the registers (32), turns: loops of a wait
+                    in the light runtime for 0.1 s
+    [image]         format: hex, bin or uf2; uf2_family; offset: address of the
+                    first byte, for bin
+    flash           text: how to write the image {image} to the board
+    note            text: more about the board (optional)
+"""
+import argparse
+import os
+import re
+import struct
+import subprocess
+import sys
+import tomllib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gen_leaves  # noqa: E402
+import rts  # noqa: E402
+
+ROOT = os.path.dirname(HERE)
+
+LED = '''with Interfaces; use Interfaces;
+
+--  Written by tools/board.py from boards/{board}.toml
+
+package Board_LED is
+   Turns_Per_Tenth : constant := {turns};
+   procedure Initialize;
+   procedure Set (On : Boolean);
+end Board_LED;
+'''
+LED_BODY = '''with System.Storage_Elements; use System.Storage_Elements;
+
+--  Written by tools/board.py from boards/{board}.toml
+
+package body Board_LED is
+
+   subtype Reg is Unsigned_{width};
+
+   procedure Write (Where : Integer_Address; Mask, Value : Reg) is
+      Item : Reg with Volatile, Import, Address => To_Address (Where);
+   begin
+      if Mask = Reg'Last then
+         Item := Value;
+      else
+         Item := (Item and not Mask) or Value;
+      end if;
+   end Write;
+
+   procedure Initialize is
+   begin
+{init}
+   end Initialize;
+
+   procedure Set (On : Boolean) is
+   begin
+      if On then
+{on}
+      else
+{off}
+      end if;
+   end Set;
+
+end Board_LED;
+'''
+
+
+def led_sources(board, led, folder):
+    def write(w, indent):
+        return f'{" " * indent}Write (16#{w[0]:X}#, 16#{w[1]:X}#, 16#{w[2]:X}#);'
+    rts.write(f'{folder}/board_led.ads', LED.format(board=board, turns=led['turns']))
+    rts.write(f'{folder}/board_led.adb', LED_BODY.format(
+        board=board, width=led.get('width', 32),
+        init='\n'.join(write(w, 6) for w in led['init']),
+        on=write(led['on'], 9), off=write(led['off'], 9)))
+
+
+def check_list(test, spec):
+    """The names of the checks in the order of the source text"""
+    folder = f'{ROOT}/tests/{test}'
+    files = sorted((f for f in os.listdir(folder) if f.endswith('.adb')),
+                   key=lambda f: (f != spec['main'] + '.adb', f))
+    text = '\n'.join(re.sub(r'--.*', '', open(f'{folder}/{f}').read()) for f in files)
+    names = re.findall(r'\bCheck\s*\((?:[^;"]|"(?=[^"]*"[^;]*"))*"([^"]*)"\s*\)\s*;', text)
+    return f'### Checks of {test}\n\n' + '\n'.join(f'{n}. {x}' for n, x in enumerate(names, 1)) + '\n'
+
+
+def segments(elf):
+    """[(load address, bytes)] of an ELF file, in order"""
+    d = open(elf, 'rb').read()
+    wide = d[4] == 2
+    if wide:
+        off, size, count = struct.unpack_from('<Q', d, 32)[0], *struct.unpack_from('<HH', d, 54)
+    else:
+        off, size, count = struct.unpack_from('<I', d, 28)[0], *struct.unpack_from('<HH', d, 42)
+    out = []
+    for i in range(count):
+        if wide:
+            kind, _, o, _, pa, n = struct.unpack_from('<IIQQQQ', d, off + i * size)
+        else:
+            kind, o, _, pa, n = struct.unpack_from('<IIIII', d, off + i * size)
+        if kind == 1 and n:
+            out.append((pa, d[o:o + n]))
+    return sorted(out)
+
+
+def uf2(elf, family):
+    """The image as UF2: blocks of 256 bytes, aligned, gaps filled with 0"""
+    pages = {}
+    for address, data in segments(elf):
+        for i, b in enumerate(data):
+            page = pages.setdefault((address + i) & ~255, bytearray(256))
+            page[(address + i) & 255] = b
+    out = b''
+    for n, address in enumerate(sorted(pages)):
+        head = struct.pack('<8I', 0x0A324655, 0x9E5D5157, 0x2000, address, 256, n, len(pages), family)
+        out += head + bytes(pages[address]) + bytes(220) + struct.pack('<I', 0x0AB16F30)
+    return out
+
+
+def make_image(elf, image, target):
+    kind = image['format']
+    if kind == 'uf2':
+        open(target, 'wb').write(uf2(elf, image['uf2_family']))
+    else:
+        subprocess.run(['llvm-objcopy', '-O', {'hex': 'ihex', 'bin': 'binary'}[kind], elf, target], check=True)
+
+
+SHEET = '''# {title}
+
+{note}Images: {images}. Runtime settings: {settings}.
+
+## Flash an image
+
+{flash}
+
+## What the LED has to show
+
+| LED | Meaning |
+|---|---|
+| half a second on, half a second off, for ever | all checks passed |
+| N short flashes, a pause, again | check N failed, see the list |
+| on, does not change | the program stopped in the middle |
+| off | the program did not start, or the LED is another one |
+
+In the images of `light_tasking` and `embedded` the flashes also test the clock: 60 of them take 60 seconds. In `light` they are only about right.
+
+With a debug probe the text of the test can be read from the memory (SEGGER RTT); the `.elf` files are there for that.
+
+## Please report
+
+| Image | LED | 60 flashes take |
+|---|---|---|
+{rows}
+
+{checks}'''
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--out', default=f'{rts.OUT}/boards')
+    p.add_argument('boards', nargs='*')
+    args = p.parse_args()
+    boards = args.boards or sorted(f[:-5] for f in os.listdir(f'{ROOT}/boards') if f.endswith('.toml'))
+    tests = sorted(t for t in os.listdir(f'{ROOT}/tests') if os.path.exists(f'{ROOT}/tests/{t}/test.toml'))
+    for name in boards:
+        board = gen_leaves.load(f'boards/{name}.toml')
+        led = f'{rts.OUT}/board_led/{name}'
+        led_sources(name, board['led'], led)
+        target = f'{args.out}/{name}'
+        os.makedirs(target, exist_ok=True)
+        settings = [f'{k}={v}' for k, v in board.get('settings', {}).items()]
+        images, used = [], {}
+        for profile in board['profiles']:
+            leaf = f'{profile}_{board["family"]}'
+            for t in tests:
+                spec = gen_leaves.load(f'tests/{t}/test.toml')
+                if profile not in spec.get('profiles', gen_leaves.PROFILES) or not spec.get('common', True):
+                    continue
+                r = subprocess.run([sys.executable, f'{HERE}/rts.py', 'build', leaf, t, *settings,
+                                    '--name', f'board-{name}-{leaf}', '--signal', f'{ROOT}/tests/signal_led',
+                                    '--extra', led], capture_output=True, text=True)
+                if r.returncode:
+                    sys.exit(f'{name} {leaf} {t}\n{r.stdout}{r.stderr}')
+                elf = r.stdout.splitlines()[-1]
+                base = f'{target}/{profile}-{t}'
+                image = f'{base}.{board["image"]["format"]}'
+                make_image(elf, board['image'], image)
+                open(f'{base}.elf', 'wb').write(open(elf, 'rb').read())
+                used[t] = spec
+                images.append(os.path.basename(image))
+        note = board.get('note', '').strip()
+        open(f'{target}/README.md', 'w').write(SHEET.format(
+            title=board['title'], note=note + '\n\n' if note else '', images=', '.join(f'`{i}`' for i in images),
+            settings=', '.join(f'`{s}`' for s in settings) or 'the defaults', flash=board['flash'].strip(),
+            rows='\n'.join(f'| `{i}` | | |' for i in images), checks='\n'.join(check_list(t, x) for t, x in sorted(used.items()))))
+        print(name, len(images), 'images', flush=True)
+
+
+if __name__ == '__main__':
+    main()

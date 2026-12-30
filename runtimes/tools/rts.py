@@ -179,6 +179,8 @@ def main():
     p.add_argument('-j', '--jobs', default='4')
     p.add_argument('-v', '--verbose', action='store_true')
     p.add_argument('--name', help='name of the work directory; default: made of the settings')
+    p.add_argument('--signal', default=f'{ROOT}/tests/signal_none', help='how a test shows its result')
+    p.add_argument('--extra', help='one more source directory for the test')
     p.add_argument('--timeout', type=float, default=0)
     args = p.parse_args()
     settings, words = {}, []
@@ -215,7 +217,12 @@ def main():
         if os.path.isdir(f'{folder}/{d}'):
             dirs.append(f'{folder}/{d}')
     if spec.get('common', True) and os.path.isdir(f'{ROOT}/tests/common'):
-        dirs.append(f'{ROOT}/tests/common')
+        dirs += [f'{ROOT}/tests/common', args.signal]
+        choice = f'{args.signal}/{"tasking" if tasking else "no_tasking"}'
+        if os.path.isdir(choice):
+            dirs.append(choice)
+    if args.extra:
+        dirs.append(args.extra)
     write(f'{app}/test_app.gpr', APP.format(
         withs='with "ravenscar_build.gpr";\n' if tasking else '',
         dirs=', '.join(f'"{d}"' for d in dirs), main=spec['main'],

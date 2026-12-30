@@ -133,6 +133,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  boards:
+    needs: [checks, compiler]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/gnat-llvm
+          key: gnat-llvm-${{ hashFiles('runtimes/families/compiler.toml', 'runtimes/ci/build-compiler.sh') }}
+          fail-on-cache-miss: true
+      - run: |
+          ci/fetch.sh "$FSF/$GPRBUILD" "$GPRBUILD_SHA" ~/gprbuild
+          PATH=~/gnat-llvm/bin:~/gprbuild/bin:$PATH tools/board.py --out ~/boards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boards
+          path: ~/boards
+
   prove:
     needs: [checks, compiler]
     runs-on: ubuntu-24.04
