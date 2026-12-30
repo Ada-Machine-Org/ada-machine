@@ -79,3 +79,9 @@ variants = [
   { SYSCLK_MHz = 150 },
   { SYSCLK_MHz = 96, XOSC_Hz = 10_000_000 },
 ]
+
+[heap]
+leaf = "embedded_stm32f4"
+units = ["s-heablo.adb"]
+level = 2
+variants = [ {} ]
