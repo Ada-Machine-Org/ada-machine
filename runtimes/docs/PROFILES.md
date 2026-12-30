@@ -45,7 +45,7 @@ The three profiles, so that there is something to test a runtime against. Where 
 
 In `light`, an interrupt handler is a parameterless procedure under a name that the core knows: `__irq<number>_handler` on Cortex-M.
 
-A setting without an implementation does not compile. A clock that the chip cannot make, for instance, is a `Compile_Time_Error`.
+A setting without an implementation does not compile. A clock that the chip cannot make, for instance, is a `Compile_Time_Error`. The entries `[[refused]]` in `families/` are such settings, and CI checks that they do not compile.
 
 ## Not measured yet
 

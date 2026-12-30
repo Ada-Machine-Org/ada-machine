@@ -66,3 +66,8 @@ Memory = "ram"
 [[variants]]
 Memory = "flash"
 CPU_MHz = 80
+
+#  Settings that nothing implements: they must not compile
+[[refused]]
+CPU_MHz = 100
+message = "CPU_MHz must be 40, 80 or 160"

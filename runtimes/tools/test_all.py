@@ -10,6 +10,9 @@ table, and also writes it to the summary of a GitHub job.
 
 A test with the key "compiler_fault" is expected to fail; if it passes, that is
 an error, so that the key gets removed when the compiler is corrected.
+
+Each entry of "refused" in the family file is a set of values that nothing
+implements, with the "message" of the compiler: it must not build.
 """
 import argparse
 import os
@@ -78,6 +81,15 @@ def main():
                         print(f'--- {leaf} {label} {t}\n{text}')
                 rows.append((leaf, label, result))
                 print(leaf, label, *(f'{k}:{v}' for k, v in result.items() if v), flush=True)
+        for entry in family.get('refused', []):
+            settings = [f'{k}={v}' for k, v in entry.items() if k not in ('message', 'profile')]
+            leaf = f"{entry.get('profile', family['profiles'][0])}_{name}"
+            code, text = call(f'{HERE}/rts.py', 'lib', leaf, *settings, '-j', args.jobs)
+            refused = code != 0 and entry['message'] in text
+            print(leaf, *settings, 'refused' if refused else 'NOT REFUSED', flush=True)
+            if not refused:
+                bad += 1
+                print(f'--- {leaf} {" ".join(settings)}: no "{entry["message"]}"\n{text}')
     head = ['runtime'] + tests
     table = ['| Crate | Settings | ' + ' | '.join(head) + ' |', '|---' * (len(head) + 2) + '|']
     table += [f'| {leaf} | {label} | ' + ' | '.join(r.get(h, '') for h in head) + ' |'

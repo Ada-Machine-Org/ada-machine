@@ -97,3 +97,13 @@ Boot2 = "w25q080_div4"
 SYSCLK_MHz = 133
 Boot2 = "generic_03h_div4"
 Flash_KB = 8192
+
+#  Settings that nothing implements: they must not compile
+[[refused]]
+XOSC_Hz = 12_500_000
+message = "XOSC_Hz must be a whole number of MHz"
+
+[[refused]]
+Max_CPUs = 2
+profile = "light_tasking"
+message = "uses one core only"

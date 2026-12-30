@@ -121,3 +121,17 @@ HSE_Hz = 25_000_000
 [[variants]]
 Device = "stm32f446"
 SYSCLK_MHz = 180
+
+#  Settings that nothing implements: they must not compile
+[[refused]]
+Device = "stm32f401"
+SYSCLK_MHz = 85
+message = "SYSCLK_MHz is above the limit"
+
+[[refused]]
+HSE_Hz = 8_500_000
+message = "HSE_Hz must be a whole number of MHz"
+
+[[refused]]
+HSE_Hz = 2_000_000
+message = "HSE_Hz must be 0"

@@ -83,3 +83,9 @@ SYSCLK_MHz = 0
 SYSCLK_MHz = 96
 XOSC_Hz = 10_000_000
 Flash_KB = 16384
+
+#  Settings that nothing implements: they must not compile
+[[refused]]
+Max_CPUs = 2
+profile = "light_tasking"
+message = "uses one core only"
