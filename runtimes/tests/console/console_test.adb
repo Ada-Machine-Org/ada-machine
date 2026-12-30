@@ -8,6 +8,8 @@ procedure Console_Test is
 
    function Hide (X : Integer) return Integer with No_Inline;
    function Hide (X : Integer) return Integer is (X);
+   function Hide_32 (X : Integer_32) return Integer_32 with No_Inline;
+   function Hide_32 (X : Integer_32) return Integer_32 is (X);
    function Hide_64 (X : Unsigned_64) return Unsigned_64 with No_Inline;
    function Hide_64 (X : Unsigned_64) return Unsigned_64 is (X);
    function Hide_F (X : Float) return Float with No_Inline;
@@ -39,7 +41,7 @@ begin
    Initialized := Initialized + 1;
    Checks.Check (Initialized = 16#1234_5679#, "memory can be written");
 
-   Checks.Check (Hide (1_000_007) / Hide (13) = 76_923, "division");
+   Checks.Check (Hide_32 (1_000_007) / Hide_32 (13) = 76_923, "division");
    Checks.Check (Hide (-17) mod Hide (5) = 3, "mod");
    Checks.Check (Hide (-17) rem Hide (5) = -2, "rem");
    Checks.Check

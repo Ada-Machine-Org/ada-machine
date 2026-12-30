@@ -66,7 +66,8 @@ private
    end record with Convention => C;
 
    Control : Block :=
-     (Id       => "SEGGER RTT" & (1 .. 6 => ASCII.NUL),
+     (Id       => ('S', 'E', 'G', 'G', 'E', 'R', ' ', 'R', 'T', 'T',
+                   others => ASCII.NUL),
       Max_Up   => 1,
       Max_Down => 1,
       Up       => (Name'Address, Up_Data'Address, Up_Size, 0, 0, 0),
