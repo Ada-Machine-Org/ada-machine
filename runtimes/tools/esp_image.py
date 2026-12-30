@@ -1,150 +1,206 @@
 #!/usr/bin/env python3
 """Makes the flash image of a program for a chip of Espressif.
 
-    esp_image.py --chip esp32c3 [--flash-size 4MB] [--flash-mode dio]
+    esp_image.py --chip CHIP [--flash-size 4MB] [--flash-mode dio]
                  [--flash-freq 40m] [--fill] PROGRAM.elf IMAGE.bin
 
-The image goes to the chip's boot offset (it is printed). It has two parts:
+The image is the contents of the flash from address 0, so it is written to
+address 0. It has two parts:
 
-1. What the boot ROM loads into RAM: a header, the segments of the ELF file that
-   have an address in RAM, a checksum and a SHA-256.
-2. Segments with an address in a flash window, without any header, at the offset
-   that belongs to the address: page n of a window is page n of the flash. The
-   program maps these pages itself. Part 1 has to end before them.
+1. What the boot loader in the ROM copies to the memory of the chip, at the boot
+   offset: a header, the sections of the ELF file that have an address there,
+   a checksum and, for newer chips, a SHA-256.
+2. Sections with an address in a window through which the processor sees the
+   flash. Page n of a window is page n of the flash; the program sets that up
+   itself. Part 1 has to end before them.
 
---fill makes the file as large as the flash, as simulators want it.
+The size of the flash comes from the symbol __flash_size, if the program has
+one. --fill makes the file as large as the flash; simulators want that.
 
-The header is that of ESP-IDF, components/bootloader_support/include/
-esp_app_format.h (esp_image_header_t).
+The defaults for the mode and the clock of the flash work on all boards.
 """
 import argparse
 import hashlib
 import struct
 import sys
 
-#  id       of esp_app_format.h (esp_chip_id_t)
-#  boot     where the ROM looks for the image
-#  ram      [first, last + 1) of addresses the ROM can load to
-#  windows  [first, last + 1) of flash seen through the cache; first is page 0
-CHIPS = {
-    'esp32c3': {
-        'id': 5, 'boot': 0,
-        'ram': [(0x3FC80000, 0x3FCE0000), (0x4037C000, 0x403E0000)],
-        'windows': [(0x42000000, 0x42800000), (0x3C000000, 0x3C800000)],
-        'freq': {'80m': 0xF, '40m': 0, '26m': 1, '20m': 2},
-    },
-}
-MODES = {'qio': 0, 'qout': 1, 'dio': 2, 'dout': 3}
-SIZES = {'1MB': 0, '2MB': 1, '4MB': 2, '8MB': 3, '16MB': 4}
-PAGE = 0x10000
-MAX_SEGMENTS = 16
+SHF_ALLOC, SHT_SYMTAB, SHT_NOBITS = 2, 2, 8
 
 
-def load_segments(path):
-    """-> (entry, [(address, bytes)]) of a 32-bit little-endian ELF file. The
-    sections count and not the program headers: the linker may put a gap without
-    contents and the section behind it into one segment."""
-    data = open(path, 'rb').read()
-    if data[:6] != b'\x7fELF\x01\x01':
-        sys.exit(f'{path}: not a 32-bit little-endian ELF file')
-    entry, _, shoff = struct.unpack_from('<III', data, 24)
-    size, count = struct.unpack_from('<HH', data, 46)
-    NOBITS, ALLOC = 8, 2
-    parts = []
-    for n in range(count):
-        _, kind, flags, address, offset, length = struct.unpack_from('<6I', data, shoff + n * size)
-        if kind != NOBITS and flags & ALLOC and length:
-            parts.append((address, data[offset:offset + length]))
+class Elf:
+    """A 32-bit little-endian ELF file. The sections count and not the program
+    headers, because the linker may put a gap without contents and the section
+    behind it into one segment."""
+
+    def __init__(self, path):
+        data = open(path, 'rb').read()
+        if data[:6] != b'\x7fELF\x01\x01':
+            sys.exit(f'{path}: not a 32-bit little-endian ELF file')
+        self.entry, _, table = struct.unpack_from('<III', data, 24)
+        size, count = struct.unpack_from('<HH', data, 46)
+        heads = [struct.unpack_from('<10I', data, table + n * size) for n in range(count)]
+        self.parts = []
+        self.symbols = {}
+        for _, kind, flags, address, offset, length, link, _, _, step in heads:
+            if kind == SHT_SYMTAB:
+                names = heads[link][4]
+                for at in range(offset, offset + length, step):
+                    name, value = struct.unpack_from('<II', data, at)
+                    end = data.index(0, names + name)
+                    self.symbols[data[names + name:end].decode()] = value
+            elif kind != SHT_NOBITS and flags & SHF_ALLOC and length:
+                self.parts.append((address, data[offset:offset + length]))
+
+
+class Flash:
+    """How the ROM has to read the flash"""
+
+    def __init__(self, megabytes=4, mode='dio', clock='40m'):
+        self.megabytes, self.mode, self.clock = megabytes, mode, clock
+
+
+class Chip:
+    """What the chips have in common; the differences are in the classes below"""
+    boot = 0            # where the ROM looks for the header
+    max_segments = 16
+    ram = ()            # (first, last + 1): addresses the ROM can copy to
+    windows = ()        # (first, last + 1): flash seen through the cache
+    sizes = {1: 0, 2: 1, 4: 2, 8: 3, 16: 4}      # MB: number in the header
+    modes = {'qio': 0, 'qout': 1, 'dio': 2, 'dout': 3}
+    clocks = {'80m': 0xF, '40m': 0, '26m': 1, '20m': 2}
+
+    def header(self, entry, count, flash):
+        return struct.pack('<BBBBI', 0xE9, count, self.modes[flash.mode],
+                           self.sizes[flash.megabytes] << 4 | self.clocks[flash.clock], entry)
+
+    def finish(self, image):
+        return image
+
+    def boot_part(self, entry, parts, flash):
+        if not 0 < len(parts) <= self.max_segments:
+            sys.exit(f'{len(parts)} parts for the memory; the ROM takes 1 to {self.max_segments}')
+        out = self.header(entry, len(parts), flash)
+        checksum = 0xEF
+        for address, data in parts:
+            if address % 4:
+                sys.exit(f'the part at {address:#x} does not start at a word')
+            data += bytes(-len(data) % 4)
+            out += struct.pack('<II', address, len(data)) + data
+            for byte in data:
+                checksum ^= byte
+        out += bytes(-(len(out) + 1) % 16) + bytes([checksum])
+        return self.finish(out)
+
+
+class Esp8266(Chip):
+    """Header: components/esptool_py of ESP8266_RTOS_SDK, "image version 1\""""
+    ram = ((0x40100000, 0x40108000), (0x3FFE8000, 0x3FFFC000))
+    windows = ((0x40200000, 0x40300000),)
+    sizes = {1: 2, 2: 3, 4: 4, 8: 8, 16: 9}
+
+
+class Esp32(Chip):
+    """Header: esp_image_header_t in components/bootloader_support/include/
+    esp_app_format.h of ESP-IDF"""
+    number = 0          # esp_chip_id_t
+    boot = 0x1000
+    ram = ((0x40080000, 0x400A0000), (0x3FFB0000, 0x40000000))
+    windows = ((0x400C0000, 0x40400000), (0x3F400000, 0x3F800000))
+
+    def header(self, entry, count, flash):
+        #  No WP pin, default drive strength, any revision, with a hash
+        return (super().header(entry, count, flash)
+                + struct.pack('<B3xHBHH4xB', 0xEE, self.number, 0, 0, 0xFFFF, 1))
+
+    def finish(self, image):
+        return image + hashlib.sha256(image).digest()
+
+
+class Esp32s3(Esp32):
+    number = 9
+    boot = 0
+    ram = ((0x40378000, 0x403DD700), (0x3FC88000, 0x3FCED700))
+    windows = ((0x42000000, 0x44000000), (0x3C000000, 0x3E000000))
+    sizes = {**Esp32.sizes, 32: 5}
+
+
+class Esp32c3(Esp32):
+    number = 5
+    boot = 0
+    ram = ((0x3FC80000, 0x3FCE0000), (0x4037C000, 0x403E0000))
+    windows = ((0x42000000, 0x42800000), (0x3C000000, 0x3C800000))
+
+
+CHIPS = {'esp32': Esp32(), 'esp32c3': Esp32c3(), 'esp32s3': Esp32s3(), 'esp8266': Esp8266()}
+
+
+def join(parts):
+    """Parts in the order of their addresses, small gaps closed"""
     result = []
-    for address, contents in sorted(parts):
+    for address, data in sorted(parts):
         if result:
             first, before = result[-1]
             gap = address - first - len(before)
             if gap < 0:
-                sys.exit(f'{path}: two sections at {address:#x}')
-            if gap < 16:        # alignment
-                result[-1] = first, before + bytes(gap) + contents
+                sys.exit(f'two parts at {address:#x}')
+            if gap < 16:
+                result[-1] = first, before + bytes(gap) + data
                 continue
-        result.append((address, contents))
-    return entry, result
+        result.append((address, data))
+    return result
 
 
-def inside(address, length, ranges):
-    return any(first <= address and address + length <= last for first, last in ranges)
-
-
-def rom_part(chip, entry, segments, mode, size_freq):
-    """The header, the segments for RAM, checksum and hash"""
-    if not 0 < len(segments) <= MAX_SEGMENTS:
-        sys.exit(f'{len(segments)} segments for RAM; the boot ROM takes 1 to {MAX_SEGMENTS}')
-    out = struct.pack('<BBBBI', 0xE9, len(segments), mode, size_freq, entry)
-    #  WP pin: none; default drive strength; any revision of the chip; with hash
-    out += struct.pack('<B3xHBHH4xB', 0xEE, chip['id'], 0, 0, 0xFFFF, 1)
-    checksum = 0xEF
-    for address, data in segments:
-        if address % 4:
-            sys.exit(f'segment at {address:#x} does not start at a word')
-        data += bytes(-len(data) % 4)
-        out += struct.pack('<II', address, len(data)) + data
-        for word in struct.unpack(f'<{len(data) // 4}I', data):
-            checksum ^= word
-    #  The checksum is that of bytes
-    checksum ^= checksum >> 16
-    checksum = (checksum ^ checksum >> 8) & 0xFF
-    out += bytes(-(len(out) + 1) % 16) + bytes([checksum])
-    return out + hashlib.sha256(out).digest()
-
-
-def build(chip, elf, mode='dio', freq='40m', size='4MB', fill=False):
-    """-> the image, to be written at the boot offset of the chip"""
-    entry, segments = load_segments(elf)
-    ram, flash = [], []
-    for address, data in segments:
-        for first, last in chip['windows']:
-            if first <= address and address + len(data) <= last:
-                flash.append((address - first, data))
-                break
+def build(chip, elf, flash=Flash(), fill=False):
+    """-> the contents of the flash from address 0"""
+    memory, mapped = [], []
+    for address, data in elf.parts:
+        end = address + len(data)
+        window = [first for first, last in chip.windows if first <= address and end <= last]
+        if window:
+            mapped.append((address - window[0], data))
+        elif any(first <= address and end <= last for first, last in chip.ram):
+            memory.append((address, data))
         else:
-            if not inside(address, len(data), chip['ram']):
-                sys.exit(f'{elf}: segment at {address:#x} is neither in RAM nor in a flash window')
-            ram.append((address, data))
-    if not inside(entry, 4, [(a, a + len(d)) for a, d in ram]):
-        sys.exit(f'{elf}: the entry point {entry:#x} is not in a segment for RAM')
+            sys.exit(f'nothing of the chip is at {address:#x} .. {end:#x}')
+    memory = join(memory)
+    if not any(a <= elf.entry < a + len(d) for a, d in memory):
+        sys.exit(f'the ROM does not copy the entry point {elf.entry:#x}')
 
-    limit = int(size[:-2]) << 20
-    image = rom_part(chip, entry, ram, MODES[mode], SIZES[size] << 4 | chip['freq'][freq])
-    end = chip['boot'] + len(image)
-    for offset, data in sorted(flash):
-        if offset < end:
-            sys.exit(f'{elf}: the part for RAM ends at {end:#x} of the flash and overlaps the '
-                     f'part that starts at {offset:#x}')
-        image += b'\xff' * (offset - end) + data
-        end = offset + len(data)
-    if end > limit:
-        sys.exit(f'{elf}: {end} bytes do not fit into {size}')
-    if fill:
-        image = b'\xff' * chip['boot'] + image + b'\xff' * (limit - end)
-    return image
+    image = b'\xff' * chip.boot + chip.boot_part(elf.entry, memory, flash)
+    for offset, data in join(mapped):
+        if offset < len(image):
+            sys.exit(f'the part for the memory ends at {len(image):#x} of the flash, '
+                     f'behind the start of the next part at {offset:#x}')
+        image += b'\xff' * (offset - len(image)) + data
+    limit = flash.megabytes << 20
+    if len(image) > limit:
+        sys.exit(f'{len(image)} bytes are too many for a flash of {flash.megabytes} MB')
+    return image + b'\xff' * (limit - len(image)) if fill else image
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--chip', required=True, choices=sorted(CHIPS))
-    p.add_argument('--flash-size', default='4MB', choices=sorted(SIZES))
-    p.add_argument('--flash-mode', default='dio', choices=sorted(MODES))
-    p.add_argument('--flash-freq', default='40m')
+    p.add_argument('--flash-size', help='1MB, 2MB ...')
+    p.add_argument('--flash-mode', default='dio', choices=sorted(Chip.modes))
+    p.add_argument('--flash-freq', default='40m', choices=sorted(Chip.clocks))
     p.add_argument('--fill', action='store_true')
     p.add_argument('elf')
     p.add_argument('image')
     args = p.parse_args()
     chip = CHIPS[args.chip]
-    if args.flash_freq not in chip['freq']:
-        p.error(f'--flash-freq: one of {", ".join(chip["freq"])}')
-    image = build(chip, args.elf, args.flash_mode, args.flash_freq, args.flash_size, args.fill)
+    elf = Elf(args.elf)
+    if args.flash_size:
+        megabytes = int(args.flash_size.removesuffix('MB'))
+    else:
+        megabytes = elf.symbols.get('__flash_size', 4 << 20) >> 20
+    if megabytes not in chip.sizes:
+        p.error(f'--flash-size: one of {", ".join(f"{x}MB" for x in chip.sizes)}')
+    image = build(chip, elf, Flash(megabytes, args.flash_mode, args.flash_freq), args.fill)
     with open(args.image, 'wb') as f:
         f.write(image)
-    print(f'{args.image}: {len(image)} bytes for flash offset {0 if args.fill else chip["boot"]:#x}')
+    print(f'{args.image}: {len(image)} bytes for address 0 of the flash')
 
 
 if __name__ == '__main__':
