@@ -8,7 +8,8 @@
 #
 # Crates that target real hardware (rp2040_pac, rp2040_hal,
 # atmega328p_pac, atmega328p_hal, esp32c3_pac, esp32c3_hal, stm32g474_pac,
-# stm32g474_hal, spike1_pico, spike3_esp, spike4_g474) have no cross
+# stm32g474_hal, esp8266_pac, esp8266_hal, spike1_pico, spike3_esp,
+# spike4_g474) have no cross
 # toolchain in most environments -- see each crate's own alire.toml for
 # that note. Building them here compiles/checks their sources against
 # the *native host* GNAT as a stand-in (real target code generation is
@@ -173,6 +174,8 @@ HOST_CRATES := \
 	esp32c3_hal \
 	stm32g474_pac \
 	stm32g474_hal \
+	esp8266_pac \
+	esp8266_hal \
 	host_test \
 	tasking_test \
 	spike1_pico \
@@ -193,7 +196,8 @@ BOARD_CRATES := \
 	esp32c3_hal_check
 
 # HALs with a tests/conformance.gpr.
-CONFORMANCE_CRATES := rp2040_hal atmega328p_hal esp32c3_hal stm32g474_hal
+CONFORMANCE_CRATES := rp2040_hal atmega328p_hal esp32c3_hal stm32g474_hal \
+	esp8266_hal
 
 # No -f: GNATprove reuses its why3 proof session under each crate's obj/ dir,
 # re-proving only changed units. Establishing that cache cold is expensive

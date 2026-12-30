@@ -82,6 +82,8 @@ type Pin_Id is
 package SCK_Pin is new ATmega328P.Generic_Pin (Pin => PD4);
 ```
 
+The ESP8266 is a third case: the datasheet numbers its pins, but GPIO6 to GPIO11 hold the flash with the program, and no program can use them. A range cannot leave out its middle, so `ESP8266.Pin_Id` is an enumeration, `(GPIO0, … GPIO5, GPIO12, … GPIO15)`. GPIO16 is not in it: it belongs to another block, has no open drain, and gets a package of its own.
+
 Port and bit are derived where registers are accessed (`Port_Of`, `Bit_Of`), and nowhere else. There is no operation that takes only some of the pins: `ATmega328P.GPIO` covered port B alone at first, and now covers all three. Where a restriction is unavoidable, because a peripheral reaches only certain pins, the pin is a generic parameter and the generic rejects the others itself:
 
 ```ada

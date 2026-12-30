@@ -1,0 +1,21 @@
+name = "esp8266_pac"
+version = "0.1.0-dev"
+description = "ESP8266 peripheral access crate (curated register bindings)"
+long-description = "ESP8266 peripheral access crate (curated register bindings, spike subset: GPIO, IO_MUX, GPIO16, UART0, timer FRC2, SAR ADC, random number register)"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "esp8266", "xtensa", "pac"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+# Written by hand, only the registers esp8266_hal needs. There is no SVD of
+# Espressif for this chip. Every package names its source:
+#   TRM  "ESP8266 Technical Reference", version 1.7 (2020.10), appendices 1-4
+#   SDK  headers of ESP8266_RTOS_SDK (Apache-2.0, some files with an MIT-like
+#        licence of Espressif), components/esp8266/include/esp8266, read
+#        2026-12
+# The SAR ADC is in neither of them; see esp8266_pac-sar_adc.ads.
