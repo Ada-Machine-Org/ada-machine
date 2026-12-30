@@ -473,11 +473,12 @@ let started = 0, stopped = '';
 try {
   for (let n = 1; clock.nanos < +seconds * 1e9; n++) {
     const c = cores[0];
-    if (c.waiting && is2350) c.checkForInterrupts();
+    //  Also for an interrupt that came before WFI, while the mask was set
+    if (c.waiting && c.checkForInterrupts()) c.waiting = false;
     if (c.waiting && (!cores[1] || cores[1].waiting)) {
       const next = clock.nanosToNextAlarm;
       clock.tick(next > 0 ? next : 1000);
-      if (!is2350 && c.waiting && c.interruptsUpdated && c.checkForInterrupts()) c.waiting = false;
+      if (c.waiting && c.checkForInterrupts()) c.waiting = false;
     }
     mcu.currentCore = 0;
     const before = c.waiting;
