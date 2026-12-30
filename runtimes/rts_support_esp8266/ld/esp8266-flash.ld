@@ -24,4 +24,4 @@ INCLUDE xtensa-code.ld
 INCLUDE xtensa-data.ld
 
 __mapped_flash_size = SIZEOF(.flash_text);
-ASSERT(SIZEOF(.iram0) + SIZEOF(.data) + SIZEOF(.rodata) < 0xFF00, ".iram0, .data and constants do not fit below 0x10000 in the flash")
+ASSERT(SIZEOF(.iram0) + SIZEOF(.data) + __rodata_end - __rodata_start < 0xFF00, ".iram0, .data and constants do not fit below 0x10000 in the flash")

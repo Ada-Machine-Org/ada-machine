@@ -5,7 +5,7 @@ name = "esp32"
 title = "ESP32"
 description = "ESP32, one processor of two, without radio"
 arch = "lx6_esp32"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["src"]
@@ -30,8 +30,8 @@ interrupt_levels = 3
 task_at_interrupt_priority = false
 
 [defaults]
-Main_Stack_Size = { light = 8192, light_tasking = 8192 }
-Default_Task_Stack_Size = { light_tasking = 8192 }
+Main_Stack_Size = { light = 8192, light_tasking = 8192, embedded = 12288 }
+Default_Task_Stack_Size = { light_tasking = 8192, embedded = 12288 }
 
 [variables.CPU_MHz]
 type = "Integer"

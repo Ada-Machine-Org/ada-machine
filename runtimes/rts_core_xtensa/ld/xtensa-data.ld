@@ -33,9 +33,12 @@ SECTIONS
   {
     __rodata_start = .;
     *(.rodata .rodata.*)
-    . = ALIGN(16);
-    __rodata_end = .;
+    . = ALIGN(4);
   } > RODATA
+
+  /* The tables for exceptions, if this runtime propagates them */
+  INCLUDE xtensa-unwind.ld
+  .rodata_end : ALIGN(16) { __rodata_end = .; } > RODATA
 
   .bss (NOLOAD) : ALIGN(16)
   {
@@ -53,5 +56,5 @@ SECTIONS
   _end = __heap_start;
   ASSERT(__heap_start + __heap_reserve <= __heap_end, "not enough memory: reduce the stacks, the heap reserve or the variables")
 
-  /DISCARD/ : { *(.eh_frame .eh_frame.*) *(.comment) *(.xt.* .xtensa.info) }
+  /DISCARD/ : { *(.comment) *(.xt.* .xtensa.info) }
 }

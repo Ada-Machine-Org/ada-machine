@@ -82,6 +82,7 @@ abstract project Target_Options is
    Linker_Switches := Target_C
      & ("-nostdlib", "-nostartfiles", "-fuse-ld=lld", "-Wl,--gc-sections",
         "-L" & Rts_Core_Xtensa.Dir & "ld",
+        "-L" & Rts_Core_Xtensa.Dir & "ld/no_unwind",
         "-L" & Rts_Support_Esp8266.Dir & "ld",
         "-Wl,-T," & Script,
         "-Wl,--defsym=__stack_size=" & Light_Esp8266_Config.Main_Stack_Size,

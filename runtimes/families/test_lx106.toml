@@ -7,7 +7,7 @@ name = "test_lx106"
 title = "TEST ONLY: simulated ESP8266"
 description = "a simulated ESP8266, for the tests of this repository only"
 arch = "lx106_esp8266"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["src", "simulated"]
@@ -29,8 +29,8 @@ interrupt_levels = 1
 task_at_interrupt_priority = false
 
 [defaults]
-Main_Stack_Size = { light = 4096, light_tasking = 4096 }
-Default_Task_Stack_Size = { light_tasking = 4096 }
+Main_Stack_Size = { light = 4096, light_tasking = 4096, embedded = 8192 }
+Default_Task_Stack_Size = { light_tasking = 4096, embedded = 8192 }
 
 [variables.CPU_MHz]
 type = "Integer"
@@ -46,7 +46,9 @@ last = 16
 default = 4
 help = "Size of the flash. The boot loader in the chip wants to know it."
 
+#  Even small programs with exceptions have more than 32 KB of code
 [variables.Run_From]
+profiles = ["light", "light_tasking"]
 type = "Enum"
 values = ["flash", "ram"]
 default = "flash"
@@ -66,7 +68,9 @@ args = ["-cpu", "lx106", "-m", "128M", "-icount", "shift=4,align=off,sleep=off",
 #  What tools/test_all.py builds
 [[variants]]
 Run_From = "flash"
+without = ["containers"]      #  needs 122 KB of data memory; there are 80 KB
 
 [[variants]]
 Run_From = "ram"
 CPU_MHz = 80
+without = ["containers"]

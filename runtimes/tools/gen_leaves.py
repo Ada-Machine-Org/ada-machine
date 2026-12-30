@@ -656,6 +656,8 @@ end Runtime_Build;
         script = f['linker']['script']
         if not (isinstance(script, dict) and 'from' in script):
             script = by_profile(script, self.profile)
+        elif script['from'] not in self.variables:      # not for this profile
+            script = script['table'][f['variables'][script['from']]['default']]
         ld = self.ld_dirs()
         extra = list(by_profile(f['linker'].get('switches', []), self.profile) or [])
         extra += ARCHES[f['arch']].get('link', [])

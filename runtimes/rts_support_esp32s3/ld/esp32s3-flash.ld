@@ -26,5 +26,5 @@ SECTIONS
 }
 INCLUDE esp32s3-data.ld
 
-__mapped_flash_size = SIZEOF(.flash_text) + SIZEOF(.rodata);
+__mapped_flash_size = SIZEOF(.flash_text) + __rodata_end - __rodata_start;
 ASSERT(SIZEOF(.iram0) + SIZEOF(.data) < 0xFF00, "code in .iram0 and .data do not fit below 0x10000 in the flash")
