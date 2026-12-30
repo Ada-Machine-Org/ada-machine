@@ -134,7 +134,7 @@ jobs:
         if: matrix.family == 'esp8266'
         with:
           path: ~/qemu-esp8266
-          key: qemu-esp8266-${{ hashFiles('runtimes/ci/build-qemu.sh', 'runtimes/ci/qemu-esp8266.patch') }}
+          key: qemu-esp8266-${{ hashFiles('runtimes/ci/build-qemu.sh') }}
       - name: Build QEMU with a machine for the ESP8266
         if: matrix.family == 'esp8266' && steps.qemu.outputs.cache-hit != 'true'
         run: |
