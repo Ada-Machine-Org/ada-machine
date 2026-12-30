@@ -1,0 +1,52 @@
+# What each runtime has to do
+
+The three profiles, so that there is something to test a runtime against. Where processors differ, the table says so. The column *Test* names the program in [`tests/`](../tests/) that checks it; "—" means that nothing does yet.
+
+## All profiles
+
+| Subject | Requirement | Test |
+|---|---|---|
+| Start | Memory is initialized, the clocks run as configured, library units are elaborated, then the main program runs. A clock that does not start does not stop the program: `System.Clock_Status.Current` says what happened. | `console`; the clocks only on a board |
+| End of the main program | `light`: the processor stops, as after a fault. With tasking: the other tasks go on. | `tasking` |
+| Console | `Ada.Text_IO` writes to a buffer in memory (`Console_FIFO`), never to a peripheral, and never waits. What does not fit is counted in `Dropped`. With `Console_Size = 0` nothing of it is in the program. | `console` |
+| Last chance handler | Writes name or place of the exception and the message to the console, disables interrupts, then stops the processor; or restarts it with `Restart_On_Fault = true`. An application can export its own `__gnat_last_chance_handler`. | `last_chance`, `own_last_chance` |
+| Processor fault | One line on the console with the number, the program counter and the status registers, then as the last chance handler. | `overflow_main` (Armv8-M) |
+| Stack of the main program | `Main_Stack_Size` bytes at the start of the memory, so an overflow leaves the memory where the chip has nothing below, and does not change data. With Armv8-M the processor checks the limit. | `overflow_main` |
+| Secondary stack | `Secondary_Stack_Size` bytes for each task, static. Too small a one raises `Storage_Error`. | `console` |
+| Heap | What is left of the memory. `Heap_Reserve` bytes must be left, else the program does not link. In `light` and `light_tasking`, `Unchecked_Deallocation` frees nothing. | `console` (alloc.), `heap` (`embedded`) |
+| Atomic objects | `System.Atomic_Operations` and `Atomic` up to the size of a word. | `atomics` |
+
+## Exceptions and finalization
+
+| | `light`, `light_tasking` | `embedded` | Test |
+|---|---|---|---|
+| Run-time checks | yes | yes | `console` |
+| Handler in the same subprogram | yes | yes | `console` |
+| Handler in a caller | no: `No_Exception_Propagation`, last chance handler | yes | `exceptions` |
+| Exception that leaves a task | last chance handler | the task ends silently, as the language says; `Ada.Task_Termination` can tell | `exceptions` |
+| Controlled types | no: `No_Finalization` | yes | `finalization` |
+| Bounded and indefinite containers | no | yes | `heap` |
+
+## Tasking: `light_tasking` and `embedded`
+
+`pragma Profile (Jorvik)`, with the policies `FIFO_Within_Priorities` and `Ceiling_Locking`. One processor.
+
+| Subject | Requirement | Test |
+|---|---|---|
+| Tasks | At library level, static, never end. Priorities `System.Priority`; a higher one preempts at once. | `tasking` |
+| Stack of a task | `Default_Task_Stack_Size` or `Storage_Size`. An overflow is detected on Armv8-M only; elsewhere it changes the memory below. | `overflow_task` |
+| Protected objects | Ceiling locking: a call raises the priority to the ceiling. A caller above the ceiling is an error that raises `Program_Error`. Several entries, barriers of components, literals and comparisons (`Pure_Barriers`), queues in the order of arrival. | `jorvik`, `ceiling` |
+| Timing events | The handler runs in the interrupt of the kernel timer, not early. | `jorvik` |
+| Suspension objects | `Ada.Synchronous_Task_Control` | `tasking` |
+| Time | `Ada.Real_Time.Clock` never goes back and does not wrap within centuries. `delay until` never ends early, and at most one tick late if no other task runs: a tick is 1 ms where the kernel uses SysTick, else that of the timer. | `tasking` |
+| Interrupts | `Attach_Handler` on a protected procedure; `Interrupt_Priority` gives the priority in the interrupt controller, so handlers nest where it has several levels. Armv6-M masks all interrupts at once: no nesting. All handlers share `Interrupt_Stack_Size` bytes. | `tasking` (one handler, no nesting) |
+| Floating point | Registers of the FPU are kept over a task switch and in handlers. | `tasking` |
+| Idle | The processor sleeps (`wfi`, `sleep`). | — |
+
+In `light`, an interrupt handler is a parameterless procedure under a name that the core knows: `__irq<number>_handler` on Cortex-M.
+
+A setting without an implementation does not compile. A clock that the chip cannot make, for instance, is a `Compile_Time_Error`.
+
+## Not measured yet
+
+Time of a task switch, time from an interrupt to its handler, and the memory that an empty program needs. They belong to the tests on boards.
