@@ -12,6 +12,13 @@
  *   __heap_reserve      least memory that must be left for the heap
  */
 ENTRY(_start_rom)
+
+/* Optional routines of the chip. The weak references of the start-up code alone
+ * would not take them out of the library. Zero means that there is none. */
+EXTERN(__chip_early_init __gnat_clock_init)
+PROVIDE(__chip_early_init = 0);
+PROVIDE(__gnat_clock_init = 0);
+
 __ram_start = ORIGIN(DATA);
 __ram_end = ORIGIN(DATA) + LENGTH(DATA);
 
