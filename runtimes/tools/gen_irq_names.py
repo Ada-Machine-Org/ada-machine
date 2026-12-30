@@ -4,7 +4,8 @@
     gen_irq_names.py --title TITLE --source TEXT HEADER... > a-intnam.ads
 
 Several headers of one family give one package. Names that not every header
-has get a comment with the headers that do.
+has get a comment with the headers that do. An "_IRQ" at the end of a name is
+left out.
 """
 import argparse
 import os
@@ -27,9 +28,10 @@ for path in args.headers:
         number = int(m[2])
         if number < 0 or m[1] == 'PERIPH_COUNT':
             continue
-        entry = names.setdefault(m[1], [number, []])
+        name = re.sub('_IRQ$', '', m[1])      # Raspberry Pi: SPI0_IRQ_IRQn
+        entry = names.setdefault(name, [number, []])
         if entry[0] != number:
-            sys.exit(f'{m[1]}: {entry[0]} and {number}')
+            sys.exit(f'{name}: {entry[0]} and {number}')
         entry[1].append(device)
 
 width = max(map(len, names)) + len('_Interrupt')
