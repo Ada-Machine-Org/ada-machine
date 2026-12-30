@@ -230,7 +230,7 @@ def run_qemu(elf, simulator, settings, spec, timeout):
             time.sleep(0.1)
         registers = monitor.command('info registers')
         registers = re.sub(r'\x1b\[[A-Z]', '', registers)[-2000:]
-        registers = '\n'.join(x for x in registers.splitlines() if re.match(r'^(R\d|XPSR|.?pc|.?x\d|mcause|mepc)', x.strip()))
+        registers = '\n'.join(x for x in registers.splitlines() if re.match(r'^(R\d|XPSR|.?pc|PC=|A\d|PS=|EPC1|EXC|.?x\d|mcause|mepc)', x.strip()))
         text += '' if 'DONE' in text else '\n[registers at the end]\n' + registers + '\n'
     except (EOFError, OSError):
         text += '\n[the simulator stopped]\n'
