@@ -25,14 +25,20 @@ names = {}
 meaning = 'the numbers of the NVIC'
 if args.esp_idf:
     #  An enumeration of ETS_..._INTR_SOURCE without numbers, except after a gap
-    meaning = "the sources of the interrupt\n--  matrix, each with Espressif's number + 1"
+    meaning = "the sources of the interrupt matrix, each with Espressif's number + 1"
     text = open(args.headers.pop(), errors='replace').read()
     text = re.sub(r'/\*.*?\*/|//[^\n]*', '', text, flags=re.S)
-    number = 0
-    for m in re.finditer(r'^\s*ETS_(\w+?)(?:_INTR)?_SOURCE\s*(?:=\s*(\d+))?\s*,', text, re.M):
-        number = int(m[2] or number) + 1
+    text = re.sub(r'^\s*ETS_\w+\s*=\s*ETS_\w+\s*,', '', text, flags=re.M)     # second names
+    number = lines = 0
+    for m in re.finditer(r'^\s*ETS_(\w+?)(?:_INTR)?_SOURCE(\d*)\s*(?:=\s*(\d+))?\s*,', text, re.M):
+        lines += 1
+        number = int(m[3] or number) + 1
         if m[1] != 'MAX':
-            names[re.sub(r'_INTR(\d)$', r'_\1', m[1])] = [number, []]
+            name = re.sub(r'_INTR(\d)$', r'_\1', m[1])
+            names[name + (f'_{m[2]}' if m[2] else '')] = [number, []]
+    #  A name that is passed over would shift all that follow
+    if lines != len(re.findall(r'^\s*ETS_', text, re.M)):
+        sys.exit('a line of the enumeration has another form')
 for path in args.headers:
     text = open(path, errors='replace').read()
     end = re.search(r'\}\s*IRQn_Type', text)
