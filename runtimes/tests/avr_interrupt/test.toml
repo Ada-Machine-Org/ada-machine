@@ -1,0 +1,7 @@
+#  A handler of an interrupt without tasking, and the restart by the watchdog.
+#  For the ATmega with TIMSK1 at 0x6F, such as 48 to 328, 164 to 1284, 640 to
+#  2561. Set Restart_On_Fault=true.
+main = "avr_interrupt_test"
+profiles = ["light"]
+expect = ['^DONE']
+refuse = ['FAILED']

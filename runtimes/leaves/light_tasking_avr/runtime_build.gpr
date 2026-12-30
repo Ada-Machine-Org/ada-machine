@@ -29,6 +29,7 @@ project Runtime_Build is
       "src",
       Rts_Support_Avr.Dir & "devices/" & Target_Options.Device,
       Rts_Core_Avr.Dir & "src",
+      Rts_Core_Avr.Dir & "heap",
       Rts_Sources.Dir & "machine",
       Rts_Sources.Dir & "gnat/light",
       Rts_Sources.Dir & "gnat/tasking",

@@ -19,7 +19,6 @@ a-taside.adb
 a-taside.ads
 a-taster.adb
 a-taster.ads
-atomic_ops.S
 s-avrtim.ads
 s-bbalar.adb
 s-bbalar.ads

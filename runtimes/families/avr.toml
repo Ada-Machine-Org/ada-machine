@@ -25,6 +25,8 @@ drop = [
   "s-memmov.ads", "s-memmov.adb", "s-memset.ads", "s-memset.adb",
   "s-memtyp.ads", "s-memlen.ads", "s-memlen.adb",
 ]
+[sources.light_tasking]
+core = ["heap"]
 [sources.tasking]
 support = ["devices/{Device}/tasking"]
 core = ["tasking"]

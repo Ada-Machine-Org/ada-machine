@@ -76,6 +76,7 @@ rts_builtins/avr/string/memcpy.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c
 rts_builtins/avr/string/memmove.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libc/string/memmove.S,3766b20ee30d1ca5103a718ba63eb3c4ac2b0429,BSD-3-Clause,
 rts_builtins/avr/string/memset.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libc/string/memset.S,deeb5b1b0711def6b8b053694cf29875780d8028,BSD-3-Clause,
 rts_builtins/avr/string/strlen.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libc/string/strlen.S,298cf9feda367d36b6001b7a2f4df84d0732542e,BSD-3-Clause,
+rts_core_avr/heap/s-memory.adb,modified,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/alloc/tasking/s-memory.adb,dfcd49dd7369bb1072a717d482b6350a4fbbc182,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
 rts_core_avr/src/a-ngelfu.adb,modified,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/math/a-ngelfu.adb,5026ff577634defab9987c2d21b5b37fd70f29ce,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
 rts_core_avr/tasking/s-bbcppr.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcppr__old.ads,c4593ad473f9f8c9e82bddf36465bc721c33ad3d,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_avr/tasking/s-bbcpsp.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcpsp__cortexm.ads,ae8fbe93e3ea33c857f334915995df8de6c382a6,GPL-3.0-or-later WITH GCC-exception-3.1,

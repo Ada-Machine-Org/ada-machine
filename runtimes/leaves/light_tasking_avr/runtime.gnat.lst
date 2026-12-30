@@ -42,6 +42,7 @@ addsf3x.S
 asin.S
 atan.S
 atan2.S
+atomic_ops.S
 avr_device.ads
 ceil.S
 cmpsf2.S

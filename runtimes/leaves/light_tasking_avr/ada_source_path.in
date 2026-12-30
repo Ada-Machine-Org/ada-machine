@@ -9,6 +9,7 @@ gnat_config
 src
 @rts_support_avr@/devices/{Device}
 @rts_core_avr@/src
+@rts_core_avr@/heap
 @rts_sources@/machine
 @rts_sources@/gnat/light
 @rts_sources@/gnat/tasking

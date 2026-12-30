@@ -123,7 +123,9 @@ class Console:
             return
         if w == 2 and self.memory(self.address, len(head)) != head:
             return              #  between the two bytes of an offset
-        _, buffer, size, wr, _ = struct.unpack(code, head[start:])
+        _, buffer, size, wr, rd = struct.unpack(code, head[start:])
+        if self.store:
+            self.read_offset = rd       # 0 again after a restart
         if wr == self.read_offset or not size:
             return
         data = self.memory(buffer, size)

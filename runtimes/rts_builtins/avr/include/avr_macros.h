@@ -51,6 +51,7 @@
 /* All the program memory cannot be reached with 16 bits */
 #if __AVR_ARCH__ == 31 || __AVR_ARCH__ == 51 || __AVR_ARCH__ == 6
 #  define __AVR_HAVE_RAMPZ__            1
+#  define RAMPZ_IO_ADDR                 0x3b
 #endif
 
 /* Directives of the GNU assembler for its old debug format */
