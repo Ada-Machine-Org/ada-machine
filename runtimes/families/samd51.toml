@@ -5,7 +5,7 @@ name = "samd51"
 title = "SAMD51"
 description = "SAMD51 and SAME5x"
 arch = "thumbv7em_sp"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 #  Directories of the crates below, in search order. "tasking" ones belong to
 #  libgnarl and are left out of the light profile.

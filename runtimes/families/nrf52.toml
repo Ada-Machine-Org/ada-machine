@@ -5,7 +5,7 @@ name = "nrf52"
 title = "nRF52"
 description = "nRF52832, nRF52833 (micro:bit v2) and nRF52840"
 arch = "thumbv7em_sp"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["src"]

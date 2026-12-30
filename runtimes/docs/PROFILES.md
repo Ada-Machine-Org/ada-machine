@@ -13,7 +13,7 @@ The three profiles, so that there is something to test a runtime against. Where 
 | Processor fault | One line on the console with the number, the program counter and the status registers, then as the last chance handler. | `overflow_main` (Armv8-M) |
 | Stack of the main program | `Main_Stack_Size` bytes at the start of the memory, so an overflow leaves the memory where the chip has nothing below, and does not change data. With Armv8-M the processor checks the limit. | `overflow_main` |
 | Secondary stack | `Secondary_Stack_Size` bytes for each task, static. Too small a one raises `Storage_Error`. | `console` |
-| Heap | What is left of the memory. `Heap_Reserve` bytes must be left, else the program does not link. In `light` and `light_tasking`, `Unchecked_Deallocation` frees nothing. | `console` (alloc.), `heap` (`embedded`) |
+| Heap | What is left of the memory. `Heap_Reserve` bytes must be left, else the program does not link. In `light` and `light_tasking`, `Unchecked_Deallocation` frees nothing. | `console` (alloc.), `heap` and `heap_error` (`embedded`) |
 | Atomic objects | `System.Atomic_Operations` and `Atomic` up to the size of a word. | `atomics` |
 
 ## Exceptions and finalization
@@ -23,9 +23,9 @@ The three profiles, so that there is something to test a runtime against. Where 
 | Run-time checks | yes | yes | `console` |
 | Handler in the same subprogram | yes | yes | `console` |
 | Handler in a caller | no: `No_Exception_Propagation`, last chance handler | yes | `exceptions` |
-| Exception that leaves a task | last chance handler | the task ends silently, as the language says; `Ada.Task_Termination` can tell | `exceptions` |
+| Exception that leaves a task | last chance handler | last chance handler: it writes the exception, then the program stops. The language would only end the task, but a Jorvik task must never end. | `unhandled` |
 | Controlled types | no: `No_Finalization` | yes | `finalization` |
-| Bounded and indefinite containers | no | yes | `heap` |
+| Bounded and indefinite containers | no | yes | `containers` |
 
 ## Tasking: `light_tasking` and `embedded`
 

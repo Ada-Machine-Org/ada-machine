@@ -5,7 +5,7 @@ name = "test_armv7em_soft"
 title = "Test only, Cortex-M4 without FPU"
 description = "tests of the common Cortex-M4 without FPU code in QEMU, not for a chip"
 arch = "thumbv7em_soft"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["armv7em_soft"]

@@ -5,7 +5,7 @@ name = "test_armv7em_dp"
 title = "Test only, Cortex-M7"
 description = "tests of the common Cortex-M7 code in QEMU, not for a chip"
 arch = "thumbv7em_dp"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["armv7em_dp"]

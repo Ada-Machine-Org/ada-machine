@@ -5,7 +5,7 @@ name = "rp2040"
 title = "RP2040"
 description = "RP2040, as on the Raspberry Pi Pico"
 arch = "thumbv6m"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["src", "rp2040"]
@@ -68,7 +68,7 @@ type = "Integer"
 first = 1
 last = 2
 default = 1
-profiles = ["light_tasking"]
+profiles = ["light_tasking", "embedded"]
 help = "Cores that run tasks. Only 1 is possible in this version."
 
 [defsyms.__flash_size]

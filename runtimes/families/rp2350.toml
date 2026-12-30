@@ -5,7 +5,7 @@ name = "rp2350"
 title = "RP2350"
 description = "RP2350 with its Arm cores, as on the Raspberry Pi Pico 2"
 arch = "thumbv8m_sp"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["src", "rp2350"]
@@ -62,7 +62,7 @@ type = "Integer"
 first = 1
 last = 2
 default = 1
-profiles = ["light_tasking"]
+profiles = ["light_tasking", "embedded"]
 help = "Cores that run tasks. Only 1 is possible in this version."
 
 [defsyms.__flash_size]

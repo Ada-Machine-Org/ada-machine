@@ -36,7 +36,13 @@ const notes = new Set();
 // words with acquire or release that access a word. Each text has to be there,
 // so that another version is noticed.
 
-const CORRECTIONS = [
+//
+// And one of rp2040js 1.4.4: STM always writes the address back, also if the
+// register is in the list. Only LDM makes that difference.
+
+const STM = ['            // Write back\n            if (!(registers & (1 << Rn))) {\n                this.registers[Rn] = address;\n            }\n        }\n        // STR (immediate)',
+  '            this.registers[Rn] = address;\n        }\n        // STR (immediate)', 1];
+const M33 = [
   ['regs.C = a >>> 0 >= b >>> 0;', 'regs.C = a >>> 0 >= (b > 0xffffffff ? b : b >>> 0);', 2],
   ['addSubFlags(core, rnVal, imm + (regs.C ? 0 : 1), false, sBit)',
    'addSubFlags(core, rnVal, (imm >>> 0) + (regs.C ? 0 : 1), false, sBit)', 1],
@@ -53,10 +59,12 @@ const CORRECTIONS = [
 ];
 const load = Module._extensions['.js'];
 Module._extensions['.js'] = (module, filename) => {
-  if (!filename.endsWith('rp2350js/dist/cjs/cortex-m33/execute-thumb32.js')) return load(module, filename);
+  const corrections = filename.endsWith('rp2350js/dist/cjs/cortex-m33/execute-thumb32.js') ? M33
+    : filename.endsWith('rp2040js/dist/cjs/cortex-m0-core.js') ? [STM] : undefined;
+  if (!corrections) return load(module, filename);
   let text = fs.readFileSync(filename, 'utf8');
-  for (const [wrong, right, count] of CORRECTIONS) {
-    if (text.split(wrong).length !== count + 1) throw Error(`rp2350js is not version 2.0.1: ${wrong}`);
+  for (const [wrong, right, count] of corrections) {
+    if (text.split(wrong).length !== count + 1) throw Error(`another version of ${filename}: ${wrong}`);
     text = text.split(wrong).join(right);
   }
   module._compile(text, filename);

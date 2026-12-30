@@ -4,19 +4,18 @@
 
 | Runtime | Built | Simulator | Board |
 |---|---|---|---|
-| `light_stm32f4`, `light_tasking_stm32f4` | yes | QEMU `netduinoplus2` (F405, F407) | no |
-| `embedded_stm32f4` | yes | QEMU `netduinoplus2` (F405, F407) | no |
-| `light_nrf52`, `light_tasking_nrf52` | yes | Renode (nRF52840) | no |
-| `light_samd51`, `light_tasking_samd51` | yes | Renode, processor and SysTick only | no |
+| `light_stm32f4`, `light_tasking_stm32f4`, `embedded_stm32f4` | yes | QEMU `netduinoplus2` (F405, F407) | no |
+| `light_nrf52`, `light_tasking_nrf52`, `embedded_nrf52` | yes | Renode (nRF52840) | no |
+| `light_samd51`, `light_tasking_samd51`, `embedded_samd51` | yes | Renode, processor and SysTick only | no |
 | `light_samd21`, `light_tasking_samd21` | yes | Renode, processor and SysTick only | no |
-| `light_rp2040`, `light_tasking_rp2040` | yes | rp2040js with our clock and reset model | no |
-| `light_rp2350`, `light_tasking_rp2350` | yes | rp2350js with our clock and reset model; overflow of the main stack only as `test_armv8m` in QEMU | no |
+| `light_rp2040`, `light_tasking_rp2040`, `embedded_rp2040` | yes | rp2040js with our clock and reset model | no |
+| `light_rp2350`, `light_tasking_rp2350`, `embedded_rp2350` | yes | rp2350js with our clock and reset model; overflow of the main stack only as `test_armv8m` in QEMU | no |
 
 The families `test_*` are QEMU boards for our tests of a processor core. They are not runtimes for a product.
 
 ## The embedded profile on other processors
 
-The parts that all chips share have passed `console`, `exceptions`, `finalization`, `heap`, `containers` and `unhandled` in QEMU, and `tasking` except on Armv6-M, for these instruction sets as well. There are no crates for them yet.
+The parts that all chips share have passed `console`, `exceptions`, `finalization`, `heap`, `containers` and `unhandled` in QEMU for these instruction sets as well. SAMD21 has no `embedded` runtime: the program and its unwinder fit, but not two stacks of 4 KB, a heap and data into 32 KB.
 
 | Instruction set | QEMU machine | Tables |
 |---|---|---|

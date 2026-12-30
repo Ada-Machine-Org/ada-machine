@@ -7,7 +7,7 @@ name = "test_armv8m"
 title = "TEST ONLY: simulated Cortex-M33 board"
 description = "a simulated Cortex-M33 board, for the tests of this repository only"
 arch = "thumbv8m_sp"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["armv8m"]
@@ -32,8 +32,8 @@ interrupt_levels = 7
 task_at_interrupt_priority = false
 
 [defaults]
-Main_Stack_Size = 4096
-Default_Task_Stack_Size = 4096
+Main_Stack_Size = { light = 4096, light_tasking = 4096, embedded = 8192 }
+Default_Task_Stack_Size = { light_tasking = 4096, embedded = 8192 }
 
 [simulator]
 binary = "qemu-system-arm"
