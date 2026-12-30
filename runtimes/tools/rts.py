@@ -210,6 +210,8 @@ def main():
     profile = args.leaf[:-len(family) - 1]
     if profile not in spec.get('profiles', ['light', 'light_tasking', 'embedded']):
         sys.exit(f'{test} is not for the profile {profile}')
+    if family not in spec.get('families', [family]):
+        sys.exit(f'{test} is not for the family {family}')
     dirs = [folder]
     core = [n for p in tomllib.load(open(f'{work}/alire.toml', 'rb'))['pins']
             for n in p if n.startswith('rts_core_')][0][len('rts_core_'):]

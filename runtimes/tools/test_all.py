@@ -57,7 +57,8 @@ def main():
                 for t in tests:
                     spec = gen_leaves.load(f'tests/{t}/test.toml')
                     if code or profile not in spec.get('profiles', gen_leaves.PROFILES) \
-                            or name in spec.get('not_for', []):
+                            or name in spec.get('not_for', []) \
+                            or name not in spec.get('families', [name]):
                         result[t] = ''
                         continue
                     c, text = call(f'{HERE}/rts.py', 'build' if args.build_only else 'run',
