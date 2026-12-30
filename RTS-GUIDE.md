@@ -1,5 +1,7 @@
 # Building GNAT Bare-Board Runtimes with Alire and GPR
 
+> A study from the time of the GCC cross compilers. The runtimes that came out of it are in [`runtimes/`](runtimes/), for gnat-llvm.
+
 *A guide to replacing a Python runtime generator with a package manager and a build system.*
 
 Today a GNAT runtime for a microcontroller is produced by [bb-runtimes](https://github.com/AdaCore/bb-runtimes): a Python program walks a table of target descriptions and stamps out a directory per (target × profile × board). This guide shows how to get the same set of runtimes using **only Alire manifests, GPR project files, and Ada** — no generation step, no preprocessing, no code that writes code.

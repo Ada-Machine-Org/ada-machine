@@ -1,5 +1,7 @@
 # Implementation plan: PolarFire SoC runtime crates
 
+> A study from the time of the GCC cross compilers. The runtimes that came out of it are in [`runtimes/`](runtimes/), for gnat-llvm.
+
 - **Status:** Draft 1 — 2026-07-28
 - **Companion to:** [RTS.md](RTS.md), which establishes the crate/configuration boundary rule this plan applies.
 - **Target:** Microchip PolarFire SoC (MPFS), MSS based on SiFive U54-MC — one E51 monitor core plus four U54 application cores.

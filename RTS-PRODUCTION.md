@@ -1,5 +1,7 @@
 # Getting the MPFS runtime to production quality
 
+> A study from the time of the GCC cross compilers. The runtimes that came out of it are in [`runtimes/`](runtimes/), for gnat-llvm.
+
 A plan for turning `rts-spikes/` into runtime crates other people can depend on.
 
 **Assumed definition of done**, because the answer branches on it: *a set of Alire crates a third party can add to a project without pins, which boot on a real Icicle Kit, and which survive a GCC release.* Certification is deliberately **not** assumed — [Phase E](#phase-e--only-if-certification-is-in-scope) says what it would add. If the goal is narrower (internal use, no publishing) then [Phase B](#phase-b--make-it-publishable) collapses and this gets much shorter; say so before starting.

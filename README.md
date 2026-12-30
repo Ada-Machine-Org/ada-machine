@@ -83,7 +83,7 @@ This resolves the tension identified in the forum threads ([4364](https://forum.
 | L3 | execution adapters — blocking / async / tasking | `machine_blocking` · `_async` · `_tasking` |
 | L2 | **the contract** — never-blocking per-MCU HAL | `<mcu>_hal` |
 | L1 | register bindings | `<mcu>_pac` |
-| L0 | runtime — startup, traps, timekeeping (not peripherals) | `light_<mcu>` · `light_tasking_<mcu>` · `embedded_<mcu>` · `avrada_rts` |
+| L0 | runtime — startup, traps, timekeeping (not peripherals) | `light_<mcu>` · `light_tasking_<mcu>` · `embedded_<mcu>` |
 | — | shared types, error kinds, [signatures](#g-signature) | `machine` |
 
 ## 2. Goals and non-goals
@@ -136,7 +136,7 @@ flowchart TD
     HAL["L2 · &lt;mcu&gt;_hal"]
     PAC["L1 · &lt;mcu&gt;_pac"]
     SPEC["machine (spec crate)"]
-    RT["L0 · runtime (light_* / avrada_rts)"]
+    RT["L0 · runtime (light_* / light_tasking_* / embedded_*)"]
     BG["L6 · boardgen (tool)"]
 
     HAL --> SPEC
@@ -638,16 +638,17 @@ AVR note: AVR has no SVD culture, but Microchip publishes machine-readable ATDF 
 
 ## 10. Runtime compatibility (L0)
 
-| Runtime profile | Example crates | L2 | machine_blocking | machine_async | machine_tasking | machine_classes |
+The compiler is [gnat-llvm](https://github.com/Ada-Machine-Org/gnat-llvm): one binary for ARM, RISC-V, AVR and Xtensa. It ships no runtimes, so Ada Machine has its own in [`runtimes/`](runtimes/), adopted from [bb-runtimes](https://github.com/AdaCore/bb-runtimes) and others (D22). A project depends on one runtime crate, `<profile>_<chip family>`; [runtimes/docs/STATUS.md](runtimes/docs/STATUS.md) says which exist and what has been tested.
+
+| Runtime profile | Where | L2 | machine_blocking | machine_async | machine_tasking | machine_classes |
 |---|---|---|---|---|---|---|
-| AVR [ZFP](#g-zfp) ([`avrada_rts`](https://github.com/RREE/AVRAda_RTS)) | ATtiny, ATmega | ✔ | ✔ | ✔ (RAM-aware) | ✗ | ✗ |
-| [light](#g-light) ([`light_rp2040`](https://alire.ada.dev/crates/light_rp2040.html), [`bare_runtime`](https://alire.ada.dev/crates/bare_runtime.html)) | RP2040, STM32 | ✔ | ✔ | ✔ | ✗ | ✗ (no proof/need) |
-| light-tasking (`light_tasking_rp2040`) | RP2040, nRF52 | ✔ | ✔ | ✔ | ✔ | (✔) |
-| embedded (`embedded_rp2350`) | RP2350, STM32G4 | ✔ | ✔ | ✔ | ✔ | ✔ |
+| [light](#g-light) | every target, down to the smallest ATtiny | ✔ | ✔ | ✔ (AVR: RAM-aware) | ✗ | ✗ (no proof/need) |
+| light-tasking | every target with at least 4 KB of RAM | ✔ | ✔ | ✔ | ✔ | (✔) |
+| embedded | 32- and 64-bit targets with enough memory | ✔ | ✔ | ✔ | ✔ | ✔ |
 
 The floor for the *contract* is the [light](#g-light) profile with [`No_Exception_Propagation`](#g-nep), `No_Implicit_Heap_Allocations`, `No_Finalization`. Everything in L1/L2/L4 must compile and run there.
 
-**PolarFire SoC** (the top of the range) is served bare-metal: [bb-runtimes](https://github.com/AdaCore/bb-runtimes) carries `polarfiresoc` and `polarfiresoc-smp` targets, so light/light-tasking/embedded profiles are available; `mpfs_pac` + `mpfs_hal` follow the same rules as any MCU. The scope features above the single-core baseline are allocated as follows, none of them touching the HAL contract:
+**PolarFire SoC** (the top of the range) is served bare-metal: the runtimes for its U54 cores come from the `polarfiresoc` targets of [bb-runtimes](https://github.com/AdaCore/bb-runtimes); `mpfs_pac` + `mpfs_hal` follow the same rules as any MCU. The scope features above the single-core baseline are allocated as follows, none of them touching the HAL contract:
 
 - **[SMP](#g-smp)** is a runtime concern (Ravenscar task dispatching domains; `polarfiresoc-smp`). L2 stays per-peripheral; concurrent access control is the application's protected objects, as on one core.
 - **[AMP](#g-amp)** is a *system composition* concern: each partition (e.g. the E51 monitor core vs. the U54 application cores, or RP2040's core1) is its own Ada Machine program with its own runtime, sharing the SoC's PACs. Inter-core channels reuse the §10.3 pattern — SPSC RAM FIFOs are core-to-core links when the consumer is another core rather than a probe. Peripheral ownership across partitions is declared in the board description (§13), making cross-core double-assignment a build-time error like any other.
@@ -663,7 +664,8 @@ There is an apparent contradiction in the layer rules: L0 owns the timekeeping i
 |---|---|
 | [light](#g-light) | Startup code, vector/trap table, memory init — **zero peripheral registers** ([`bare_runtime`](https://alire.ada.dev/crates/bare_runtime.html) + [startup_gen](https://github.com/AdaCore/startup-gen) prove this is fully target-independent already) |
 | light-tasking / embedded | + alarm timer (source of `Ada.Real_Time.Clock` and `delay until`), interrupt controller (enable/priority/masking for ceiling locking), context-switch trap (PendSV on Cortex-M, software trap on RISC-V), [WFI](#g-wfi) idle |
-| AVR [ZFP](#g-zfp) | Startup only. No tick: a tick would confiscate one of the application's few timers, so timing stays in L2/L3 (busy-wait on a calibrated clock) — [AVRAda](https://github.com/RREE/AVRAda_RTS)'s actual practice |
+| light on AVR | Startup only. No tick: a tick would confiscate one of the application's few timers, so timing stays in L2/L3 (busy-wait on a calibrated clock) — [AVRAda](https://github.com/RREE/AVRAda_RTS)'s actual practice |
+| light-tasking on AVR, from 4 KB of RAM | + one timer, chosen by the application with a configuration variable, and the context switch |
 
 So the disputed surface is a handful of words: on Cortex-M, SysTick + NVIC + SCB — which are **architectural**, defined by ARM identically across all vendors; on RISC-V, CLINT (`mtime`/`mtimecmp`) + PLIC at vendor-chosen addresses; plus, occasionally, a vendor timer chosen over SysTick (e.g. a 64-bit vendor timer where SysTick's 24 bits are inconvenient).
 
@@ -697,7 +699,7 @@ Two delegation styles are explicitly **rejected**:
 - *Delegating to L1 as a crate dependency* — for the five reasons in §10.1.
 - *Delegating upward to application-provided hooks at link time* (weak symbols the app must fill in, FreeRTOS-port style): tasking primitives must work during elaboration, before any application code has a say, and link-seam contracts are invisible to both GNATprove and the reader. The one place link-level cooperation already exists — vector-table population — stays tightly specified (runtime owns the table; applications attach through `Attach_Handler` or documented symbol names, §8.2).
 
-The limit cases confirm the direction: the light profile is *already* a fully generic runtime today (`bare_runtime` — zero peripheral registers, everything per-MCU delegated to generated startup/linker files), and AVR needs no seam at all because its floor excludes tasking. The generic-core + generated-board-layer model is the tasking-profile generalization of what the ecosystem's best current practice already does.
+The limit cases confirm the direction: the light profile is *already* a fully generic runtime today (`bare_runtime` — zero peripheral registers, everything per-MCU delegated to generated startup/linker files), and AVR needs the seam only in light-tasking, where the application chooses the timer. The generic-core + generated-board-layer model is the tasking-profile generalization of what the ecosystem's best current practice already does.
 
 ### 10.3 `Ada.Text_IO` and the console channel: a runtime FIFO, application-wired transport
 
@@ -980,7 +982,7 @@ Vendors do not ship SVD for external chips, so these descriptions will be commun
 | `machine_streams` | opt | `Root_Stream_Type` over byte sinks (§15.3, non-SPARK, embedded profile) | `machine` |
 | `maker`, `maker_<board>` | L5 | beginner API + board impls | `machine`, `machine_blocking`, `<mcu>_hal` |
 | `boardgen` | L6 | board-description → Ada generator (tool) | — (its *output* uses L2–L4) |
-| `light_*` / `embedded_*` / `avrada_rts` | L0 | runtimes (existing ecosystem) | — |
+| `light_*`, `light_tasking_*`, `embedded_*` | L0 | runtimes, one crate per profile and chip family ([`runtimes/`](runtimes/)) | `gnat_llvm`, `rts_*` (their sources) |
 
 **Namespace reservation.** Several platform crates contribute child units to the root package `Machine`: the spec crate owns every *contract* unit (the class packages, the `Machine.<Exec>` roots and their `Generic_*` signatures), while adapter crates own the *implementation* children (`machine_blocking` provides `Machine.Blocking.I2C`/`.UART`/`.Delays`, `machine_classes` provides `Machine.Classes`, and so on — cross-crate children of one root are established practice, cf. GNATCOLL). That privilege is *reserved*: only crates defined by the AMRM (§19 roadmap item 7) may declare children of `Machine`, exactly as `Ada.*` is reserved to the language. Third-party code — device drivers above all — uses its own root units: the crate may be *named* `bme280` for registry discoverability, but its library unit is `BME280`, never `Machine.BME280`. This keeps the `Machine` namespace a readable table of contents of the standard, and name clashes structurally impossible.
 
@@ -1056,6 +1058,7 @@ Where Ada Machine sits relative to the platforms an embedded developer would act
 | D19 | I2C target/slave role + RNG (spike 4, Appendix D) | `Machine.I2C.Generic_Target` as a peer signature to `Generic_Master` under the same `Machine.I2C` class package, chained on the same `Bus_Status`, but event-driven (address-match/direction/STOP) rather than caller-initiated (FIFO push/pop) — the role, not the class, decides the shape; `Machine.RNG` as a new class with one narrow signature (`Generic_Source`, one native word per call, no byte-run convenience); the register-file *responder* built on top (`Time_RNG_Target`) kept spike-local rather than folded into `machine`/`machine_regmap` | A single combined "target-mode I2C" signature mixing register-file semantics into `machine`: conflates a genuinely new *bus role* (proven once) with an *application-level protocol choice* (which registers, what they mean) that has no claim to portability yet; folding `Time_RNG_Target`-style logic into `machine_regmap` now would standardize a wire protocol from a single example, the same mistake §6.3's "standardize proven classes only" rule exists to prevent. |
 | D20 | Shared-bus exclusion | Bus claims (§8.5) in L3: `Machine.Generic_Bus_Claim` signature implemented per execution model; drivers take `Acquire`/`Release` as `is null` formals (§14.1); one arbiter per bus wired by application/L6; `Busy` in `Transaction_Status`; common `Config` records for the usual I²C/SPI settings; `Release` is a §7.1 teardown, non-recursive, ghost `Held` for proof | Claims in L2: stateful and execution-model-specific, breaks never-block (D2); drivers deciding sharing themselves: it is a system property, and hard-wires locking cost into single-device AVR builds; reusing the §7.1 chained status alone: error scope gives no exclusion; one global bus lock: serialises unrelated buses. |
 | D21 | Multi-interface peripherals | Data phase decides (§8.6): framing/modulation → `Config` field; extra capability → companion signature (`Generic_Modem_Lines`); different data phase (Microwire, command-oriented QSPI, USART-as-SPI) → own signature + L2 child package under the instance parent (amends D7: one *parent* package per instance, interface children); no mode state in L2 (hardware bits are the state); `Disable` aborts without waiting, adapter waits on `Is_Idle`; Tier A static (SPARK preconditions) / Tier B within-class switching via the D20 claim / cross-class switching static only | One flat package per instance mixing every interface: unbounded subprogram set, no conformance story per interface; `Config` flag for everything: hides different data phases (Microwire control phase, half-duplex) behind a type that cannot express them; mode state mirrored in RAM: duplicates the hardware, can drift (violates D7's stateless L2); variant `Config` for cross-class runtime switching: unrelated status types, pins and drivers share no vocabulary. |
+| D22 | Compiler and runtimes | [gnat-llvm](https://github.com/Ada-Machine-Org/gnat-llvm) is the default compiler, for all targets the same version; the runtimes are in this repository ([`runtimes/`](runtimes/)), one generated crate per profile and chip family over shared sources, `light` everywhere, `light_tasking` from 4 KB of RAM, `embedded` where the memory allows. No runtime has a UART driver (D15) | One GCC cross compiler per architecture: several versions and packages, none for Xtensa, and runtimes of others that own a UART; a runtime crate per chip: the same code many times; light only on AVR: an ATmega2560 or 1284P has the memory for a few tasks, and who does not want to give a timer away takes `light`. |
 
 ## 19. Open questions and roadmap
 

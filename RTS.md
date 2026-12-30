@@ -1,5 +1,7 @@
 # Composing GNAT Bare-Board Runtimes as a Hierarchy of Alire Crates
 
+> A study from the time of the GCC cross compilers. The runtimes that came out of it are in [`runtimes/`](runtimes/), for gnat-llvm.
+
 **The question.** GNAT runtimes for microcontrollers are generated today by [bb-runtimes](https://github.com/AdaCore/bb-runtimes), a Python build system over a monolithic source repository. Could a hierarchy of Alire crates produce the same set of variations instead? Where do the boundaries belong — what is a configuration variable, and what requires its own crate?
 
 **The answer.** Yes, and roughly a third of it already ships. The boundaries sit much further out than they first appear.
