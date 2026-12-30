@@ -43,6 +43,12 @@ package body System.BB.Alarm is
 
    Divider : constant := APB_Hz / Timer_Hz;
 
+   Farthest : constant := 2 ** 62;
+   --  How far ahead an alarm may be, in ticks: 73 000 years. The chip takes
+   --  one that is almost 2 ** 64 ahead for one that has passed, and raises the
+   --  interrupt at once. The Technical Reference Manual does not say so, and
+   --  QEMU does not do it.
+
    Config_Alarm : constant := 2 ** 10;
    Config       : constant Register :=
      2 ** 31                       --  runs
@@ -124,9 +130,12 @@ package body System.BB.Alarm is
    procedure Set (Time : System.BB.Time.Time) is
       use type System.BB.Time.Time;
 
-      Alarm : Unsigned_64         := Unsigned_64 (Time);
+      Now   : System.BB.Time.Time := Read_Clock;
       Later : System.BB.Time.Time := 4;
-      Now   : System.BB.Time.Time;
+      Alarm : Unsigned_64         :=
+        Unsigned_64'Min (Unsigned_64 (Time), Unsigned_64 (Now + Farthest));
+      --  Time'Last stands for "no alarm". One that comes too early does no
+      --  harm: the handler finds nothing to wake up and sets the next one.
    begin
       while Later < Timer_Hz loop
          LACT_CONFIG   := Config;
