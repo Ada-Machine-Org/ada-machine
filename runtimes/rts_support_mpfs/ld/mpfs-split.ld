@@ -15,6 +15,7 @@ MEMORY
   ram  (rwx) : ORIGIN = __ram_base + __ram_offset, LENGTH = __ram_size - __ram_offset
 }
 REGION_ALIAS("CODE", code)
+REGION_ALIAS("CONST", code)
 REGION_ALIAS("DATA", ram)
 REGION_ALIAS("LOAD", code)
 
@@ -22,6 +23,7 @@ SECTIONS
 {
   INCLUDE riscv-stacks.ld
   INCLUDE riscv-code.ld
+  INCLUDE riscv-const.ld
   INCLUDE riscv-unwind.ld
   INCLUDE riscv-data.ld
 }

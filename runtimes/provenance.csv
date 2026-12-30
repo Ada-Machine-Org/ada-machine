@@ -1094,6 +1094,7 @@ rts_support_rp2/boot2/boot2_helpers/wait_ssi_ready.S,verbatim,raspberrypi/pico-s
 rts_support_rp2/boot2/boot2_w25q080.S,verbatim,raspberrypi/pico-sdk,079c6f39023649b154152db30f1d781e884879bc,src/rp2040/boot_stage2/boot2_w25q080.S,c35fb81fa33e15779a52d41c765fc7bd67bfc79f,BSD-3-Clause,
 rts_support_rp2/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_sources/machine_embedded/s-memory.adb,modified,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/full/s-memory.adb,e7c442b28506af5d8e732e82e99b9041d7cb8bc9,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
+rts_support_esp32c3/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__riscv.ads,3fef38c94473456957abe699b0a236c22beb5d3c,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_support_mpfs/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__riscv.ads,3fef38c94473456957abe699b0a236c22beb5d3c,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_support_stm32f4/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_support_test/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
