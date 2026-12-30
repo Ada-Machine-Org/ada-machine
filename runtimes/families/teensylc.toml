@@ -60,6 +60,19 @@ value = "0xFB"
 kind = "renode"
 machine = "teensylc"
 models = "kinetis.cs"
+#  The chip answers an access below its memory with a bus error; Renode only
+#  logs it. The MPU of the simulator, which the chip does not have, stands for
+#  that: region 0 forbids the 2 KB below the memory, region 1 allows the
+#  registers of the processor.
+commands = [
+  "sysbus WriteDoubleWord 0xE000ED98 0",
+  "sysbus WriteDoubleWord 0xE000ED9C 0x1FFFF000",
+  "sysbus WriteDoubleWord 0xE000EDA0 0x10000015",
+  "sysbus WriteDoubleWord 0xE000ED98 1",
+  "sysbus WriteDoubleWord 0xE000ED9C 0xE0000000",
+  "sysbus WriteDoubleWord 0xE000EDA0 0x13000027",
+  "sysbus WriteDoubleWord 0xE000ED94 5",
+]
 [simulator.final]
 "mcg Summary" = "core {CPU_MHz} MHz, .*, PLL"
 "sim Stopped" = "True"
