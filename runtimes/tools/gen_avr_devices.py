@@ -33,6 +33,8 @@ TABLE = f'{CRATE}/devices.json'
 FAMILY = f'{ROOT}/families/avr.toml'
 COMMIT = '490384175ced9b387a1c76d86f6ee7f0cff70109'
 SPDX = 'SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1'
+#  Wrong in avr-libc; these are from avrdude and Microchip's device files
+SIGNATURES = {'attiny4': '1e8f0a', 'attiny5': '1e8f09'}
 LEAST_RAM_FOR_TASKS = 4096
 NO_RAM = ('attiny11', 'attiny12', 'attiny15', 'attiny28')
 
@@ -115,7 +117,8 @@ def facts(mcu, m):
     d['vector_size'] = entry
     d['vectors'] = m.number('_VECTORS_SIZE') // entry
     d['sph'] = 'SPH' in m or xmega
-    d['signature'] = '%02x%02x%02x' % tuple(m.number(f'SIGNATURE_{i}') for i in range(3))
+    d['signature'] = SIGNATURES.get(mcu) or \
+        '%02x%02x%02x' % tuple(m.number(f'SIGNATURE_{i}') for i in range(3))
     if xmega:
         d['ccp'] = m.address('CCP') or m.address('CPU_CCP')
         d['reset_flags'] = m.address('RSTCTRL_RSTFR')
@@ -148,7 +151,11 @@ def facts(mcu, m):
     #  The header of the ATmega323 has one more vector than its table
     d['vectors'] = max(d['vectors'], max(vectors)[0] + 1)
     d['interrupts'] = {n: v for v, n in sorted(vectors)}
-    if d['ram'] >= LEAST_RAM_FOR_TASKS:
+    if 'USBCON' in m and 'UDIEN' in m:
+        d['usb'] = {'control': m.address('USBCON'), 'enable': m.address('UDIEN')}
+    #  Timer1 of the ATmega64HVE and 64HVE2 has 8 bits, or 16 with the bit TCW1.
+    #  Nobody has tried a clock with it, so there are no tasks for them.
+    if d['ram'] >= LEAST_RAM_FOR_TASKS and 'TCW1' not in m:
         d['timers'] = timers(mcu, d, m)
         assert d['timers'], mcu
     return d
@@ -246,6 +253,9 @@ def device_inc(mcu, d):
 #define AVR_SLEEP           {d["sleep"]:#x}
 #define AVR_SLEEP_ENABLE    {d["sleep_enable"]:#x}
 '''
+    if 'usb' in d:
+        t += f'#define AVR_USB_CONTROL     {d["usb"]["control"]:#x}\n'
+        t += f'#define AVR_USB_ENABLE      {d["usb"]["enable"]:#x}\n'
     if 'ccp' in d:
         t += f'#define AVR_CCP             {d["ccp"]:#x}\n'
     if 'software_reset' in d:

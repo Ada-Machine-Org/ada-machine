@@ -16,7 +16,7 @@ package AVR_Device is
    pragma Pure;
 
    Name         : constant String := "ATtiny5";
-   Signature    : constant := 16#1E9009#;
+   Signature    : constant := 16#1E8F09#;
 
    Flash_Size   : constant := 512;
    Flash_Window : constant := 16#4000#;

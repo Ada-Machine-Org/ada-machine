@@ -5,7 +5,7 @@ Two crates serve all chips; the variable `Device` names the chip, for example `a
 | Runtime | Chips | Tasking |
 |---|---|---|
 | `light_avr` | 203 ATmega and ATtiny, from the ATtiny4 with 512 bytes of flash and 32 bytes of memory | no |
-| `light_tasking_avr` | the 42 ATmega with at least 4 KB of memory and a 16-bit timer: ATmega64, 128, 640 to 649, 1280, 1281, 1284, 2560, 2561, 6450, 6490, 3208, 3209, 4808, 4809 and their variants, except the ATmega103 | Jorvik |
+| `light_tasking_avr` | the 40 ATmega with at least 4 KB of memory and a 16-bit timer: ATmega64, 128, 640 to 649, 1280, 1281, 1284, 2560, 2561, 6450, 6490, 3208, 3209, 4808, 4809 and their variants, except the ATmega103, 64HVE and 64HVE2 | Jorvik |
 
 None of them has run on a chip yet: see [STATUS.md](../STATUS.md). There is nothing for ATtiny11, 12, 15 and 28, which have no memory for a stack, nor for ATxmega and the newer AVR Dx and Ex.
 
@@ -22,6 +22,8 @@ A change of `Device` needs a clean build: the objects of the old chip do not fit
 | ATtiny85 boards | `light_avr.Device = "attiny85"` |
 
 `CPU_Hz` exists only with tasking. On most chips the fuses choose the clock, and the variable has to say the same. On ATmega3208 to 4809 the kernel sets the divider itself, but the fuse `OSCCFG` still chooses between 16 and 20 MHz. If it does not match, the program stops at the start with `Program_Error`. Arduino's fuses choose 16 MHz, a new chip has 20.
+
+**ATmega64, 64A, 128 and 128A** leave the factory with the fuse `M103C` programmed. The chip then behaves like the older ATmega103, with other memory, and no program for these runtimes starts. Clear the fuse once: `avrdude -c usbasp -p m128 -U efuse:w:0xff:m`.
 
 `light_avr` changes no clock: a new ATmega328P or ATtiny85 runs at 1 MHz, a new tinyAVR-0/1/2 or megaAVR-0 at a sixth of its oscillator, until the fuses or the program say otherwise.
 
@@ -116,6 +118,8 @@ end Hello;
 
 After an unhandled exception the program stops, and the message stays in the buffer. Without a console there is no message. With `Restart_On_Fault = true` the chip restarts.
 
+Do not use `Restart_On_Fault` with the boot loader of an older Nano (57600 baud) or of an Arduino Mega 1280. They do not switch the watchdog off, which then resets the chip again and again, until the power is switched off. Optiboot, the boot loader of the Uno, is fine.
+
 The console, and all else, also works without a chip:
 
 ```bash
@@ -144,9 +148,10 @@ On tinyAVR-0/1/2 and megaAVR-0 the handler has to clear the flag of its interrup
 ## What the runtime uses, and what it leaves
 
 - **Watchdog**: off after the start. With `Restart_On_Fault` it does the restart; on tinyAVR-0/1/2 and megaAVR-0 the software reset does.
-- **Cause of the reset**: the variable `__gnat_reset_flags`, a byte. The start clears the register, because the watchdog could not be switched off otherwise.
+- **Cause of the reset**: the variable `__gnat_reset_flags`, a byte. The start clears the register, because the watchdog could not be switched off otherwise. A boot loader, as on the Arduino boards, has cleared it before, so there the variable is 0.
 - **Timer**: a runtime with tasking owns the timer `Tick_Timer`, by default Timer5 on an ATmega2560, TCA0 on an ATmega4809. PWM on its pins is not possible.
 - **Sleep**: without anything to do, a runtime with tasking puts the processor into the idle mode. Peripherals run on.
+- **USB** of the ATmega8U2 to 32U4: off after the start, because the boot loader of the Leonardo leaves it on.
 - **All else** is as after a reset.
 
 `Ada.Real_Time` is as exact as the clock of the chip: 1 % or worse without a crystal.

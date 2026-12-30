@@ -146,6 +146,14 @@ _start_rom:
 	cpc	r27, r20
 	brne	1b
 
+#ifdef AVR_USB_CONTROL
+	/* The boot loader of a Leonardo starts the program without a reset and
+	 * leaves the interrupts of the USB controller on. Switch it off. */
+	store	AVR_USB_ENABLE, zero
+	ldi	r24, 0x20			/* as after a reset */
+	store	AVR_USB_CONTROL, r24
+#endif
+
 #if RTS_TASKING
 	ldi	r24, AVR_SLEEP_ENABLE		/* for the idle task; mode 0 */
 	store	AVR_SLEEP, r24
@@ -163,12 +171,15 @@ _start_rom:
 	.set	__do_clear_bss, _start_rom
 
 #if !RTS_TASKING
-	/* The main program has returned; handlers of interrupts still run */
+	/* The main program has returned; handlers of interrupts still run. On
+	 * older chips the register also says which edge of a pin interrupts, and
+	 * the program may have chosen a deeper sleep. */
 	.section .text.__gnat_main_done,"ax",@progbits
 	.weak	__gnat_main_done
 	.type	__gnat_main_done, @function
 __gnat_main_done:
-	ldi	r24, AVR_SLEEP_ENABLE		/* mode 0: idle */
+	load	r24, AVR_SLEEP
+	ori	r24, AVR_SLEEP_ENABLE
 	store	AVR_SLEEP, r24
 1:	sleep
 	rjmp	1b

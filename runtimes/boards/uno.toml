@@ -1,7 +1,7 @@
 title = "Arduino Uno"
 family = "avr"
 profiles = ["light"]
-note = "The LED L, pin 13. A Nano is the same board for these images; with the old boot loader it needs `-b 57600`."
+note = "The LED L, pin 13. A Nano is the same board for these images; with the old boot loader it needs `-b 57600`, and must not run a program with `Restart_On_Fault`."
 without = ["avr_interrupt_tca"]
 flash = '''
 ```bash

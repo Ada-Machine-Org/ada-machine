@@ -29,15 +29,15 @@ generate_c = false
 [configuration.variables.Device]
 type = "Enum"
 values = [
-  "atmega64", "atmega64a", "atmega64c1", "atmega64hve", "atmega64hve2",
-  "atmega64m1", "atmega64rfr2", "atmega128", "atmega128a", "atmega128rfa1",
-  "atmega128rfr2", "atmega256rfr2", "atmega640", "atmega644", "atmega644a",
-  "atmega644p", "atmega644pa", "atmega644rfr2", "atmega645", "atmega645a",
-  "atmega645p", "atmega649", "atmega649a", "atmega649p", "atmega1280",
-  "atmega1281", "atmega1284", "atmega1284p", "atmega1284rfr2", "atmega2560",
-  "atmega2561", "atmega2564rfr2", "atmega3208", "atmega3209", "atmega4808",
-  "atmega4809", "atmega6450", "atmega6450a", "atmega6450p", "atmega6490",
-  "atmega6490a", "atmega6490p",
+  "atmega64", "atmega64a", "atmega64c1", "atmega64m1", "atmega64rfr2",
+  "atmega128", "atmega128a", "atmega128rfa1", "atmega128rfr2",
+  "atmega256rfr2", "atmega640", "atmega644", "atmega644a", "atmega644p",
+  "atmega644pa", "atmega644rfr2", "atmega645", "atmega645a", "atmega645p",
+  "atmega649", "atmega649a", "atmega649p", "atmega1280", "atmega1281",
+  "atmega1284", "atmega1284p", "atmega1284rfr2", "atmega2560", "atmega2561",
+  "atmega2564rfr2", "atmega3208", "atmega3209", "atmega4808", "atmega4809",
+  "atmega6450", "atmega6450a", "atmega6450p", "atmega6490", "atmega6490a",
+  "atmega6490p",
 ]
 default = "atmega2560"
 

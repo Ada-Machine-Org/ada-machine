@@ -167,7 +167,7 @@ Notes
 - ATmega103 has 4000 bytes RAM, below the floor: `light` only.
 - Flash in data space (constants need no RAM): ATtiny 0/1/2 at **0x8000**, megaAVR 0 at **0x4000**, avrtiny at **0x4000** [R] `MAPPED_PROGMEM_START`.
 
-### Devices for `light-tasking` (42, 4096 bytes or more)
+### Devices for `light-tasking` (42 with 4096 bytes or more; the ATmega64HVE and 64HVE2 are left out)
 
 atmega64 64a 128 128a 640 1280 1281 2560 2561 644 644a 644p 644pa 1284 1284p 645 645a 645p 649 649a 649p 6450 6450a 6450p 6490 6490a 6490p 64c1 64m1 64hve 64hve2 64rfr2 644rfr2 128rfa1 128rfr2 1284rfr2 256rfr2 2564rfr2 3208 3209 4808 4809. No ATtiny qualifies (maximum 3 KB).
 
@@ -187,7 +187,7 @@ Interrupt = vector number of `TIMERn_COMPA`. All match-A bits are OCIEnA = OCFnA
 | 1 | 64 64a 128 128a | 4F | 4E | 4C | 4A | 57 | 56 | 4 | 12 |
 | 3 | 64 64a 128 128a | 8B | 8A | 88 | 86 | 7D | 7C | 4 | 26 |
 
-ATmega640/1280/1281/2560/2561 and the rf parts have all four. ATmega64HVE/HVE2 are battery-management parts: the header gives these addresses, but check the timer's modes in the data sheet before enabling tasking there **[I]**.
+ATmega640/1280/1281/2560/2561 and the rf parts have all four. ATmega64HVE/HVE2 are battery-management parts: the header gives these addresses, but Timer1 has 8 bits, or 16 with the bit `TCW1`, so there is no `light_tasking` for them; check the timer's modes in the data sheet before enabling tasking there **[I]**.
 
 megaAVR 0 (3208 3209 4808 4809): TCA0 `CTRLA` 0A00, `INTCTRL` 0A0A, `INTFLAGS` 0A0B, `CNT` 0A20, `PER` 0A26, `CMP0` 0A28, vector 9 (`TCA0_CMP0`). RTC `CTRLA` 0140, `STATUS` 0141, `INTCTRL` 0142, `INTFLAGS` 0143, `CLKSEL` 0147, `CNT` 0148, `PER` 014A, `CMP` 014C, vector 3.
 
