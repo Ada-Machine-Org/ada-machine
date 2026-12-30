@@ -12,6 +12,8 @@ package Expected is
 
    function Is_Right (R : Report; Nowhere : Address) return Boolean is
      (if Is_V6 then R.Number = 3
+        and then ((R.Status = 0 and then R.Data_Address = Null_Address)
+                  or else (R.Status = 16#82# and then R.Data_Address = Nowhere))
       else R.Data_Address = Nowhere
         and then ((R.Number = 3 and then R.Status = 16#8200#)
                   or else (R.Number = 4 and then R.Status = 16#82#)));

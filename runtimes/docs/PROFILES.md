@@ -87,13 +87,13 @@ The program is over when the handler begins:
 - Interrupts are disabled, and no task goes on. So no `delay`, no protected objects, and nothing that waits for an interrupt. `Clock` goes on for a while, but do not rely on it.
 - It runs on the stack of the main program, from its start on, as the old one may be the reason for the fault. `Main_Stack_Size` has to be enough for it. On AVR it goes on below the interrupted program.
 - Variables may be wrong. The handler should use as few as possible, and it can come before the program is elaborated.
-- An exception must not leave it. That would call the last chance handler, where nothing may wait either: a `delay until` that is meant to stop only one task gives `the fault handler must not wait` on the console, and the program stops.
+- An exception must not leave it. That would call the last chance handler, where nothing may wait either: a `delay until` or an entry call that is meant to stop only one task gives `the fault handler must not wait` on the console, and the program stops.
 
 So it is the place to switch outputs off, to keep the report in a variable in the section `.noinit`, which a restart does not clear, or to send it over a UART by polling. When the handler returns, the runtime stops the program, or restarts it with `Restart_On_Fault = true`.
 
 A fault in the handler does the same: the console gets `fault in the fault handler`, and the handler is not called again. There is one exception. On Armv6-M (RP2040, SAMD21, Teensy LC), a second fault after one in an interrupt handler locks the processor up, and then only a watchdog can restart it.
 
-In `light`, an interrupt without a handler counts as a fault too: `Number` is 16 or more on Cortex-M for one of the chip, 15 for SysTick, 14 for PendSV, 11 for SVCall and 2 for NMI. On RISC-V it has its highest bit set. On Xtensa it is below 8, and `Status` has the lines that wait, one bit for each. With tasking, it raises `Program_Error` in the kernel, which is for the last chance handler. An AVR has no faults, so this is all the handler is for there, and the report is empty.
+In `light`, an interrupt without a handler counts as a fault too: `Number` is 16 or more on Cortex-M for one of the chip, 15 for SysTick, 14 for PendSV, 11 for SVCall and 2 for NMI. On RISC-V it has its highest bit set. On Xtensa it is the level, below 8, and `Status` has the lines that wait and are enabled, one bit for each. With tasking, it raises `Program_Error` in the kernel, which is for the last chance handler. An AVR has no faults, so this is all the handler is for there, and the report is empty.
 
 [`tests/own_fault_handler`](../tests/own_fault_handler/) and the tests with longer names next to it check this.
 

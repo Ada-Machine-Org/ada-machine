@@ -36,6 +36,7 @@
 --  This package has been specifically tailored to meet the Ravenscar Profile
 --  restrictions on all Ravenscar targets.
 
+with System.Fault_Handling;
 with System.Task_Primitives.Operations;
 
 package body Ada.Real_Time.Delays is
@@ -53,6 +54,14 @@ package body Ada.Real_Time.Delays is
       --  operation) is called from a protected operation.
 
       if STPO.Self.Common.Protected_Action_Nesting > 0 then
+         --  In the handler of the application for faults, waiting ends the
+         --  program. An exception here would only come back, if the last
+         --  chance handler is what waits.
+
+         if System.Fault_Handling.In_Handler then
+            System.Fault_Handling.Stop_Waiting;
+         end if;
+
          raise Program_Error;
       else
          STPO.Delay_Until (STPO.Time (T));

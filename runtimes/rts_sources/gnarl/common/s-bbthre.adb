@@ -36,6 +36,7 @@
 
 pragma Restrictions (No_Elaboration_Code);
 
+with System.Fault_Handling;
 with System.Parameters;
 with System.BB.Interrupts;
 with System.BB.Protection;
@@ -342,6 +343,13 @@ package body System.BB.Threads is
          Self_Id.Wakeup_Signaled := False;
 
       else
+         --  In the handler of the application for faults, waiting ends the
+         --  program
+
+         if System.Fault_Handling.In_Handler then
+            System.Fault_Handling.Stop_Waiting;
+         end if;
+
          --  Update status
 
          Self_Id.State := Suspended;

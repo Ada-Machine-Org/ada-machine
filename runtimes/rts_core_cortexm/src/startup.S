@@ -33,6 +33,7 @@ _start_rom:
 	msr	msplim, r1
 #endif
 	msr	control, r1
+	msr	psp, r1			/* unknown after a reset; 0 is no stack */
 	isb
 	ldr	r0, =__stack_end
 #if defined(__ARM_ARCH_8M_MAIN__)

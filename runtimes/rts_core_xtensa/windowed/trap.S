@@ -240,11 +240,13 @@ __gnat_irq_nesting:
 	 *
 	 *   __gnat_fault (Vector, Cause, PC, Address, PS, LR)
 	 *
-	 * Vector is the level, or 8 kernel, 9 user, 10 double. */
+	 * Vector is the level, or 8 kernel, 9 user, 10 double. For an interrupt
+	 * (level 4, 5 and 7; 6 is the debugger), Cause is 4 and Address has the
+	 * lines that wait. */
 	.section .iram1.fault,"ax",@progbits
 	.literal_position
 
-	.macro	fault vector, level, pc, ps
+	.macro	fault vector, level, pc, ps, interrupt=0
 	.balign	4
 	.globl	__gnat_fault_\vector
 	.type	__gnat_fault_\vector, @function
@@ -254,11 +256,21 @@ __gnat_fault_\vector:
 	s32i	a0, a1, 24
 	movi	a0, \vector
 	s32i	a0, a1, 0
+	.if	\interrupt
+	movi	a0, 4
+	.else
 	rsr	a0, exccause
+	.endif
 	s32i	a0, a1, 4
 	rsr	a0, \pc
 	s32i	a0, a1, 8
+	.if	\interrupt
+	rsr	a0, interrupt
+	rsr	a2, intenable
+	and	a0, a0, a2
+	.else
 	rsr	a0, excvaddr
+	.endif
 	s32i	a0, a1, 12
 	rsr	a0, \ps
 	s32i	a0, a1, 16
@@ -268,16 +280,20 @@ __gnat_fault_\vector:
 	.size	__gnat_fault_\vector, . - __gnat_fault_\vector
 	.endm
 
-	fault	4, 4, epc4, eps4
-	fault	5, 5, epc5, eps5
+	fault	4, 4, epc4, eps4, 1
+	fault	5, 5, epc5, eps5, 1
 	fault	6, 6, epc6, eps6
-	fault	7, 7, epc7, eps7
+	fault	7, 7, epc7, eps7, 1
 	fault	8, 1, epc1, ps
 	fault	9, 1, epc1, ps
 	fault	10, 1, depc, ps
 
 	.balign	4
 fault_common:
+	/* System.Interrupt_Lock sets level 3, which would let an interrupt of a
+	 * higher level in again */
+	movi	a0, 0
+	wsr	a0, intenable
 	movi	a0, PS_UM | PS_INTLEVEL (15)
 	wsr	a0, ps
 	rsync
@@ -326,6 +342,8 @@ __gnat_irq_handler:
 	rsr	a13, interrupt		/* instead of an address: which line */
 	rsr	a8, intenable
 	and	a13, a13, a8
+	movi	a8, 0
+	wsr	a8, intenable
 	rsr	a14, ps
 	movi	a15, 0
 	movi	a8, __gnat_fault

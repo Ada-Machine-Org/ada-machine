@@ -42,6 +42,7 @@
 --  This package contains all primitives related to Protected_Objects.
 --  Note: the compiler generates direct calls to this interface, via Rtsfind.
 
+with System.Fault_Handling;
 with System.Task_Primitives.Operations;
 with System.Tasking.Queuing;
 with System.Restrictions;
@@ -270,6 +271,14 @@ package body System.Tasking.Protected_Objects.Operations is
       --  called from a protected action.
 
       if Self_ID.Common.Protected_Action_Nesting > 0 then
+         --  In the handler of the application for faults, waiting ends the
+         --  program. An exception here would only come back, if the last
+         --  chance handler is what waits.
+
+         if System.Fault_Handling.In_Handler then
+            System.Fault_Handling.Stop_Waiting;
+         end if;
+
          raise Program_Error with "potentially blocking operation";
       end if;
 

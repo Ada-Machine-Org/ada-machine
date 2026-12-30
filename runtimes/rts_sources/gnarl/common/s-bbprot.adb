@@ -76,13 +76,9 @@ package body System.BB.Protection is
 
       --  In the handler of the application for faults of the processor they
       --  stay disabled, and no other task may run. An exception in it gets
-      --  here too. If the current task is to wait, the program is over.
+      --  here too. Whatever would wait stops the program before it comes here.
 
       if System.Fault_Handling.In_Handler then
-         if Threads.Queues.Running_Thread.State /= Threads.Runnable then
-            System.Fault_Handling.Stop_Waiting;
-         end if;
-
          return;
       end if;
 

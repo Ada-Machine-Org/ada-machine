@@ -42,6 +42,7 @@ with System.BB.Protection;
 with System.BB.Parameters;
 with System.BB.Threads.Queues;
 with System.BB.Timing_Events;
+with System.Fault_Handling;
 with System.Multiprocessors.Fair_Locks;
 
 package body System.BB.Time is
@@ -338,6 +339,13 @@ package body System.BB.Time is
 
       if T > Now then
 
+         --  In the handler of the application for faults, waiting ends the
+         --  program
+
+         if System.Fault_Handling.In_Handler then
+            System.Fault_Handling.Stop_Waiting;
+         end if;
+
          --  Extract the thread from the ready queue. When a thread wants to
          --  wait for an alarm it becomes blocked.
 
@@ -355,7 +363,8 @@ package body System.BB.Time is
             Update_Alarm (Get_Next_Timeout (Current_CPU));
          end if;
 
-      else
+      elsif not System.Fault_Handling.In_Handler then
+
          --  If alarm time is not in the future, the thread must yield the CPU
 
          Yield (Self);

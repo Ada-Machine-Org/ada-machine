@@ -98,6 +98,16 @@ __gnat_fault_entry:
 #endif
 	ldr	r1, [r3, #24]
 	ldr	r2, [r3, #20]
+	/* A second bus fault of a write that was buffered can come before this
+	 * code has left the first fault. Then the frame is the one from below:
+	 * go on with what it holds. */
+	ldr	r4, =__gnat_fault
+	subs	r4, #1
+	cmp	r1, r4
+	bne	3f
+	ldr	r0, [r3, #0]
+	ldr	r1, [r3, #4]
+	ldr	r2, [r3, #8]
 3:	ldr	r3, =__stack_end	/* nothing returns: use all of it again */
 #if defined(__ARM_ARCH_8M_MAIN__)
 	movs	r4, #0
