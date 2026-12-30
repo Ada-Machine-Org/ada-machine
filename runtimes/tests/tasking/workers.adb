@@ -12,6 +12,11 @@ package body Workers is
 
    Begin_Fast, Begin_Judge : Suspension_Object;
 
+   function Line (Length : Natural) return String with No_Inline;
+   --  Its result is on the secondary stack of the task
+
+   function Line (Length : Natural) return String is ((1 .. Length => '-'));
+
    ----------------
    -- Shared data --
    ----------------
@@ -111,6 +116,8 @@ package body Workers is
       Checks.Check (Trace.Fast = Rounds, "periodic task ran every time");
       Mailbox.Get (Value);
       Checks.Check (Value = Rounds, "entry of a protected object");
+      Checks.Check (Line (Value) & '>' = Line (Rounds) & '>',
+                    "secondary stack of a task");
 
       Start := Clock;
       declare

@@ -158,9 +158,14 @@ private
    --  SS_Stack forms the bounds of the internal memory array.
 
    type Memory is array (SS_Ptr range <>) of SSE.Storage_Element;
-   for Memory'Alignment use Standard'Maximum_Alignment;
-   --  The region of memory that holds the stack itself. Requires maximum
-   --  alignment for efficient stack operations.
+   for Memory'Alignment use
+     Integer'Min (Standard'Maximum_Alignment,
+                  Standard'Address_Size / System.Storage_Unit);
+   --  The region of memory that holds the stack itself. The original has
+   --  Standard'Maximum_Alignment. But the file that the binder generates makes
+   --  the stacks of the tasks, and gprbuild compiles it without -gnateT, which
+   --  raises this value on Xtensa: the runtime would look for them at other
+   --  addresses. SS_Allocate aligns every object by its address.
 
    --  Secondary stack data structure
 
