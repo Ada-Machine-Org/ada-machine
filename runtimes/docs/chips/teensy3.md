@@ -71,7 +71,7 @@ That also means that the message of an unhandled exception or of a processor fau
 ## Limits
 
 - The memory begins below `0x20000000` and ends above. The processor cannot make a misaligned access across that address. The compiler makes none; machine code of your own must not, either.
-- **Teensy LC**: 8 KB of memory. With tasking, the defaults are 640 bytes for the stack of a task, 512 for interrupts, 1024 for the main program and 512 for the console. Three tasks fit with that. Nothing notices when a task leaves its stack.
+- **Teensy LC**: 8 KB of memory. With tasking, the defaults are 640 bytes for the stack of a task, 512 for interrupts, 1024 for the main program and 384 for the console. Three tasks fit with that. Nothing notices when a task leaves its stack.
 - The last 2 KB of flash of the Teensy LC are left free, because PJRC's libraries keep settings there.
 - `Long_Float` is computed in software on all of them, `Float` on the Teensy LC, 3.1 and 3.2.
 

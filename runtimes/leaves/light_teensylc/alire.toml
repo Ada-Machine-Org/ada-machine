@@ -61,7 +61,7 @@ default = 256
 type = "Integer"
 first = 0
 last = 16384
-default = 512
+default = 384
 
 #  Bytes of the buffer that Ada.Text_IO reads from; 0 = no input.
 [configuration.variables.Console_Input_Size]

@@ -34,7 +34,8 @@ Main_Stack_Size = { light = 2048, light_tasking = 1024 }
 Default_Task_Stack_Size = 640
 Interrupt_Stack_Size = 512
 Secondary_Stack_Size = 256
-Console_Size = 512
+Console_Size = 384
+Interrupt_Secondary_Stack_Size = 64
 
 [variables.CPU_MHz]
 type = "Integer"
