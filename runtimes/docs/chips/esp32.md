@@ -72,7 +72,7 @@ A processor fault writes a line like `fault 00000009 cause 0000001c pc 4201004e 
 
 - **One core.** The second one stays without a clock. `Max_CPUs = 2` does not compile.
 - **Stack**: an interrupt stores all registers on the stack of the task it interrupts: more than 300 bytes, and more again when it leads to a task switch. Allow 600 for small tasks; this number is an estimate. A stack that overflows is not detected; it overwrites what is below.
-- **Local objects with `Alignment` above 32** can be wrong: the compiler does not always align them, and an interrupt at the start of the subprogram can destroy registers of its caller. Declare such objects in a package.
+- **Local objects** may have any `Alignment`, but above 16 only in a subprogram without parameters in memory (more than six words); the compiler reports an error there.
 - **Vector instructions of the ESP32-S3**: their registers (Q0 to Q7 and the special ones) are not saved. Use them in one task only and in no interrupt handler. The compiler does not generate them by itself.
 - **External memory** (PSRAM) is not set up.
 - **Long_Float** is computed by software; only `Float` uses the FPU. The square root of `Float` is software too.

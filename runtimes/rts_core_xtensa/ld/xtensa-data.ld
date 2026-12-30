@@ -7,8 +7,9 @@
  */
 SECTIONS
 {
-  /* The stacks come first in the memory. On ESP32 and ESP8266 an overflow then
-   * leaves the memory and faults; on ESP32-S3 it runs into the code. */
+  /* The stacks come first in the memory. On the ESP8266 an overflow then
+   * leaves the memory and faults. On the ESP32 it does so after 8 KB, where the
+   * ROM keeps variables; on the ESP32-S3 it runs into the code. */
   .stacks (NOLOAD) : ALIGN(16)
   {
     *(.noinit.interrupt_stacks)
