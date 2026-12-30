@@ -1,8 +1,6 @@
-#  Atomic operations of 1, 2 and 4 bytes: what they return, what they store, and
-#  that they leave the interrupt mask alone
+#  The atomic operations that the compiler offers, on every runtime: either
+#  instructions or routines of the runtime
 main = "atomics_test"
-languages = ["Ada", "C"]
-families = ["rp2040", "rp2350", "samd21", "test_armv6m", "test_armv8m"]
 expect = ['^DONE']
 refuse = ['FAILED']
 timeout = 20

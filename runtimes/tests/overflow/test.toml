@@ -1,0 +1,7 @@
+#  A stack overflow of the main program ends in a fault report, not in changed
+#  variables
+main = "overflow_test"
+expect = ['^hello', '^fault ']
+refuse = ['FAILED']
+end = '^fault .*\n'
+timeout = 10
