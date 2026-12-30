@@ -3,6 +3,16 @@
 The console is the FIFO of System.Console in memory (the layout of SEGGER RTT).
 It is read through the monitor of the simulator, as a debug probe does on a
 board, so the image is the one that goes to the board.
+
+The table [simulator] of families/<family>.toml says how to run an image:
+
+    kind      which run_<kind> below; default "qemu"
+    binary    the program; the environment variable RTS_<KIND> replaces it
+    machine   argument of -M
+    args      more arguments; {elf} is the image. Default: -kernel {elf}
+    pointer   bytes of an address, default 4
+    only      settings for which the simulator is true to the chip, for example
+              { Device = ["stm32f405", "stm32f407"] }; else the test is skipped
 """
 import os
 import re
@@ -11,13 +21,6 @@ import struct
 import subprocess
 import tempfile
 import time
-
-#  How to run each family. "machine" may depend on the settings.
-QEMU = {
-    'stm32f4': dict(binary='qemu-system-arm', machine=lambda c: 'netduinoplus2',
-                    only=lambda c: c['Device'] in ('stm32f405', 'stm32f407')),
-}
-
 
 def symbol(elf, name):
     out = subprocess.run(['llvm-nm', elf], capture_output=True, text=True, check=True).stdout
@@ -93,25 +96,31 @@ class Console:
         self.read_offset = wr
 
 
-def run(elf, family, settings, spec, timeout):
-    q = QEMU.get(family)
-    if q is None or not q['only'](settings):
+def run(elf, simulator, settings, spec, timeout):
+    """-> {"console": text, "simulator": name} or {"skip": reason}"""
+    if not simulator:
         return {'skip': 'no simulator for this chip'}
-    address = symbol(elf, '_SEGGER_RTT')
-    if address is None:
+    for name, values in simulator.get('only', {}).items():
+        if settings[name] not in values:
+            return {'skip': f'no simulator for {name}={settings[name]}'}
+    if symbol(elf, '_SEGGER_RTT') is None:
         return {'skip': 'the image has no console'}
-    folder = tempfile.mkdtemp(prefix='rts-')
-    path = f'{folder}/monitor'
-    cmd = [os.environ.get('RTS_QEMU', q['binary']), '-M', q['machine'](settings),
-           '-display', 'none', '-serial', 'none',
-           '-monitor', f'unix:{path},server,nowait'] + q.get('args', lambda e, c: ['-kernel', e])(elf, settings)
-    log = open(f'{elf[:-4]}.qemu.log', 'w')
+    kind = simulator.get('kind', 'qemu')
+    return globals()[f'run_{kind}'](elf, simulator, settings, spec, timeout)
+
+
+def run_qemu(elf, simulator, settings, spec, timeout):
+    path = tempfile.mkdtemp(prefix='rts-') + '/monitor'
+    args = [a.replace('{elf}', elf) for a in simulator.get('args', ['-kernel', '{elf}'])]
+    cmd = [os.environ.get('RTS_QEMU', simulator['binary']), '-M', simulator['machine'],
+           '-display', 'none', '-serial', 'none', '-monitor', f'unix:{path},server,nowait'] + args
+    log = open(f'{elf[:-4]}.simulator.log', 'w')
     process = subprocess.Popen(cmd, stdout=log, stderr=log)
     end = time.time() + timeout
     text = ''
     try:
         monitor = Monitor(path)
-        console = Console(monitor.memory, address, q.get('width', 4))
+        console = Console(monitor.memory, symbol(elf, '_SEGGER_RTT'), simulator.get('pointer', 4))
         while time.time() < end:
             console.poll()
             text = console.text.decode('latin-1')
@@ -127,4 +136,4 @@ def run(elf, family, settings, spec, timeout):
     finally:
         process.terminate()
         process.wait()
-    return {'console': text.replace('\r', ''), 'simulator': os.path.basename(cmd[0]) + ' ' + cmd[2]}
+    return {'console': text.replace('\r', ''), 'simulator': os.path.basename(cmd[0]) + ' ' + simulator['machine']}

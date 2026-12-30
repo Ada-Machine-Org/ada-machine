@@ -228,7 +228,9 @@ def main():
     if args.command == 'build':
         print(elf)
         return
-    result = simulate.run(elf, family, {n: v[1] for n, v in variables.items()},
+    with open(f'{ROOT}/families/{family}.toml', 'rb') as f:
+        simulator = tomllib.load(f).get('simulator')
+    result = simulate.run(elf, simulator, {n: v[1] for n, v in variables.items()},
                           spec, args.timeout or spec.get('timeout', 20))
     label = f'{tag} {test}'
     if result.get('skip'):

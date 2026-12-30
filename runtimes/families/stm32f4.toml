@@ -100,3 +100,8 @@ table = { stm32f401 = "0", stm32f405 = "64K", stm32f407 = "64K", stm32f411 = "0"
 [defsyms.__flash_offset]
 variable = "Flash_Offset_KB"
 unit = "K"
+
+[simulator]
+binary = "qemu-system-arm"
+machine = "netduinoplus2"
+only = { Device = ["stm32f405", "stm32f407"] }
