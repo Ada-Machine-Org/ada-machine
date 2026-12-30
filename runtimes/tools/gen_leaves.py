@@ -470,9 +470,17 @@ abstract project Target_Options is
         t += f'\n     & ("{mcu["c"]}" & Mcu);\n\n' if mcu else ';\n\n'
         return t
 
+    def ld_dirs(self):
+        """Where linker scripts are: pairs of crate and directory"""
+        dirs = [(c, 'ld') for c in dict.fromkeys(self.fam['crates'].values())
+                if os.path.isdir(f'{ROOT}/{c}/ld')]
+        if self.unwind and self.arch['unwind'] == 'dwarf':
+            dirs.append(('rts_unwind', 'ld'))
+        return dirs
+
     def withs(self, ld=False):
         if ld:
-            crates = set(self.fam['crates'].values())
+            crates = {c for c, _ in self.ld_dirs()}
         else:
             crates = {c for c, _, _ in self.dirs} | {'rts_builtins'}
             crates |= {'rts_unwind'} if self.unwind else set()
@@ -641,8 +649,7 @@ end Runtime_Build;
             else:
                 syms.append((sym, f'"{by_profile(d["value"], self.profile)}"'))
         script = by_profile(f['linker']['script'], self.profile)
-        ld = [(c, 'ld') for c in dict.fromkeys(f['crates'].values())
-              if os.path.isdir(f'{ROOT}/{c}/ld')]
+        ld = self.ld_dirs()
         extra = list(by_profile(f['linker'].get('switches', []), self.profile) or [])
         extra += ARCHES[f['arch']].get('link', [])
         if self.unwind:

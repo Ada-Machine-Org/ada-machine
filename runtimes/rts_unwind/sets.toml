@@ -28,4 +28,4 @@ files = [
   "UnwindLevel1-gcc-ext.c", "UnwindLevel1.c", "UnwindRegistersRestore.S",
   "UnwindRegistersSave.S", "libunwind.cpp",
 ]
-link = ["-Wl,--eh-frame-hdr"]
+link = ["-Wl,--eh-frame-hdr", "-Wl,-T,eh-frame-symbols.ld"]
