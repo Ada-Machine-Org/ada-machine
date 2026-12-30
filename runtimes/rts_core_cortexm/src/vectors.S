@@ -75,8 +75,14 @@ __gnat_fault_entry:
 	tst	r0, r1
 	bne	1f
 	mrs	r3, msp
+#if defined(__ARM_ARCH_8M_MAIN__)
+	mrs	r5, msplim
+#endif
 	b	2f
 1:	mrs	r3, psp
+#if defined(__ARM_ARCH_8M_MAIN__)
+	mrs	r5, psplim
+#endif
 2:	mrs	r0, ipsr
 	/* The stack is the lowest thing in memory. After an overflow the
 	 * processor could not store the frame, and reading it would fault
@@ -86,9 +92,17 @@ __gnat_fault_entry:
 	ldr	r4, =__ram_start
 	cmp	r3, r4
 	blo	3f
+#if defined(__ARM_ARCH_8M_MAIN__)
+	cmp	r3, r5			/* so it is without room above the limit */
+	beq	3f
+#endif
 	ldr	r1, [r3, #24]
 	ldr	r2, [r3, #20]
 3:	ldr	r3, =__stack_end	/* nothing returns: use all of it again */
+#if defined(__ARM_ARCH_8M_MAIN__)
+	movs	r4, #0
+	msr	msplim, r4
+#endif
 	msr	msp, r3
 	ldr	r3, =__gnat_fault
 	bx	r3

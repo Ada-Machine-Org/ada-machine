@@ -9,6 +9,9 @@ package body System.Faults is
      with Volatile, Import, Address => To_Address (16#E000_ED28#);
    --  Configurable Fault Status Register; reads as zero on Armv6-M
 
+   Stack_Overflow : constant := 2 ** 20;
+   --  A stack limit register was hit; Armv8-M only, reserved before
+
    procedure Put (Text : String; Value : Word);
    --  Writes Text and Value in hexadecimal
 
@@ -41,6 +44,13 @@ package body System.Faults is
          Put (" pc ", PC);
          Put (" lr ", LR);
          Put (" status ", CFSR);
+
+         if (CFSR / Stack_Overflow) mod 2 = 1 then
+            for C of String'(" stack overflow") loop
+               System.Console.Put (C);
+            end loop;
+         end if;
+
          System.Console.Put (ASCII.LF);
       end if;
 

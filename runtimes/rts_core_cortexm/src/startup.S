@@ -23,7 +23,19 @@ _start_rom:
 	blx	r0
 1:	/* A boot loader or a debugger may have left other values here */
 	ldr	r0, =__stack_end
+#if defined(__ARM_ARCH_8M_MAIN__)
+	movs	r1, #0
+	msr	msplim, r1
 	msr	msp, r0
+	ldr	r1, =__stack_start	/* an overflow becomes a fault */
+	msr	msplim, r1
+	ldr	r0, =0xE000ED24		/* SHCSR: its own exception, so that it is */
+	ldr	r1, [r0]		/* entered even without room for a frame */
+	orr	r1, r1, #(1 << 18)
+	str	r1, [r0]
+#else
+	msr	msp, r0
+#endif
 	ldr	r0, =__vectors
 	ldr	r1, =0xE000ED08		/* VTOR; reads as zero where missing */
 	str	r0, [r1]

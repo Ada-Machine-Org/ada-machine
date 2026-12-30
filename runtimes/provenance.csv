@@ -1,4 +1,5 @@
 path,class,origin,commit,upstream_path,git_blob,licence,note
+rts_core_cortexm/armv8m/s-bcpcst.adb,modified,AdaCore/bb-runtimes,854b50e,src/s-bcpcst__pendsv.adb,d57a67f4899c7eb05d91cc0f44d0f3edf0da7f7b,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bbbosu.adb,modified,AdaCore/bb-runtimes,854b50e,src/s-bbbosu__armv7m.adb,56993af8c62294f3d090c3a92daeb526f2f4830f,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bbcppr.adb,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcppr__armv7m.adb,cdce12db6a889a5fde749e898ae9361cd4f4c30b,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bbcppr.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcppr__old.ads,c4593ad473f9f8c9e82bddf36465bc721c33ad3d,GPL-3.0-or-later WITH GCC-exception-3.1,
