@@ -4,6 +4,78 @@ rts_core_avr/src/a-ngelfu.adb,modified,alire-project/bb-runtimes,d7ab8dfeb959aa5
 rts_core_avr/tasking/s-bbcppr.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcppr__old.ads,c4593ad473f9f8c9e82bddf36465bc721c33ad3d,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_avr/tasking/s-bbcpsp.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcpsp__cortexm.ads,ae8fbe93e3ea33c857f334915995df8de6c382a6,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_avr/tasking/s-bbsumu.adb,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bbsumu__generic.adb,450bdf0f06c9c49fd0df7fdb825cb379f8744f63,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_builtins/avr/fplib/acos.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/acos.S,62c0d13d8095b65159b37a0a3e7c92ebee2fac5f,BSD-3-Clause,
+rts_builtins/avr/fplib/addsf3.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/addsf3.S,4fbfcb936d1ca373a7533cf3e9af96ca69da61f9,BSD-3-Clause,
+rts_builtins/avr/fplib/addsf3x.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/addsf3x.S,f0b6bdfb11025e3712e803cca66a38b319609a0c,BSD-3-Clause,
+rts_builtins/avr/fplib/asin.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/asin.S,de7bbebc4ec24b25bbdcbabdd88d5516607801a3,BSD-3-Clause,
+rts_builtins/avr/fplib/atan.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/atan.S,c63d2cc2db7a554f8fd4415db8459946bc2d079c,BSD-3-Clause,
+rts_builtins/avr/fplib/atan2.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/atan2.S,c3d30516ae87a827229aa7c03dff2c95beb850b8,BSD-3-Clause,
+rts_builtins/avr/fplib/ceil.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/ceil.S,aa14e0cda001d45c2626728559eefee8c5589266,BSD-3-Clause,
+rts_builtins/avr/fplib/cmpsf2.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/cmpsf2.S,aa09810e0c8e3c10dade816e46e53348faf63f2b,BSD-3-Clause,
+rts_builtins/avr/fplib/copysign.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/copysign.S,50da396031143ca29c17e2805f9f2a740744cefa,BSD-3-Clause,
+rts_builtins/avr/fplib/cos.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/cos.S,75e721edd5dad90c6ad35c2813b59eceeb1cc5a8,BSD-3-Clause,
+rts_builtins/avr/fplib/cosh.S,modified,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/cosh.S,0fa76cb41734facc7ecdcdbf57b278870d440b9d,BSD-3-Clause,assembled by LLVM: see avr/README.md
+rts_builtins/avr/fplib/divsf3.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/divsf3.S,42dd2783416f48162abf0c619b50d4e5e51408e6,BSD-3-Clause,
+rts_builtins/avr/fplib/divsf3x.S,modified,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/divsf3x.S,dce34cb9189fc70342f8f4e1bef40f63fe7cc623,BSD-3-Clause,assembled by LLVM: see avr/README.md
+rts_builtins/avr/fplib/exp.S,modified,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/exp.S,b46cfe8a5a31d1ecda453fb12294236e77821c6f,BSD-3-Clause,
+rts_builtins/avr/fplib/fabs.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fabs.S,5d9f371eb8cdb7adbd47e1b5939c6be01d6e6bfb,BSD-3-Clause,
+rts_builtins/avr/fplib/fixsfdi.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fixsfdi.S,f92ad75abdfb288e5f8794a0f126c3c052d33fa6,BSD-3-Clause,
+rts_builtins/avr/fplib/fixsfsi.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fixsfsi.S,ec7b170d0e92ea41202817f39278a820e420d0bf,BSD-3-Clause,
+rts_builtins/avr/fplib/fixunssfsi.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fixunssfsi.S,97be7c0c2aab51b58d0afb13af0c56f404a91fdd,BSD-3-Clause,
+rts_builtins/avr/fplib/floatdisf.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/floatdisf.S,9f61f213cb5761305850513d8edc32504c8758a2,BSD-3-Clause,
+rts_builtins/avr/fplib/floatsisf.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/floatsisf.S,0d8161d64eba7e93037b6b6f6d8ea0ff36ac73da,BSD-3-Clause,
+rts_builtins/avr/fplib/floatundisf.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/floatundisf.S,b509599952d5e15bf9a5209c3552e68252067fbe,BSD-3-Clause,
+rts_builtins/avr/fplib/floor.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/floor.S,7f52d1db1fa4733027b92bab921b004753005995,BSD-3-Clause,
+rts_builtins/avr/fplib/fmax.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fmax.S,421441fbc8d899125f1d4345843a0dcfaff01112,BSD-3-Clause,
+rts_builtins/avr/fplib/fmin.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fmin.S,f9c03270a7cb48050474bca1cf8ef403abaa5c53,BSD-3-Clause,
+rts_builtins/avr/fplib/fp32def.h,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp32def.h,ac01f5fdcfe5495bffb594ec57c7831a312cc9ba,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_arccos.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_arccos.S,95b06c7fd8deb73c5ab91e1a8e63e7faa1793472,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_cmp.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_cmp.S,047ab0311a4a52d2f51148609c74d61f52c74658,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_inf.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_inf.S,9c0f00cd003bb8fcceeda0c518899679e8d76545,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_mintl.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_mintl.S,4ee41b3176e1cbd049e20ee597a42a03e1365bcd,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_mpack.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_mpack.S,da4bcd23c6973adc10ed19fe7a52ab903bf8994a,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_nan.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_nan.S,19214e000f4503b4386070e5461bb5c19b4126ce,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_norm2.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_norm2.S,e946e7c7f0446f2a3d7880b2a4936c1a56b3d2d9,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_powser.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_powser.S,6899cf4c03379db9e5a7a357ba906e012286f7a9,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_powsodd.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_powsodd.S,a1549f90c713abcce0543f948a8e3e8f9dd822e5,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_pscA.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_pscA.S,6c7ca53a9ce556329d534d3e0a9f552d6dc806cb,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_pscB.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_pscB.S,13d6392e96ec53623713b664e50900a71b03071a,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_rempio2.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_rempio2.S,0d5abd77afe465be9ef92a439df17c4b187b789f,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_round.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_round.S,34807d966268138bee6a74751388131259bc3f64,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_sinus.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_sinus.S,2c3156eebdef369bb3870f85ddb16a227cf04840,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_split3.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_split3.S,f792fe3e735f3c07a3681add2d26862f1075a964,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_trunc.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_trunc.S,7e0616253842d926314f41f8bb859ed8df306a2a,BSD-3-Clause,
+rts_builtins/avr/fplib/fp_zero.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/fp_zero.S,8d0664d753f6dd42cd6452147b6bc4926813275a,BSD-3-Clause,
+rts_builtins/avr/fplib/frexp.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/frexp.S,fc3bfbcb9f328b6f35e2d3196eb2a93fecda62fc,BSD-3-Clause,
+rts_builtins/avr/fplib/gesf2.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/gesf2.S,bd22f741bf2b4642b7b2fbf96d55a6c1c453eba1,BSD-3-Clause,
+rts_builtins/avr/fplib/inverse.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/inverse.S,f123a8a99c8683448e537559891ef0b507ec21c9,BSD-3-Clause,
+rts_builtins/avr/fplib/ldexp.S,modified,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/ldexp.S,95f83aa6627543f3ab6f6ec42d5aeaaa41568e67,BSD-3-Clause,assembled by LLVM: see avr/README.md
+rts_builtins/avr/fplib/log.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/log.S,4a2f7222a4d3a5a5c57cde23d993f8262f9f6022,BSD-3-Clause,
+rts_builtins/avr/fplib/log2.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/log2.S,1c5fd82bf0ffa1042ba2538cfa4220e2386ea23f,BSD-3-Clause,
+rts_builtins/avr/fplib/modf.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/modf.S,557ac466a7c8decc1bb12ab15eaf667324003008,BSD-3-Clause,
+rts_builtins/avr/fplib/mulsf3.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/mulsf3.S,2b18a85b73923a06a06c8b2d27076ddc71ec0eb0,BSD-3-Clause,
+rts_builtins/avr/fplib/mulsf3x.S,modified,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/mulsf3x.S,00993f4138125ac6ebfeb26b7ab094a6b4795ed1,BSD-3-Clause,assembled by LLVM: see avr/README.md
+rts_builtins/avr/fplib/negsf2.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/negsf2.S,a7b3f64839b8db07288276701103f315e2634488,BSD-3-Clause,
+rts_builtins/avr/fplib/pow.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/pow.S,9acb9cf7adeb8e58267d1b77f29f7edfde4b7287,BSD-3-Clause,
+rts_builtins/avr/fplib/round.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/round.S,e4e76bc5764edbe40052b45f40785b151cfafe84,BSD-3-Clause,
+rts_builtins/avr/fplib/sin.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/sin.S,e4aac63bef0587045902f5e954931f8dc9cc5ff7,BSD-3-Clause,
+rts_builtins/avr/fplib/sinh.S,modified,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/sinh.S,de586934f12bbc3b2b6bfa91eb3fc620cda01e3a,BSD-3-Clause,assembled by LLVM: see avr/README.md
+rts_builtins/avr/fplib/sqrt.S,modified,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/sqrt.S,b331a37b8add626b8b796a5b8c31d2a8957ce7fd,BSD-3-Clause,assembled by LLVM: see avr/README.md
+rts_builtins/avr/fplib/square.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/square.S,3913410341eb4b6ae6264f034b03332ae4bc71f3,BSD-3-Clause,
+rts_builtins/avr/fplib/tan.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/tan.S,d46c5e020a06955caf181c64175ae54f16925266,BSD-3-Clause,
+rts_builtins/avr/fplib/tanh.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/tanh.S,99b227b80dc8792f786473ecfa9d5d5804eedd8a,BSD-3-Clause,
+rts_builtins/avr/fplib/trunc.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/trunc.S,04c8e0c55a4c0119389198074d705e6d2c0b0c86,BSD-3-Clause,
+rts_builtins/avr/fplib/unordsf2.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libm/fplib/unordsf2.S,e3978717f2ba13e1f2c74f1342ade72851feab59,BSD-3-Clause,
+rts_builtins/avr/include/asmdef.h,modified,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,common/asmdef.h,348a897f4941b4c8e92cba13b048af400c033938,BSD-3-Clause,assembled by LLVM: see avr/README.md
+rts_builtins/avr/include/avr/common.h,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,include/avr/common.h,1fa87dd01336ef805cb896facc57c04dfa0c9899,BSD-3-Clause,
+rts_builtins/avr/include/avr/sfr_defs.h,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,include/avr/sfr_defs.h,0dc00867aaa92da62c4f08500b5eadac0cb5c9d1,BSD-3-Clause,
+rts_builtins/avr/include/sectionname.h,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,common/sectionname.h,910b8a2375b5641932dc5cd7e0fc87bdd8b778ce,BSD-3-Clause,
+rts_builtins/avr/integer/lib1funcs.S,modified,gcc-mirror/gcc,6afcc4f6da931eb93f3ab001a0dd9650ea71d1ea,libgcc/config/avr/lib1funcs.S,1cb2decbb51d3ac51b82f47aa77af465f0689495,GPL-3.0-or-later WITH GCC-exception-3.1,assembled by LLVM: see avr/README.md
+rts_builtins/avr/string/memcmp.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libc/string/memcmp.S,f3d4070b2dab944b65054201afe46c85ce6b45ed,BSD-3-Clause,
+rts_builtins/avr/string/memcpy.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libc/string/memcpy.S,448fb3a3e6fe2bb5b65239bfcee25d79f5619341,BSD-3-Clause,
+rts_builtins/avr/string/memmove.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libc/string/memmove.S,3766b20ee30d1ca5103a718ba63eb3c4ac2b0429,BSD-3-Clause,
+rts_builtins/avr/string/memset.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libc/string/memset.S,deeb5b1b0711def6b8b053694cf29875780d8028,BSD-3-Clause,
+rts_builtins/avr/string/strlen.S,verbatim,avrdudes/avr-libc,490384175ced9b387a1c76d86f6ee7f0cff70109,libc/string/strlen.S,298cf9feda367d36b6001b7a2f4df84d0732542e,BSD-3-Clause,
 rts_core_cortexm/tasking/s-bbbosu.adb,modified,AdaCore/bb-runtimes,854b50e,src/s-bbbosu__armv7m.adb,56993af8c62294f3d090c3a92daeb526f2f4830f,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bbcppr.adb,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcppr__armv7m.adb,cdce12db6a889a5fde749e898ae9361cd4f4c30b,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bbcppr.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcppr__old.ads,c4593ad473f9f8c9e82bddf36465bc721c33ad3d,GPL-3.0-or-later WITH GCC-exception-3.1,
@@ -113,8 +185,6 @@ rts_sources/gnarl/light_tasking/s-tpobop.adb,verbatim,alire-project/bb-runtimes,
 rts_sources/gnarl/light_tasking/s-tpobop.ads,verbatim,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/sfp/s-tpobop.ads,3ed4f50fe3903a8fa35f9e3b59db3d5344321ab0,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
 rts_sources/gnarl/light_tasking/s-tposen.adb,verbatim,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/sfp/s-tposen.adb,5891451519e715644d0992fafefc614234f80eb8,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
 rts_sources/gnarl/light_tasking/s-tposen.ads,verbatim,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/sfp/s-tposen.ads,382e6df3c1078a58332d19ca4a000e95d455bb62,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
-rts_sources/gnarl/timer16/s-bbbosu.ads,modified,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/timer32/s-bbbosu.ads,b3fd5adfb4a5d7cf00f2bbf75e3f0038a133f5f5,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
-rts_sources/gnarl/timer16/s-bbtime.adb,modified,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/timer32/s-bbtime.adb,2128e7470383b4295a42d806db99174d16e74121,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
 rts_sources/gnarl/timer32/s-bbbosu.ads,verbatim,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/timer32/s-bbbosu.ads,b3fd5adfb4a5d7cf00f2bbf75e3f0038a133f5f5,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
 rts_sources/gnarl/timer32/s-bbtime.adb,verbatim,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/timer32/s-bbtime.adb,2128e7470383b4295a42d806db99174d16e74121,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
 rts_sources/gnarl/timer64/s-bbbosu.ads,verbatim,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/timer64/s-bbbosu.ads,633d735cfa904db4b19710677be2b8b4ed92de1d,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
