@@ -81,10 +81,10 @@
 --  points during the raise process, via Setup_Current_Excep.
 
 with Ada.Unchecked_Conversion;
-with Ada.Unchecked_Deallocation;
 
 with System.Storage_Elements;   use System.Storage_Elements;
 with System.Exceptions.Machine; use System.Exceptions.Machine;
+with System.Exceptions.Reserve;
 
 separate (Ada.Exceptions)
 package body Exception_Propagation is
@@ -343,15 +343,10 @@ package body Exception_Propagation is
    is
       pragma Unreferenced (Reason);
 
-      procedure Free is new Unchecked_Deallocation
-        (GNAT_GCC_Exception, GNAT_GCC_Exception_Access);
-
-      Copy : GNAT_GCC_Exception_Access := Excep;
-
    begin
       --  Simply free the memory
 
-      Free (Copy);
+      System.Exceptions.Reserve.Free (Excep);
    end GNAT_GCC_Exception_Cleanup;
 
    ----------------------------

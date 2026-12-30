@@ -741,6 +741,11 @@ get_region_description_for (_Unwind_Context *uw_context,
      addresses, and leaves it to the personality routine to know better.  */
   if (region->ttype_encoding == DW_EH_PE_absptr)
     region->ttype_encoding = DW_EH_PE_pcrel | DW_EH_PE_indirect;
+#elif defined (__ARM_EABI_UNWINDER__) && defined (__clang__)
+  /* Without an operating system they give the offset of the data itself:
+     Clang links with --target2=rel.  */
+  if (region->ttype_encoding == DW_EH_PE_absptr)
+    region->ttype_encoding = DW_EH_PE_pcrel;
 #endif
   if (region->ttype_encoding != DW_EH_PE_omit)
     {

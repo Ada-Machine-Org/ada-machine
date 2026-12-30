@@ -1,5 +1,5 @@
 /* Exception handling and frame unwind runtime interface routines.
-   Copyright (C) 2001-2026 Free Software Foundation, Inc.
+   Copyright (C) 2001-2025 Free Software Foundation, Inc.
 
    This file is part of GCC.
 
@@ -35,6 +35,20 @@
 #else
 #define __gxx_abort abort
 #endif
+
+#include <stdint.h>
+#include <stdlib.h>
+
+typedef uintptr_t _Unwind_Word __attribute__((__mode__(__unwind_word__)));
+typedef intptr_t _Unwind_Sword __attribute__((__mode__(__unwind_word__)));
+typedef uintptr_t _Unwind_Ptr;
+typedef uintptr_t _Unwind_Internal_Ptr;
+typedef uint64_t _Unwind_Exception_Class;
+
+typedef intptr_t _sleb128_t;
+typedef uintptr_t _uleb128_t;
+
+struct _Unwind_Context;
 
 /* Pointer encodings, from dwarf2.h.  */
 #define DW_EH_PE_absptr         0x00
@@ -110,10 +124,12 @@ base_of_encoded_value (unsigned char encoding, struct _Unwind_Context *context)
     case DW_EH_PE_aligned:
       return 0;
 
+#ifndef __APPLE__
     case DW_EH_PE_textrel:
       return _Unwind_GetTextRelBase (context);
     case DW_EH_PE_datarel:
       return _Unwind_GetDataRelBase (context);
+#endif
     case DW_EH_PE_funcrel:
       return _Unwind_GetRegionStart (context);
     }
@@ -173,14 +189,9 @@ read_sleb128 (const unsigned char *p, _sleb128_t *val)
   return p;
 }
 
-extern _Unwind_Ptr _Unwind_gnu_Find_got (_Unwind_Ptr);
-
 /* Load an encoded value from memory at P.  The value is returned in VAL;
    The function returns P incremented past the value.  BASE is as given
    by base_of_encoded_value for this encoding in the appropriate context.  */
-
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Waddress-of-packed-member"
 
 static const unsigned char *
 read_encoded_value_with_base (unsigned char encoding, _Unwind_Ptr base,
@@ -264,35 +275,16 @@ read_encoded_value_with_base (unsigned char encoding, _Unwind_Ptr base,
 
       if (result != 0)
 	{
-#if __FDPIC__
-	  /* FDPIC relative addresses imply taking the GOT address
-	     into account.  */
-	  if ((encoding & DW_EH_PE_pcrel) && (encoding & DW_EH_PE_indirect))
-	    {
-	      result += _Unwind_gnu_Find_got ((_Unwind_Ptr) u);
-	      result = *(_Unwind_Internal_Ptr *) result;
-	    }
-	  else
-	    {
-	      result += ((encoding & 0x70) == DW_EH_PE_pcrel
-			 ? (_Unwind_Internal_Ptr) u : base);
-	      if (encoding & DW_EH_PE_indirect)
-		result = *(_Unwind_Internal_Ptr *) result;
-	    }
-#else
 	  result += ((encoding & 0x70) == DW_EH_PE_pcrel
 		     ? (_Unwind_Internal_Ptr) u : base);
 	  if (encoding & DW_EH_PE_indirect)
 	    result = *(_Unwind_Internal_Ptr *) result;
-#endif
 	}
     }
 
   *val = result;
   return p;
 }
-
-#pragma GCC diagnostic pop
 
 #ifndef NO_BASE_OF_ENCODED_VALUE
 

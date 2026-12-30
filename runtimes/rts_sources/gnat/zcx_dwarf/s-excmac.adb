@@ -29,11 +29,13 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+with System.Exceptions.Reserve;
+
 package body System.Exceptions.Machine is
    function New_Occurrence return GNAT_GCC_Exception_Access is
       Res : GNAT_GCC_Exception_Access;
    begin
-      Res := new GNAT_GCC_Exception;
+      Res := System.Exceptions.Reserve.Allocate;
       Res.Header := (Class   => GNAT_Exception_Class,
                      Cleanup => Null_Address,
                      others  => 0);

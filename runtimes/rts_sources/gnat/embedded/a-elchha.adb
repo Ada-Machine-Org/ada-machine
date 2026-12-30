@@ -29,36 +29,93 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
-with System;
+with System.Console;
 with System.Machine_Reset;
+with System.Storage_Elements;
 
-with System.IO;                use System.IO;
-with GNAT.Debug_Utilities;     use GNAT.Debug_Utilities;
+--  Default last chance handler of the runtimes with exception propagation
 
---  Default last chance handler for use with full run-time library on bare
---  board targets.
-
---  It dumps the exception identity and the non-symbolic traceback from the
---  point where the exception was triggered.
+--  It writes the name of the exception, its message and the traceback to the
+--  console. The handler may run because a stack or the heap is used up, so it
+--  uses only the primary stack and little of that.
 
 procedure Ada.Exceptions.Last_Chance_Handler (Except : Exception_Occurrence) is
+   use System.Storage_Elements;
+
+   procedure Put (Text : String);
+   procedure Put_Name (Id : not null Exception_Id);
+   procedure Put (Value : Integer_Address);
+   --  In hexadecimal
+
+   ---------
+   -- Put --
+   ---------
+
+   procedure Put (Text : String) is
+   begin
+      for C of Text loop
+         System.Console.Put (C);
+      end loop;
+   end Put;
+
+   procedure Put (Value : Integer_Address) is
+      Digit : constant String := "0123456789abcdef";
+      Unit  : Integer_Address := 1;
+      Rest  : Integer_Address := Value;
+   begin
+      while Value / Unit >= 16 loop
+         Unit := Unit * 16;
+      end loop;
+
+      Put ("0x");
+
+      loop
+         System.Console.Put (Digit (Digit'First + Natural (Rest / Unit)));
+         Rest := Rest mod Unit;
+         exit when Unit = 1;
+         Unit := Unit / 16;
+      end loop;
+   end Put;
+
+   --------------
+   -- Put_Name --
+   --------------
+
+   procedure Put_Name (Id : not null Exception_Id) is
+      Name : String (1 .. Id.Name_Length - 1)
+        with Import, Address => Id.Full_Name;
+   begin
+      Put (Name);
+   end Put_Name;
+
 begin
-   Put_Line ("In last chance handler");
-   Put_Line ("Unhandled Ada Exception: " & Exception_Name (Except));
-   Put_Line ("Message: " & Exception_Message (Except));
-   Put_Line ("Call stack traceback locations:");
+   --  Without a console nothing of the text gets into the program
 
-   --  Dump backtrace PC values
+   if System.Console.Has_Output then
+      Put (ASCII.LF & "unhandled exception: ");
 
-   for J in 1 .. Except.Num_Tracebacks loop
-      Put (Image_C (Except.Tracebacks (J)));
-      Put (" ");
-   end loop;
+      if Except.Id /= null then
+         Put_Name (Except.Id);
+      end if;
 
-   New_Line;
+      Put (ASCII.LF & "message: ");
+      Put (Except.Msg (1 .. Except.Msg_Length));
+
+      --  The addresses are there if the program was bound with -E
+
+      if Except.Num_Tracebacks > 0 then
+         Put (ASCII.LF & "traceback:");
+
+         for J in 1 .. Except.Num_Tracebacks loop
+            Put (" ");
+            Put (To_Integer (Except.Tracebacks (J)));
+         end loop;
+      end if;
+
+      Put ((1 => ASCII.LF));
+   end if;
 
    --  Stop the machine
 
    System.Machine_Reset.Stop;
-
 end Ada.Exceptions.Last_Chance_Handler;

@@ -186,15 +186,15 @@ package body System.Traceback is
       pragma Unreferenced (Res);
 
    begin
-      --  Copy parameters; add 1 to Skip_Frames to ignore the caller of
-      --  Call_Chain.
+      --  Copy parameters. The unwinder of LLVM begins with Call_Chain, that of
+      --  GCC with itself, for which Skip_Frames had to be larger by one.
 
       Params := (Tracebacks  => To_Tracebacks_Array_Ptr (Traceback'Address),
                  Len         => 0,
                  Max_Len     => Max_Len,
                  Exclude_Min => Exclude_Min,
                  Exclude_Max => Exclude_Max,
-                 Skip_Frames => Skip_Frames + 1);
+                 Skip_Frames => Skip_Frames);
 
       --  Call the unwinder
 

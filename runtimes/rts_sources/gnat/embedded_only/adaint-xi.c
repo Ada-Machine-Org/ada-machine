@@ -44,6 +44,17 @@ __gnat_get_executable_load_address (void)
   return NULL;
 }
 
+/* There is no environment. System.Scalar_Values asks for GNAT_INIT_SCALARS if
+   a program is bound with -Sev.  */
+
+void
+__gnat_getenv (const char *name, int *length, char **value)
+{
+  (void) name;
+  *length = 0;
+  *value = NULL;
+}
+
 #ifdef __cplusplus
 }
 #endif
