@@ -16,6 +16,7 @@ boards/<board>.toml:
     [image]         format: hex, bin or uf2; uf2_family, not for the boot ROMs
                     of Raspberry Pi; esp: chip for tools/esp_image.py, for bin;
                     elf: nothing but the ELF file, for a debugger
+                    teensy: name for tools/teensy_hex.py, for hex
     flash           text: how to write the image {image} to the board
     note            text: more about the board (optional)
 """
@@ -144,6 +145,9 @@ def make_image(elf, image, target):
         subprocess.run([sys.executable, f'{HERE}/uf2.py', elf, target], check=True, stdout=subprocess.DEVNULL)
     elif kind == 'uf2':
         open(target, 'wb').write(uf2(elf, image['uf2_family']))
+    elif 'teensy' in image:
+        subprocess.run([sys.executable, f'{HERE}/teensy_hex.py', '--board', image['teensy'], elf, target],
+                       check=True, stdout=subprocess.DEVNULL)
     else:
         subprocess.run(['llvm-objcopy', '-O', {'hex': 'ihex', 'bin': 'binary'}[kind], elf, target], check=True)
 
