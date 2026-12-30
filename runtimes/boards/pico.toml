@@ -1,6 +1,6 @@
 title = "Raspberry Pi Pico"
 family = "rp2040"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 note = "Not for the Pico W: its LED is behind the radio chip."
 flash = '''
 Hold BOOTSEL while you plug the board in, and copy the image to the drive `RPI-RP2`. The board restarts by itself. With a debug probe:

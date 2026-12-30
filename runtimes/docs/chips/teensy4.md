@@ -6,6 +6,7 @@ The boards of PJRC with the NXP i.MX RT1062, a Cortex-M7 with 600 MHz and a doub
 |---|---|
 | `light_teensy4` | no |
 | `light_tasking_teensy4` | Jorvik |
+| `embedded_teensy4` | Jorvik, with exceptions that propagate, controlled types and a heap |
 
 Neither has run on a board yet: see [STATUS.md](../STATUS.md).
 
@@ -64,7 +65,7 @@ That also means that the message of an unhandled exception or of a processor fau
 | Section | Where | For |
 |---|---|---|
 | ordinary code and constants | `Code_Memory` | |
-| `.itcm`, `.ramfunc` | ITCM at 0 | routines that must be fast or run while the flash is written |
+| `.itcm`, `.ramfunc` | ITCM at 0 | routines that must be fast or run while the flash is written. If the program runs in the flash, an exception must not leave them |
 | ordinary variables, stacks, heap | DTCM at `0x20000000` | never cached, so DMA can use it without more ado |
 | `.ocram` | OCRAM at `0x20200000`, 512 KB | large buffers; not set to zero at the start |
 

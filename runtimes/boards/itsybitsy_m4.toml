@@ -1,6 +1,6 @@
 title = "Adafruit ItsyBitsy M4 Express"
 family = "samd51"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 note = "The red LED, D13."
 flash = '''
 Press the reset button twice, fast, so that the drive `ITSYM4BOOT` appears, and copy the image there. The boot loader stays.

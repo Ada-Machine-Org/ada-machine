@@ -103,6 +103,7 @@ abstract project Target_Options is
      & ("-nostdlib", "-nostartfiles", "-fuse-ld=lld", "-Wl,--gc-sections",
         "-L" & Rts_Core_Cortexm.Dir & "ld",
         "-L" & Rts_Support_Teensy4.Dir & "ld",
+        "-L" & Rts_Support_Teensy4.Dir & "ld/no_unwind",
         "-Wl,-T," & Script,
         "-Wl,--defsym=__stack_size=" & Light_Teensy4_Config.Main_Stack_Size,
         "-Wl,--defsym=__heap_reserve=" & Light_Teensy4_Config.Heap_Reserve,

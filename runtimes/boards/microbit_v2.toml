@@ -1,6 +1,6 @@
 title = "BBC micro:bit v2"
 family = "nrf52"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 note = "The LED is the one in the upper left corner of the matrix."
 flash = '''
 Copy it to the drive `MICROBIT`.

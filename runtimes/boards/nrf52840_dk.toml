@@ -1,6 +1,6 @@
 title = "nRF52840 DK"
 family = "nrf52"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 flash = '''
 Copy it to the drive `JLINK` or:
 

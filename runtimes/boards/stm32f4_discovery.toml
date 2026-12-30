@@ -1,6 +1,6 @@
 title = "STM32F4DISCOVERY (F407)"
 family = "stm32f4"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 note = "The green LED, LD4."
 flash = '''
 ```bash

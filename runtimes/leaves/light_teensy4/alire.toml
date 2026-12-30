@@ -60,6 +60,12 @@ default = 64
 type = "Boolean"
 default = true
 
+#  The timer behind Ada.Real_Time; the application can use the other one.
+[configuration.variables.Alarm_Timer]
+type = "Enum"
+values = ["gpt1", "gpt2"]
+default = "gpt1"
+
 #  Degrees Celsius in the chip at which the program stops as after a fault; 0 =
 #  do not watch.
 [configuration.variables.Temperature_Limit]

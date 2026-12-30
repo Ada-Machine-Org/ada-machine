@@ -5,7 +5,7 @@ name = "teensy32"
 title = "Teensy 3.2"
 description = "Teensy 3.1 and 3.2 (NXP MK20DX256)"
 arch = "thumbv7em_soft"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 #  Memory begins below 0x20000000 and ends above, and a misaligned access across
 #  that address faults
 ada_switches = ["-mstrict-align"]
@@ -34,8 +34,8 @@ interrupt_levels = 15      #  four priority bits; level 0 belongs to the kernel
 task_at_interrupt_priority = false
 
 [defaults]
-Main_Stack_Size = { light = 4096, light_tasking = 4096 }
-Default_Task_Stack_Size = { light_tasking = 2048 }
+Main_Stack_Size = { light = 4096, light_tasking = 4096, embedded = 8192 }
+Default_Task_Stack_Size = { light_tasking = 2048, embedded = 8192 }
 
 
 [variables.CPU_MHz]

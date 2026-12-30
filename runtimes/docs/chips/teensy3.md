@@ -5,8 +5,8 @@ The boards of PJRC with Kinetis chips of NXP.
 | Runtime | Board | Chip |
 |---|---|---|
 | `light_teensylc`, `light_tasking_teensylc` | Teensy LC | MKL26Z64, Cortex-M0+, 48 MHz, 8 KB of memory |
-| `light_teensy32`, `light_tasking_teensy32` | Teensy 3.1, 3.2 | MK20DX256, Cortex-M4 without FPU, 72 MHz |
-| `light_teensy3x`, `light_tasking_teensy3x` | Teensy 3.5, 3.6 | MK64FX512, MK66FX1M0, Cortex-M4F, 120 and 180 MHz |
+| `light_teensy32`, `light_tasking_teensy32`, `embedded_teensy32` | Teensy 3.1, 3.2 | MK20DX256, Cortex-M4 without FPU, 72 MHz |
+| `light_teensy3x`, `light_tasking_teensy3x`, `embedded_teensy3x` | Teensy 3.5, 3.6 | MK64FX512, MK66FX1M0, Cortex-M4F, 120 and 180 MHz |
 
 None of them has run on a board yet: see [STATUS.md](../STATUS.md). The Teensy 3.0 has another chip and does not work with these.
 

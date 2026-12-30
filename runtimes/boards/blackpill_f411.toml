@@ -1,6 +1,6 @@
 title = "Black Pill (WeAct, STM32F411CE)"
 family = "stm32f4"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 flash = '''
 With an ST-LINK on the four pins at the edge:
 

@@ -6,7 +6,7 @@ name = "teensy4"
 title = "Teensy 4"
 description = "Teensy 4.0, 4.1 and Teensy MicroMod (NXP i.MX RT1062)"
 arch = "thumbv7em_dp"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["src"]
@@ -32,8 +32,8 @@ interrupt_levels = 15      #  four priority bits; level 0 belongs to the kernel
 task_at_interrupt_priority = false
 
 [defaults]
-Main_Stack_Size = { light = 8192, light_tasking = 8192 }
-Default_Task_Stack_Size = { light_tasking = 4096 }
+Main_Stack_Size = { light = 8192, light_tasking = 8192, embedded = 8192 }
+Default_Task_Stack_Size = { light_tasking = 4096, embedded = 8192 }
 
 [variables.Device]
 type = "Enum"
@@ -70,7 +70,7 @@ help = "false: the 512 KB of OCRAM (section .ocram) are not cached, so DMA needs
 type = "Enum"
 values = ["gpt1", "gpt2"]
 default = "gpt1"
-profiles = ["light_tasking", "embedded"]
+profiles = ["light", "light_tasking", "embedded"]
 help = "The timer behind Ada.Real_Time; the application can use the other one."
 
 [variables.Temperature_Limit]

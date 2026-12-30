@@ -1,6 +1,6 @@
 title = "Nucleo-F401RE"
 family = "stm32f4"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 flash = '''
 Copy it to the drive of the board (`NODE_F4…`) or, with OpenOCD:
 
