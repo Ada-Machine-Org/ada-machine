@@ -64,7 +64,7 @@ package body System.BB.CPU_Primitives is
    function Get_Context
      (Context : Context_Buffer;
       Index   : Context_Id) return Word
-   is (Word (Context (Index)));
+   is (Word (To_Integer (Context (Index))));
 
    -----------------
    -- Set_Context --
@@ -75,7 +75,7 @@ package body System.BB.CPU_Primitives is
       Index   : Context_Id;
       Value   : Word) is
    begin
-      Context (Index) := Address (Value);
+      Context (Index) := To_Address (Integer_Address (Value));
    end Set_Context;
 
    ------------------------

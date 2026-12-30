@@ -19,15 +19,19 @@ procedure Initialize_Context
    Argument        : System.Address;
    Stack_Pointer   : System.Address)
 is
+   use System.Storage_Elements;
+
    Thread_Start : constant Word
      with Import, Convention => Asm, External_Name => "__gnat_thread_start";
 
-   Align : constant Address := CPU_Specific.Stack_Alignment;
-   Top   : constant Address := Stack_Pointer - Stack_Pointer mod Align;
-   A1    : constant Address := Top - 32;
+   Top : constant Integer_Address :=
+     To_Integer (Stack_Pointer)
+       - To_Integer (Stack_Pointer) mod CPU_Specific.Stack_Alignment;
+   A1  : constant Integer_Address := Top - 32;
 
-   Link  : Address with Import, Address => A1 - 12;
-   Frame : array (0 .. 3) of Address with Import, Address => A1 - 32;
+   Link  : Address with Import, Address => To_Address (A1 - 12);
+   Frame : array (0 .. 3) of Address
+     with Import, Address => To_Address (A1 - 32);
 
    Call4 : constant := 2 ** 30;
    --  The upper two bits of a return address are the size of the window
@@ -38,11 +42,13 @@ begin
       return;
    end if;
 
-   Link  := Top;
-   Frame := (Null_Address, A1, Program_Counter, Argument);
+   Link  := To_Address (Top);
+   Frame := (Null_Address, To_Address (A1), Program_Counter, Argument);
 
    Buffer.all :=
-     (0      => (Thread_Start'Address and 2 ** 30 - 1) or Call4,
-      1      => A1 - 16,
+     (0      => To_Address
+                  ((To_Integer (Thread_Start'Address) and 2 ** 30 - 1)
+                   or Call4),
+      1      => To_Address (A1 - 16),
       others => 0);
 end Initialize_Context;

@@ -11,9 +11,9 @@ package body System.Faults is
      with Volatile, Import, Address => To_Address (16#E000_ED28#);
    --  Configurable Fault Status Register; reads as zero on Armv6-M
 
-   MMFAR : Word
+   MMFAR : Address
      with Volatile, Import, Address => To_Address (16#E000_ED34#);
-   BFAR  : Word
+   BFAR  : Address
      with Volatile, Import, Address => To_Address (16#E000_ED38#);
    --  The data address of a memory management fault and of a bus fault
 
@@ -50,7 +50,7 @@ package body System.Faults is
 
    procedure Handle (Exception_Number, PC, LR : Word) is
       Status : Word;
-      Data   : Word := 0;
+      Data   : Address := Null_Address;
    begin
       System.Fault_Handling.Start;
       Status := CFSR;
@@ -81,7 +81,7 @@ package body System.Faults is
           Status       => Status,
           PC           => To_Address (Integer_Address (PC)),
           Caller       => To_Address (Integer_Address (LR)),
-          Data_Address => To_Address (Integer_Address (Data))));
+          Data_Address => Data));
    end Handle;
 
 end System.Faults;

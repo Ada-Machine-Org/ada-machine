@@ -2,8 +2,11 @@
 --
 --  Compiled with -fno-builtin: otherwise it would call itself
 
+with System.Storage_Elements;
+
 package body System.Memory_Length is
    use System.Memory_Types;
+   use System.Storage_Elements;
 
    ------------
    -- strlen --
@@ -14,7 +17,10 @@ package body System.Memory_Length is
    begin
       loop
          declare
-            Item : Character with Import, Address => Str + Address (Last);
+            Item : Character
+              with Import,
+                   Address =>
+                     To_Address (To_Integer (Str) + Integer_Address (Last));
          begin
             exit when Item = ASCII.NUL;
          end;

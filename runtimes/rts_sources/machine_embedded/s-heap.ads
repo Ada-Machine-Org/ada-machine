@@ -15,6 +15,8 @@ package System.Heap is
    pragma Preelaborate;
 
    subtype Bytes is System.Storage_Elements.Integer_Address;
+   --  A number of bytes. Not Storage_Count, as the request of a program may be
+   --  larger than that: it gets Null_Address, not a failed check.
 
    function Allocate (Size : Bytes) return Address;
    --  Memory for Size bytes with the greatest alignment that types can have.

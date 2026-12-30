@@ -212,7 +212,7 @@ package body System.BB.CPU_Primitives is
       Buffer.S2 := Program_Counter;
 
       --  Round to nearest, no exception flags
-      Buffer.FCSR := Null_Address;
+      Buffer.FCSR := 0;
    end Initialize_Context;
 
    --------------------

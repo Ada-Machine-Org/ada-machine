@@ -18,7 +18,7 @@ package body System.Heap is
 
    Largest : constant := (Count'Last - 2) * Unit_Bytes;
 
-   function First return Bytes is
+   function First return Integer_Address is
      ((To_Integer (Heap_Start'Address) + Unit_Bytes - 1)
          / Unit_Bytes * Unit_Bytes);
    --  Address of the first unit
@@ -39,7 +39,7 @@ package body System.Heap is
    -------------
 
    procedure Prepare is
-      Last : constant Bytes := To_Integer (Heap_End'Address);
+      Last : constant Integer_Address := To_Integer (Heap_End'Address);
    begin
       if Total = 0 and then Last >= First + Unit_Bytes then
          Total := Count (Bytes'Min ((Last - First) / Unit_Bytes,

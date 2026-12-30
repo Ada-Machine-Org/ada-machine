@@ -10,10 +10,12 @@ procedure Initialize_Context
    Argument        : System.Address;
    Stack_Pointer   : System.Address)
 is
+   use System.Storage_Elements;
+
    Thread_Start : constant Word
      with Import, Convention => Asm, External_Name => "__gnat_thread_start";
 
-   Align : constant Address := CPU_Specific.Stack_Alignment;
+   Top : constant Integer_Address := To_Integer (Stack_Pointer);
 begin
    --  The environment task runs already
 
@@ -23,7 +25,7 @@ begin
 
    Buffer.all :=
      (0      => Thread_Start'Address,
-      1      => Stack_Pointer - Stack_Pointer mod Align,
+      1      => To_Address (Top - Top mod CPU_Specific.Stack_Alignment),
       2      => Program_Counter,
       3      => Argument,
       others => 0);

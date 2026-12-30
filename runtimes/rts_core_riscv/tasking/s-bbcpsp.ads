@@ -37,6 +37,10 @@ pragma Restrictions (No_Elaboration_Code);
 package System.BB.CPU_Specific is
    pragma Preelaborate;
 
+   type Register_Word is mod 2**System.Word_Size
+     with Size => System.Word_Size;
+   --  A register of the processor that holds a number or bits
+
    ------------------------
    -- Context management --
    ------------------------
@@ -83,7 +87,7 @@ package System.BB.CPU_Specific is
       FS10 : System.Address;
       FS11 : System.Address;
 
-      FCSR : System.Address;
+      FCSR : Register_Word;
       --  Rounding mode and exception flags
    end record;
 
@@ -93,9 +97,6 @@ package System.BB.CPU_Specific is
    ----------------------------------
    -- Control and Status Registers --
    ----------------------------------
-
-   type Register_Word is mod 2**System.Word_Size
-     with Size => System.Word_Size;
 
    generic
       Register_Name : String;

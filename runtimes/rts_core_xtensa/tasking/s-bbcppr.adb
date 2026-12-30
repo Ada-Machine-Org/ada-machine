@@ -76,7 +76,7 @@ package body System.BB.CPU_Primitives is
      (Context : Context_Buffer;
       Index   : Context_Id) return Word
    is
-      (Word (Context (Index)));
+      (Word (Storage_Elements.To_Integer (Context (Index))));
 
    ------------------------
    -- Initialize_Context --
@@ -152,7 +152,8 @@ package body System.BB.CPU_Primitives is
       Value   : Word)
    is
    begin
-      Context (Index) := Address (Value);
+      Context (Index) :=
+        Storage_Elements.To_Address (Storage_Elements.Integer_Address (Value));
    end Set_Context;
 
    ---------------
