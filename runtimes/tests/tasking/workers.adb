@@ -1,6 +1,7 @@
 with Ada.Real_Time;                 use Ada.Real_Time;
 with Ada.Synchronous_Task_Control;  use Ada.Synchronous_Task_Control;
 with Checks;
+with Interfaces;                    use Interfaces;
 with System;                        use System;
 with Test_Interrupt;
 
@@ -42,9 +43,10 @@ package body Workers is
       procedure Fast_Ran;
       procedure Slow_Ran;
       function Fast return Natural;
-      function Slow return Natural;
+      function Slow return Unsigned_32;
    private
-      Fast_Count, Slow_Count : Natural := 0;
+      Fast_Count : Natural := 0;
+      Slow_Count : Unsigned_32 := 0;       --  more than 2 ** 15 in a simulator
    end Trace;
 
    protected body Trace is
@@ -57,7 +59,7 @@ package body Workers is
          Slow_Count := Slow_Count + 1;
       end Slow_Ran;
       function Fast return Natural is (Fast_Count);
-      function Slow return Natural is (Slow_Count);
+      function Slow return Unsigned_32 is (Slow_Count);
    end Trace;
 
    Rounds : constant := 50;
@@ -114,7 +116,7 @@ package body Workers is
 
       Start := Clock;
       declare
-         Before : constant Natural := Trace.Slow;
+         Before : constant Unsigned_32 := Trace.Slow;
       begin
          for J in 1 .. 20 loop
             F := F * 1.5;

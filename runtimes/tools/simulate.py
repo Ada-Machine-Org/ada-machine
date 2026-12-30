@@ -102,10 +102,13 @@ class Monitor:
 
 
 class Console:
-    """Reads the up buffer of the control block, in steps"""
+    """Reads the up buffer of the control block, in steps. With "store" (a
+    function: address, bytes) it frees the buffer for more, as a debugger does;
+    otherwise the program can write only as much as the buffer holds."""
 
-    def __init__(self, memory, address, width=4):
+    def __init__(self, memory, address, width=4, store=None):
         self.memory, self.address, self.width = memory, address, width
+        self.store = store
         self.text = b''
         self.read_offset = 0
 
@@ -129,6 +132,29 @@ class Console:
         else:
             self.text += data[self.read_offset:] + data[:wr]
         self.read_offset = wr
+        if self.store:
+            self.store(self.address + start + 2 * w + 2 * int_size, wr.to_bytes(int_size, 'little'))
+
+
+class Result:
+    """The result of a test without a console: one variable of 16 bits, which has
+    bit 15 set when the test has ended (key "result" of test.toml)"""
+
+    def __init__(self, memory, address, good):
+        self.memory, self.address, self.good = memory, address, good
+        self.text = b''
+
+    def poll(self):
+        value = struct.unpack('<H', self.memory(self.address, 2))[0]
+        if value & 0x8000:
+            self.text = b'DONE\n' if value == self.good else b'FAILED %#x\n' % value
+
+
+def reader(memory, elf, spec, width=4, store=None):
+    if 'result' in spec:
+        r = spec['result']
+        return Result(memory, symbol(elf, r['symbol']), r['good'])
+    return Console(memory, symbol(elf, '_SEGGER_RTT'), width, store)
 
 
 def run(elf, simulator, settings, spec, timeout):
@@ -145,7 +171,7 @@ def run(elf, simulator, settings, spec, timeout):
     for name, values in simulator.get('only', {}).items():
         if settings[name] not in values:
             return {'skip': f'no simulator for {name}={settings[name]}'}
-    if symbol(elf, '_SEGGER_RTT') is None:
+    if 'result' not in spec and symbol(elf, '_SEGGER_RTT') is None:
         return {'skip': 'the image has no console'}
     kind = simulator.get('kind', 'qemu')
     return globals()[f'run_{kind}'](elf, simulator, settings, spec, timeout)
@@ -262,8 +288,8 @@ def run_qemu(elf, simulator, settings, spec, timeout):
     try:
         monitor = Monitor(path)
         offset = simulator.get('data', 0)
-        console = Console(lambda a, n: monitor.memory(a & 0xffff | offset if offset else a, n),
-                          symbol(elf, '_SEGGER_RTT'), simulator.get('pointer', 4))
+        console = reader(lambda a, n: monitor.memory(a & 0xffff | offset if offset else a, n),
+                         elf, spec, simulator.get('pointer', 4))
         while time.time() < end:
             console.poll()
             text = console.text.decode('latin-1')
@@ -314,7 +340,7 @@ def run_rp2(elf, simulator, settings, spec, timeout):
 
 
 class Gdb:
-    """The part of the remote protocol of GDB that reads memory"""
+    """The part of the remote protocol of GDB for the memory"""
 
     def __init__(self, port):
         self.sock = socket.socket()
@@ -348,6 +374,11 @@ class Gdb:
             data += bytes.fromhex(self.receive())
         return data
 
+    def store(self, address, data):
+        self.send(f'M{address & 0xffff | 0x800000:x},{len(data):x}:{data.hex()}')
+        if self.receive() != 'OK':
+            raise OSError('the simulator does not write the memory')
+
 
 def run_simavr(elf, simulator, settings, spec, timeout):
     """simavr stands still while it is asked, and runs for a while in between"""
@@ -358,7 +389,7 @@ def run_simavr(elf, simulator, settings, spec, timeout):
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.bind(('127.0.0.1', port))
     log = open(f'{elf[:-4]}.simulator.log', 'w')
-    cmd = [os.environ.get('RTS_SIMAVR', 'simavr'), '-m', chip, '-f', str(settings.get('CPU_Hz', 16000000)),
+    cmd = [os.environ.get('RTS_SIMAVR', 'simavr'), '-m', chip, '-f', str(settings.get('CPU_Hz') or 16000000),
            '-g', 'image.hex']
     #  It takes only .text and .data from an ELF file, and no long path
     folder = os.path.dirname(elf)
@@ -368,7 +399,7 @@ def run_simavr(elf, simulator, settings, spec, timeout):
     text = ''
     try:
         gdb = Gdb(port)
-        console = Console(gdb.memory, symbol(elf, '_SEGGER_RTT'), 2)
+        console = reader(gdb.memory, elf, spec, 2, gdb.store)
         while time.time() < end:
             gdb.send('c')
             time.sleep(0.1)
@@ -386,11 +417,9 @@ def run_simavr(elf, simulator, settings, spec, timeout):
     return {'console': text, 'simulator': f'simavr {chip}'}
 
 
-def run_steps(cpu, cycles, end):
+def run_steps(cpu, console, cycles, end):
     """Runs a processor of avr_sim.py until the text says that it is done"""
     from avr_sim import Stop
-    address = cpu.symbols.get('_SEGGER_RTT')
-    console = Console(cpu.read, address, 2) if address else None
     text, more = '', True
     while more and cpu.clock < cycles:
         why = ''
@@ -398,10 +427,8 @@ def run_steps(cpu, cycles, end):
             more = cpu.run(2000)
         except Stop as e:
             more, why = False, f'\n[stopped at {cpu.pc * 2:#x}: {e}]\n'
-        if console:
-            console.poll()
-            text = console.text.decode('latin-1')
-        text += why
+        console.poll()
+        text = console.text.decode('latin-1') + why
         if end and re.search(end, text, re.M):
             break
     return text
@@ -412,5 +439,6 @@ def run_avr(elf, simulator, settings, spec, timeout):
     from avr_sim import Avr
     chip = settings[simulator['device']]
     cpu = Avr(chip, elf)
-    text = run_steps(cpu, spec.get('cycles', 200e6), spec.get('end', r'^(DONE|FAILED)'))
+    text = run_steps(cpu, reader(cpu.read, elf, spec, 2, cpu.write),
+                     spec.get('cycles', 200e6), spec.get('end', r'^(DONE|FAILED)'))
     return {'console': text, 'simulator': f'avr_sim {chip}'}
