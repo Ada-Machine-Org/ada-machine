@@ -100,7 +100,7 @@ models = "imxrt1062.cs"
 #  The boot ROM takes the vector table from the IVT
 commands = ["cpu VectorTableOffset `sysbus ReadDoubleWord 0x60001004`"]
 [simulator.final]
-"clocks Summary" = "timers from the crystal, WFI mode 0"
+"clocks Summary" = "core {CPU_MHz} MHz, .* timers from the crystal, WFI mode 0"
 "wdog1 Stopped" = "True"
 "wdog2 Stopped" = "True"
 "rtwdog Stopped" = "True"
