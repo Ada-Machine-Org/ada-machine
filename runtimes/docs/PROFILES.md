@@ -49,4 +49,4 @@ A setting without an implementation does not compile. A clock that the chip cann
 
 ## Not measured yet
 
-Time of a task switch, time from an interrupt to its handler, and the memory that an empty program needs. They belong to the tests on boards.
+`tests/timing` measures a task switch and a call of a protected procedure. The numbers are only true on a board, so there are none here yet. The time from an interrupt to its handler and the memory of an empty program are open too.
