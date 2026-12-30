@@ -1,6 +1,9 @@
 #  A stack overflow of the main program ends in a fault report, not in changed
 #  variables
+#  Renode has no fault for an address without memory: it reports each of them
+#  in its log, without end.
 main = "overflow_test"
+not_in = ["renode"]
 expect = ['^hello', '^fault ']
 refuse = ['FAILED']
 end = '^fault .*\n'

@@ -361,11 +361,27 @@ function poll() {
   }
 }
 
+//  WFI with PRIMASK set: a pending interrupt ends it, and is taken when the mask
+//  is cleared. rp2350js would sleep for ever, rp2040js takes it at once.
+for (const c of cores.filter(Boolean)) {
+  const check = c.checkForInterrupts.bind(c);
+  c.checkForInterrupts = () => {
+    if (!c.waiting || !(is2350 ? c.regs.primask : c.PM)) return check();
+    const s = is2350 ? c.ppb() : c;
+    const irq = is2350
+      ? (s.nvicPending[0] & s.nvicEnabled[0]) | (s.nvicPending[1] & s.nvicEnabled[1])
+      : c.pendingInterrupts & c.enabledInterrupts;
+    if (irq || s.pendingNMI || s.pendingSystick || s.pendingPendSV) c.waiting = false;
+    return false;
+  };
+}
+
 const finished = new RegExp(end, 'm');
 let started = 0, stopped = '';
 try {
   for (let n = 1; clock.nanos < +seconds * 1e9; n++) {
     const c = cores[0];
+    if (c.waiting && is2350) c.checkForInterrupts();
     if (c.waiting && (!cores[1] || cores[1].waiting)) {
       const next = clock.nanosToNextAlarm;
       clock.tick(next > 0 ? next : 1000);

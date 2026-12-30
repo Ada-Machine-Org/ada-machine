@@ -13,6 +13,8 @@ The table [simulator] of families/<family>.toml says how to run an image:
               starts, {flash} the file of the next key. Default: -kernel {elf}
     flash     a program of this directory with its arguments, which makes the
               contents of the flash, {flash}, from {elf}
+    icount    2 ** icount nanoseconds is the time of an instruction, default 4;
+              0: time passes as it does here, for machines with several cores
     pointer   bytes of an address, default 4
     data      added to an address for the monitor (AVR: 0x800000), default 0
     device    the setting that names the chip, for simulators that ask for it
@@ -44,6 +46,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -170,6 +173,8 @@ def run(elf, simulator, settings, spec, timeout):
         return {'skip': 'no simulator for this chip'}
     if 'by' in simulator:
         simulator = {**simulator, **simulator.get(str(settings[simulator['by']]), {})}
+    if simulator.get('kind', 'qemu') in spec.get('not_in', []):
+        return {'skip': f'{simulator["kind"]} cannot show this'}
     for name, values in simulator.get('only', {}).items():
         if settings[name] not in values:
             return {'skip': f'no simulator for {name}={settings[name]}'}
@@ -219,6 +224,21 @@ class Renode:
         return bytes(int(x, 16) for x in re.findall(r'0x([0-9A-Fa-f]{2})\b', text))
 
 
+LOG_LIMIT = 50_000_000
+
+
+def write_log(process, path):
+    """Writes what the simulator says, up to a limit, and then ends it: if a
+    program runs away, each access is reported, gigabytes in minutes"""
+    with open(path, 'wb') as f:
+        while part := process.stdout.read1(65536):
+            f.write(part)
+            if f.tell() > LOG_LIMIT:
+                f.write(b'\n[too much output: simulator stopped]\n')
+                process.kill()
+                break
+
+
 def run_renode(elf, simulator, settings, spec, timeout):
     """timeout is in seconds of the simulated chip"""
     with socket.socket() as s:
@@ -229,9 +249,11 @@ def run_renode(elf, simulator, settings, spec, timeout):
         name = name['table'][settings[name['from']]]
     machine = f'{os.path.dirname(os.path.abspath(__file__))}/renode/{name}.repl'
     cmd = [os.environ.get('RTS_RENODE', 'renode'), '--plain', '--disable-gui', '--port', str(port)]
-    log = open(f'{elf[:-4]}.simulator.log', 'w')
-    process = subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
-    text = ''
+    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               stdin=subprocess.DEVNULL)
+    log = threading.Thread(target=write_log, args=(process, f'{elf[:-4]}.simulator.log'))
+    log.start()
+    text, over = '', None
     try:
         renode = Renode(port)
         if 'models' in simulator:
@@ -249,7 +271,9 @@ def run_renode(elf, simulator, settings, spec, timeout):
             passed += step
             console.poll()
             text = console.text.decode('latin-1')
-            if re.search(spec.get('end', r'^(DONE|FAILED)'), text, re.M):
+            if over is None and re.search(spec.get('end', r'^(DONE|FAILED)'), text, re.M):
+                over = passed + spec.get('linger', 0)
+            if over is not None and passed >= over:
                 break
         if 'DONE' not in text:
             text += '\n[pc at the end] ' + renode.command('cpu PC').split('\n')[-3] + '\n'
@@ -262,7 +286,12 @@ def run_renode(elf, simulator, settings, spec, timeout):
         text += f'\n[the simulator stopped] {e}\n'
     finally:
         process.terminate()
-        process.wait()
+        try:
+            process.wait(10)
+        except subprocess.TimeoutExpired:      # Renode may be too busy to listen
+            process.kill()
+            process.wait()
+        log.join()
     with open(f'{elf[:-4]}.simulator.log', errors='replace') as f:
         errors = [x.strip() for x in f if 'MODEL ERROR' in x]
     if errors:
@@ -281,12 +310,16 @@ def run_qemu(elf, simulator, settings, spec, timeout):
         tool = expand(simulator['flash'])
         subprocess.run([sys.executable, f'{HERE}/{tool[0]}'] + tool[1:], check=True)
     args = expand(simulator.get('args', ['-kernel', '{elf}']))
+    #  The time of the chip then passes with its instructions, and not at all
+    #  while it waits: the load of this computer changes nothing
+    if simulator.get('icount', 4):
+        args += ['-icount', f'shift={simulator.get("icount", 4)},align=off,sleep=off']
     cmd = [os.environ.get('RTS_QEMU', simulator['binary']), '-M', simulator['machine'],
            '-display', 'none', '-serial', 'none', '-monitor', f'unix:{path},server,nowait'] + args
     log = open(f'{elf[:-4]}.simulator.log', 'w')
     process = subprocess.Popen(cmd, stdout=log, stderr=log)
-    end = time.time() + timeout
-    text = ''
+    end = time.time() + 4 * timeout
+    text, over = '', None
     try:
         monitor = Monitor(path)
         offset = simulator.get('data', 0)
@@ -295,7 +328,9 @@ def run_qemu(elf, simulator, settings, spec, timeout):
         while time.time() < end:
             console.poll()
             text = console.text.decode('latin-1')
-            if re.search(spec.get('end', r'^(DONE|FAILED)'), text, re.M):
+            if over is None and re.search(spec.get('end', r'^(DONE|FAILED)'), text, re.M):
+                over = time.time() + spec.get('linger', 0)
+            if over is not None and time.time() >= over:
                 break
             time.sleep(0.1)
         registers = monitor.command('info registers')
