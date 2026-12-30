@@ -27,7 +27,8 @@ and only for Renode:
               does not allow; the test then fails.
     commands  for the monitor, after the image has been loaded
     final     for the monitor, at the end: command = regular expression that
-              the answer has to match
+              the answer has to match; {NAME} stands for the value of a setting
+    machine   can depend on a setting: { from = NAME, table = { value = ... } }
 """
 import json
 import os
@@ -182,7 +183,10 @@ def run_renode(elf, simulator, settings, spec, timeout):
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
-    machine = f'{os.path.dirname(os.path.abspath(__file__))}/renode/{simulator["machine"]}.repl'
+    name = simulator['machine']
+    if isinstance(name, dict):
+        name = name['table'][settings[name['from']]]
+    machine = f'{os.path.dirname(os.path.abspath(__file__))}/renode/{name}.repl'
     cmd = [os.environ.get('RTS_RENODE', 'renode'), '--plain', '--disable-gui', '--port', str(port)]
     log = open(f'{elf[:-4]}.simulator.log', 'w')
     process = subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
@@ -195,10 +199,13 @@ def run_renode(elf, simulator, settings, spec, timeout):
                   f'sysbus LoadELF @{elf}', *simulator.get('commands', [])):
             renode.command(c)
         console = Console(renode.memory, symbol(elf, '_SEGGER_RTT'))
-        passed = 0
+        renode.command('emulation SetAdvanceImmediately true')    # not in real time
+        if timeout > 1000:
+            renode.command('emulation SetGlobalQuantum "0.1"')    # many times faster while all sleep
+        passed, step = 0, max(0.1, timeout / 500)
         while passed < timeout:
-            renode.step(0.1)
-            passed += 0.1
+            renode.step(step)
+            passed += step
             console.poll()
             text = console.text.decode('latin-1')
             if re.search(spec.get('end', r'^(DONE|FAILED)'), text, re.M):
@@ -206,6 +213,7 @@ def run_renode(elf, simulator, settings, spec, timeout):
         if 'DONE' not in text:
             text += '\n[pc at the end] ' + renode.command('cpu PC').split('\n')[-3] + '\n'
         for command, pattern in simulator.get('final', {}).items():
+            pattern = re.sub(r'\{(\w+)\}', lambda m: str(settings[m[1]]), pattern)
             answer = renode.command(command)
             if not re.search(pattern, answer):
                 text += f'\nFAILED {command}: {answer.strip()}\n[not {pattern}]\n'
@@ -218,7 +226,7 @@ def run_renode(elf, simulator, settings, spec, timeout):
         errors = [x.strip() for x in f if 'MODEL ERROR' in x]
     if errors:
         text += '\nFAILED\n' + '\n'.join(errors[:20]) + '\n'
-    return {'console': text.replace('\r', ''), 'simulator': f'Renode {simulator["machine"]}'}
+    return {'console': text.replace('\r', ''), 'simulator': f'Renode {name}'}
 
 
 def run_qemu(elf, simulator, settings, spec, timeout):
