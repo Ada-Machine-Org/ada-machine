@@ -2,9 +2,11 @@
  *
  * Sections of every Cortex-M image. The script of the chip includes this
  * after it has defined
- *   REGION_ALIAS CODE   where the program is stored and runs
+ *   REGION_ALIAS CODE   where the program runs
  *   REGION_ALIAS DATA   main memory
- *   REGION_ALIAS LOAD   where the initial values of .data are stored
+ *   REGION_ALIAS LOAD   where the program and the initial values of .data are
+ *                       stored: the same as CODE, unless the chip copies the
+ *                       program into a faster memory first
  * and the leaf passes with --defsym
  *   __stack_size        stack of the main program
  *   __heap_reserve      least memory that must be left for the heap
@@ -22,16 +24,16 @@ SECTIONS
     *(.text .text.*)
     *(.rodata .rodata.*)
     . = ALIGN(4);
-  } > CODE
+  } > CODE AT> LOAD
 
   /* Unwind tables of the embedded profile */
-  .ARM.extab : { *(.ARM.extab .ARM.extab.*) } > CODE
+  .ARM.extab : { *(.ARM.extab .ARM.extab.*) } > CODE AT> LOAD
   .ARM.exidx :
   {
     __exidx_start = .;
     *(.ARM.exidx .ARM.exidx.*)
     __exidx_end = .;
-  } > CODE
+  } > CODE AT> LOAD
 
   /* The stacks come first in memory: an overflow then leaves the memory and
    * faults instead of changing variables. */
