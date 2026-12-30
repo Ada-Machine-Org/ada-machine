@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+ *
+ * Vector table for every Cortex-M. The leaf defines
+ *   RTS_IRQ_COUNT   number of interrupts of the chip
+ *   RTS_TASKING     1 if the runtime has a kernel
+ *
+ * Without a kernel each interrupt goes to __irq<N>_handler, and SVCall,
+ * PendSV and SysTick to __svc_handler, __pendsv_handler, __systick_handler.
+ * They are weak: an application exports a parameterless procedure under that
+ * name to handle the interrupt. With a kernel, handlers are attached with
+ * Ada.Interrupts, and every interrupt goes through __gnat_irq_trap.
+ */
+	.syntax unified
+	.thumb
+	.altmacro
+
+	.macro weak_irq number
+	.weak	__irq\number\()_handler
+	.word	__irq\number\()_handler
+	.endm
+
+	.macro default_irq number
+	.weak	__irq\number\()_handler
+	.thumb_set __irq\number\()_handler, __gnat_fault_entry
+	.endm
+
+	.section .vectors,"a",%progbits
+#if RTS_IRQ_COUNT + 16 > 128
+	.p2align 10
+#elif RTS_IRQ_COUNT + 16 > 64
+	.p2align 9
+#else
+	.p2align 8
+#endif
+	.globl	__vectors
+	.type	__vectors, %object
+__vectors:
+	.word	__stack_end
+	.word	_start_rom
+	.rept	9			/* NMI, faults, reserved */
+	.word	__gnat_fault_entry
+	.endr
+#if RTS_TASKING
+	.word	__gnat_sv_call_trap
+	.word	__gnat_fault_entry	/* debug monitor */
+	.word	__gnat_fault_entry
+	.word	__gnat_pend_sv_trap
+	.word	__gnat_sys_tick_trap
+	.rept	RTS_IRQ_COUNT
+	.word	__gnat_irq_trap
+	.endr
+#else
+	.word	__svc_handler
+	.word	__gnat_fault_entry
+	.word	__gnat_fault_entry
+	.word	__pendsv_handler
+	.word	__systick_handler
+	.set	i, 0
+	.rept	RTS_IRQ_COUNT
+	weak_irq %i
+	.set	i, i+1
+	.endr
+#endif
+	.size	__vectors, . - __vectors
+
+	.section .text.__gnat_fault_entry,"ax",%progbits
+	.p2align 2
+	.globl	__gnat_fault_entry
+	.type	__gnat_fault_entry, %function
+	.thumb_func
+__gnat_fault_entry:
+	cpsid	i
+	movs	r0, #4			/* which stack was in use? */
+	mov	r1, lr
+	tst	r0, r1
+	bne	1f
+	mrs	r3, msp
+	b	2f
+1:	mrs	r3, psp
+2:	mrs	r0, ipsr
+	/* The stack is the lowest thing in memory. After an overflow the
+	 * processor could not store the frame, and reading it would fault
+	 * again. */
+	movs	r1, #0
+	movs	r2, #0
+	ldr	r4, =__ram_start
+	cmp	r3, r4
+	blo	3f
+	ldr	r1, [r3, #24]
+	ldr	r2, [r3, #20]
+3:	ldr	r3, =__stack_end	/* nothing returns: use all of it again */
+	msr	msp, r3
+	ldr	r3, =__gnat_fault
+	bx	r3
+	.size	__gnat_fault_entry, . - __gnat_fault_entry
+	.pool
+
+#if RTS_TASKING
+	/* Only an alarm on SysTick defines this one (System.BB.Alarm) */
+	.weak	__gnat_sys_tick_trap
+	.thumb_set __gnat_sys_tick_trap, __gnat_fault_entry
+#else
+	.weak	__svc_handler
+	.thumb_set __svc_handler, __gnat_fault_entry
+	.weak	__pendsv_handler
+	.thumb_set __pendsv_handler, __gnat_fault_entry
+	.weak	__systick_handler
+	.thumb_set __systick_handler, __gnat_fault_entry
+	.set	i, 0
+	.rept	RTS_IRQ_COUNT
+	default_irq %i
+	.set	i, i+1
+	.endr
+#endif
+
+#if !RTS_UNWIND
+	/* Ada objects refer to it, but nothing is ever unwound */
+	.section .text.__aeabi_unwind_cpp_pr0,"ax",%progbits
+	.weak	__aeabi_unwind_cpp_pr0
+	.weak	__aeabi_unwind_cpp_pr1
+	.type	__aeabi_unwind_cpp_pr0, %function
+	.type	__aeabi_unwind_cpp_pr1, %function
+	.thumb_func
+__aeabi_unwind_cpp_pr0:
+	.thumb_func
+__aeabi_unwind_cpp_pr1:
+	bx	lr
+#endif

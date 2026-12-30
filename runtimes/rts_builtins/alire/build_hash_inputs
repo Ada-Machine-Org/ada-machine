@@ -1,0 +1,5 @@
+external:LIBRARY_TYPE=default
+external:RTS_BUILTINS_LIBRARY_TYPE=default
+profile:rts_builtins=RELEASE
+switches:rts_builtins=-O3,-fdata-sections,-ffunction-sections,-gnatW8,-gnatn
+version:gnat_native=16.1.0

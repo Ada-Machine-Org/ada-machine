@@ -1,0 +1,5 @@
+external:LIBRARY_TYPE=default
+external:RTS_SUPPORT_STM32F4_LIBRARY_TYPE=default
+profile:rts_support_stm32f4=RELEASE
+switches:rts_support_stm32f4=-O3,-fdata-sections,-ffunction-sections,-gnatW8,-gnatn
+version:gnat_native=16.1.0

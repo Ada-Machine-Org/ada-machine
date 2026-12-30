@@ -1,0 +1,5 @@
+external:LIBRARY_TYPE=default
+external:RTS_CORE_CORTEXM_LIBRARY_TYPE=default
+profile:rts_core_cortexm=RELEASE
+switches:rts_core_cortexm=-O3,-fdata-sections,-ffunction-sections,-gnatW8,-gnatn
+version:gnat_native=16.1.0

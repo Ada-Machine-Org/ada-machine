@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+ *
+ * Start of every Cortex-M: stack, vector table, floating-point unit, memory,
+ * clocks, main. Only instructions of Armv6-M outside of #if.
+ *
+ * A chip adds two routines, both optional:
+ *   __chip_early_init   assembler, may use no RAM and no stack
+ *   __gnat_clock_init   Ada, after .data and .bss are ready
+ */
+	.syntax unified
+	.thumb
+
+	.section .text._start_rom,"ax",%progbits
+	.p2align 2
+	.globl	_start_rom
+	.type	_start_rom, %function
+	.thumb_func
+_start_rom:
+	cpsid	i
+	ldr	r0, =__chip_early_init
+	cmp	r0, #0
+	beq	1f
+	blx	r0
+1:	/* A boot loader or a debugger may have left other values here */
+	ldr	r0, =__stack_end
+	msr	msp, r0
+	ldr	r0, =__vectors
+	ldr	r1, =0xE000ED08		/* VTOR; reads as zero where missing */
+	str	r0, [r1]
+#if defined(__ARM_FP)
+	ldr	r0, =0xE000ED88		/* CPACR: coprocessors 10 and 11 */
+	ldr	r1, [r0]
+	orr	r1, r1, #(0xF << 20)
+	str	r1, [r0]
+	dsb
+	isb
+#endif
+
+	/* .data, a word at a time; nothing to do if it is already in place */
+	ldr	r0, =__data_start
+	ldr	r1, =__data_end
+	ldr	r2, =__data_load
+	cmp	r0, r2
+	beq	3f
+	b	2f
+1:	ldr	r3, [r2]
+	str	r3, [r0]
+	adds	r2, r2, #4
+	adds	r0, r0, #4
+2:	cmp	r0, r1
+	blo	1b
+
+3:	ldr	r0, =__bss_start
+	ldr	r1, =__bss_end
+	movs	r2, #0
+	b	2f
+1:	str	r2, [r0]
+	adds	r0, r0, #4
+2:	cmp	r0, r1
+	blo	1b
+
+	ldr	r0, =__gnat_clock_init
+	cmp	r0, #0
+	beq	1f
+	blx	r0
+1:	cpsie	i
+	bl	main
+	bl	__gnat_main_done
+	.size	_start_rom, . - _start_rom
+	.pool
+
+	.weak	__chip_early_init
+	.weak	__gnat_clock_init
+
+#if !RTS_TASKING
+	/* The main program has returned. In a tasking runtime the environment
+	 * task then waits for ever and lets the others run; see s-maidon.adb. */
+	.section .text.__gnat_main_done,"ax",%progbits
+	.weak	__gnat_main_done
+	.type	__gnat_main_done, %function
+	.thumb_func
+__gnat_main_done:
+	wfi
+	b	__gnat_main_done
+	.size	__gnat_main_done, . - __gnat_main_done
+#endif

@@ -1,0 +1,12 @@
+#  The compiler all runtimes are made for: the only place that names it
+#  (issue 15). CI builds it from this commit until a release has the fixes.
+
+crate = "gnat_llvm"
+crate_version = "^16.1.8-dev"
+runtime_version = "16.1.0-dev"
+
+[source]
+repository = "https://github.com/Ada-Machine-Org/gnat-llvm"
+commit = "34a1bd1a"
+gnat = "16.1.0"
+llvm = "21.1.8"

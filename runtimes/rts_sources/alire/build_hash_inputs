@@ -1,0 +1,5 @@
+external:LIBRARY_TYPE=default
+external:RTS_SOURCES_LIBRARY_TYPE=default
+profile:rts_sources=RELEASE
+switches:rts_sources=-O3,-fdata-sections,-ffunction-sections,-gnatW8,-gnatn
+version:gnat_native=16.1.0
