@@ -96,7 +96,8 @@ is
    PLL_On      : constant := 16#04#;   --  DSMPD: there is no fraction
 
    Long  : constant := 2 ** 23;
-   --  Clocks of the ring oscillator, at most 25 MHz: 0.3 s or more
+   --  Clocks of the ring oscillator: 0.36 s at 23 MHz. The boot ROM of the
+   --  RP2350 lets it run at up to 92 MHz, but divides clk_ref by four.
    Short : constant := XOSC_MHz * 1_000 * 10;
    --  10 ms when the processor runs from the crystal
 
@@ -206,7 +207,6 @@ is
       Control      := CLK_Ref_Ctrl;
       CLK_Ref_Ctrl := Control and not 3;
       Await (Ref_Mux, 1, 1, Long, OK_USB);
-      CLK_Ref_Div  := Undivided;
       CLK_Sys_Div  := Undivided;
 
       if OK and then OK_USB then
@@ -218,6 +218,12 @@ is
       if OK then
          CLK_Ref_Ctrl := Source_Ref_XOSC;
          Await (Ref_Mux, 2 ** Source_Ref_XOSC, 2 ** Source_Ref_XOSC, Long, OK);
+
+         --  The ring oscillator may need its divider, the crystal needs none
+
+         if OK then
+            CLK_Ref_Div := Undivided;
+         end if;
       end if;
 
       if not OK then

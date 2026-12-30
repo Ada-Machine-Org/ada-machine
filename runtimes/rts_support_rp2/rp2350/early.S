@@ -43,6 +43,13 @@ __chip_early_init:
 	str	r1, [r0]
 	str	r1, [r0, #4]
 
+	/* The reset of a debugger or of AIRCR stops only the processors. A DMA
+	 * channel of the program before would go on writing to the memory. All
+	 * but USB, SYSCFG, the PLLs, and pads and pins of the flash. */
+	ldr	r0, =0x40022000		/* RESETS, set bits */
+	ldr	r1, =(0x1FFFFFFF & ~((1 << 7) | (1 << 10) | (1 << 14) | (1 << 15) | (1 << 20) | (1 << 28)))
+	str	r1, [r0]
+
 	/* Exclusive accesses of this core also through the global monitor: DMA
 	 * and the other core are then noticed */
 	ldr	r0, =0xE000E008		/* ACTLR */
