@@ -7,6 +7,15 @@ rts_core_cortexm/tasking/s-bbcpsp.ads,verbatim,AdaCore/bb-runtimes,854b50e,src/s
 rts_core_cortexm/tasking/s-bbsumu.adb,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bbsumu__generic.adb,450bdf0f06c9c49fd0df7fdb825cb379f8744f63,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bcpcst.adb,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bcpcst__pendsv.adb,d57a67f4899c7eb05d91cc0f44d0f3edf0da7f7b,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bcpcst.ads,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bcpcst__armvXm.ads,0e60765622f5bf0b48ec310efb06666df62e8fd2,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_riscv/tasking/context_switch.S,modified,AdaCore/bb-runtimes,854b50e,riscv/src/context_switch.S,5002d6d4a5b50136ee75226c8be3eaf6622ccfb5,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_riscv/tasking/riscv_def.h,verbatim,AdaCore/bb-runtimes,854b50e,riscv/src/riscv_def.h,c7f7f5a8ac10380e8af17c9f1bd79d6a6ce1b5d0,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_riscv/tasking/s-bbbosu.adb,modified,AdaCore/bb-runtimes,854b50e,src/s-bbbosu__riscv.adb,57646b5eed716fe12c80af1a7d37c8db4a21cfd2,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_riscv/tasking/s-bbcppr.adb,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcppr__riscv.adb,b934527d65b21f20932ef904407591efc6a256d9,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_riscv/tasking/s-bbcppr.ads,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bbcppr__new.ads,4bba4f171c26522d8869ec75e3a1884800bd4bc3,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_riscv/tasking/s-bbcpsp.adb,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcpsp__riscv.adb,baa4072c38dc58c328b52df406a7355f1cc5a74f,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_riscv/tasking/s-bbcpsp.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcpsp__riscv.ads,96f2af280f00ddc23e1b615b5bc28a02a1e537c2,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_riscv/tasking/s-bbsumu.adb,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bbsumu__generic.adb,450bdf0f06c9c49fd0df7fdb825cb379f8744f63,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_riscv/tasking/trap_handler.S,modified,AdaCore/bb-runtimes,854b50e,riscv/src/trap_handler.S,84458605a4c2ddd171cc1e8c193105e4ebd79d98,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_sources/gnarl/common/a-exetim.adb,verbatim,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/common/a-exetim.adb,ea44443946c0bc281d452e69a56f9a7b8112e1f5,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
 rts_sources/gnarl/common/a-exetim.ads,verbatim,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/common/a-exetim.ads,ff616be505cfa729856abd311d05e5ee1afe0052,LicenseRef-Ada-Reference-Manual,"hie variant, not in GCC"
 rts_sources/gnarl/common/a-extiin.adb,verbatim,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/gnarl/common/a-extiin.adb,65654a0f0f1c0877fa8133cf65eeba6863615181,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
@@ -1085,6 +1094,7 @@ rts_support_rp2/boot2/boot2_helpers/wait_ssi_ready.S,verbatim,raspberrypi/pico-s
 rts_support_rp2/boot2/boot2_w25q080.S,verbatim,raspberrypi/pico-sdk,079c6f39023649b154152db30f1d781e884879bc,src/rp2040/boot_stage2/boot2_w25q080.S,c35fb81fa33e15779a52d41c765fc7bd67bfc79f,BSD-3-Clause,
 rts_support_rp2/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_sources/machine_embedded/s-memory.adb,modified,alire-project/bb-runtimes,d7ab8dfeb959aa572f649c7e9835a5d940994cbb,gnat_rts_sources/include/rts-sources/full/s-memory.adb,e7c442b28506af5d8e732e82e99b9041d7cb8bc9,GPL-3.0-or-later WITH GCC-exception-3.1,"hie variant, not in GCC"
+rts_support_mpfs/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__riscv.ads,3fef38c94473456957abe699b0a236c22beb5d3c,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_support_stm32f4/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_support_test/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_unwind/libunwind/include/__libunwind_config.h,verbatim,llvm/llvm-project,2078da43e25a4623cab2d0d60decddf709aaea28,libunwind/include/__libunwind_config.h,bb7fe4c83a3c17774f1466e8f8378d8dc0dd810f,Apache-2.0 WITH LLVM-exception,
