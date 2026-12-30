@@ -59,6 +59,16 @@ EVENTS = {
     # complement in 32 bits for negative temperatures)
     0x1000: ("Measured",
              lambda a: "temperature=%.2f degC" % (_signed32(a) / 100.0)),
+    # spike6_az_envy, envy_board.ads
+    0x1010: ("Temperature", lambda a: "%.2f degC" % (_signed32(a) / 100.0)),
+    0x1011: ("Humidity", lambda a: "%.2f %%RH" % (a / 100.0)),
+    0x1012: ("SHT30.Failure",
+             lambda a: "device_status=%d bus_status=%d" % (a & 0xFF, a >> 8)),
+    0x1013: ("Gas.Ratio", lambda a: "Rs/R0=%.2f" % (a / 100.0)),
+    0x1014: ("Gas.Failure", lambda a: "sensor_status=%d" % a),
+    0x1015: ("Gas.Warm_Up", lambda a: "%d s left" % a),
+    0x1016: ("Gas.Calibrated", lambda a: "R0=%d ohm" % a),
+    0x1017: ("ADC", lambda a: "reading=%d" % a),
 }
 
 

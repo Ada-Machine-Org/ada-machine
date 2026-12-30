@@ -9,7 +9,7 @@
 # Crates that target real hardware (rp2040_pac, rp2040_hal,
 # atmega328p_pac, atmega328p_hal, esp32c3_pac, esp32c3_hal, stm32g474_pac,
 # stm32g474_hal, esp8266_pac, esp8266_hal, spike1_pico, spike3_esp,
-# spike4_g474) have no cross
+# spike4_g474, spike6_az_envy) have no cross
 # toolchain in most environments -- see each crate's own alire.toml for
 # that note. Building them here compiles/checks their sources against
 # the *native host* GNAT as a stand-in (real target code generation is
@@ -36,6 +36,9 @@
 # spike2_avr and spike5_rx_f801 have no host stand-in (AVR inline assembler),
 # so `make all` leaves them out; avrada_rts is their runtime, compiled along
 # with them.
+#
+# spike6_az_envy (ESP8266) is only compiled for this computer and proved: the
+# GNAT-LLVM above has no Xtensa back end. Its README says what is missing.
 #
 # spike2_avr also has a BME280_BUS Alire config switch (alire.toml),
 # defaulting to SPI; `make spike2_avr-i2c` builds the I2C variant
@@ -180,7 +183,8 @@ HOST_CRATES := \
 	tasking_test \
 	spike1_pico \
 	spike3_esp \
-	spike4_g474
+	spike4_g474 \
+	spike6_az_envy
 
 # AVR only.
 AVR_CRATES := \

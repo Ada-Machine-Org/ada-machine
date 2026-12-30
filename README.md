@@ -4,7 +4,7 @@
 
 > **This branch holds the spikes.** It was `main` until 2026-12-27. The production implementation and the design documents are on [`main`](https://github.com/Ada-Machine-Org/ada-machine/tree/main) now.
 >
-> - Here: the five spikes in [`ada-machine-spikes/`](ada-machine-spikes/), their description in [SPIKES.md](SPIKES.md) and the action plan from their review in [TODO.md](TODO.md).
+> - Here: the six spikes in [`ada-machine-spikes/`](ada-machine-spikes/), their description in [SPIKES.md](SPIKES.md) and the action plan from their review in [TODO.md](TODO.md).
 > - This branch takes corrections that users of these crates need, and nothing new ([#13](https://github.com/Ada-Machine-Org/ada-machine/issues/13), [CONTRIBUTING.md](https://github.com/Ada-Machine-Org/ada-machine/blob/main/CONTRIBUTING.md)).
 > - The other parts of the concept document below are copies of that day. They are maintained on `main`.
 
@@ -25,7 +25,7 @@ The concept document is split into parts. Section numbers are those of the singl
 | [ARCHITECTURE.md](ARCHITECTURE.md) | What the design is (§4–§16) |
 | [RATIONALE.md](RATIONALE.md) | Why: prior art, alternatives considered, positioning, decision record (§3, §6.7, §6.8, §7.1, §10.1, §15.1, §17–§18) |
 | [ROADMAP.md](ROADMAP.md) | Open questions and roadmap (§19) |
-| [SPIKES.md](SPIKES.md) | The five spikes (Appendices A–E), with their code in [`ada-machine-spikes/`](ada-machine-spikes/) |
+| [SPIKES.md](SPIKES.md) | The six spikes (Appendices A–F), with their code in [`ada-machine-spikes/`](ada-machine-spikes/) |
 | [GLOSSARY.md](GLOSSARY.md) | Terms used by all parts |
 | [TODO.md](TODO.md) | Action plan from the review of the spikes |
 
@@ -63,6 +63,7 @@ The concept document is split into parts. Section numbers are those of the singl
 | Appendix C | Spike 3: BME280 on ESP32-C3 over SPI, DMA-driven under tasking | [SPIKES.md](SPIKES.md#appendix-c--spike-3-bme280-on-esp32-c3-over-spi-dma-driven-under-tasking) |
 | Appendix D | Spike 4: I²C target on STM32G474, exposing time + RNG | [SPIKES.md](SPIKES.md#appendix-d--spike-4-ic-target-on-stm32g474-exposing-time--rng) |
 | Appendix E | Spike 5: receiver firmware for the RX-F801 | [SPIKES.md](SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801) |
+| Appendix F | Spike 6: two sensors on the AZ-Envy | [SPIKES.md](SPIKES.md#appendix-f--spike-6-two-sensors-on-the-az-envy) |
 
 ---
 

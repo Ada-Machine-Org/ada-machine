@@ -1334,6 +1334,47 @@ range check among ~40 accepted Bosch-arithmetic residuals.
       platform types; `cc2500`/`frsky_d8` convert through `Integer`; the spikes' mains log
       `Integer (M.Temperature / Celsius'(0.01))`.
 
+### 20. AZ-Envy: ESP8266, SHT30, MQ-2 (spike 6, Appendix F)
+Compiled for the host, proved, tested against simulated sensors; never run on the chip.
+- [ ] **An image.** GNAT-LLVM needs LLVM's Xtensa back end, `tools/gnat_llvm.py` an entry for
+      the core, and there has to be a crate `spike6_az_envy_board` on `light_esp8266` (branch
+      `rts`). Details in the [spike's README](ada-machine-spikes/spike6_az_envy/README.md).
+- [ ] **First run**, in test mode. In this order, since each step needs the one before:
+  1. Serial output at 115200 baud: is the bus at 80 MHz, are the pads right?
+  2. The time between two rounds, against a watch: does FRC2 count at 5 MHz?
+  3. LED (GPIO2, on when low) and button (GPIO0).
+  4. SHT30: does it answer, at 0x44 or 0x45? Does it accept `Break` while idle, and is the
+     bus free afterwards? With a logic analyser: at most 100 kHz, and the rise times.
+  5. Clock stretching: does `Measure` with it take about 13 ms?
+  6. ADC: does a conversion finish at all without Espressif's `libphy`? Then the reading at
+     0 V and at a known voltage below 1 V: is it proportional, or 9 % low (the factor 12/11
+     in Espressif's SDK)? `ESP8266_PAC.SAR_ADC` says what is only inferred; for `SAR_TIM2`
+     there are two candidate values, see the body of `ESP8266.ADC`.
+  7. Load resistor and divider of the MQ-2: measure them on the board without power, and enter
+     them in `envy_wiring.ads`. Voltage at A0 in clean air and with, say, gas from an unlit lighter.
+  8. How far the MQ-2 warms the SHT30 (one project subtracts 6 degrees).
+  9. Whether the random number register changes with the radio off. Until that is known,
+     `ESP8266.RNG` should not be used.
+- [ ] **A signature for ADCs** (D8 defers it). There are now two uses, and a third is planned
+      (battery voltage in spike 5, #16). What they say so far:
+      - A *driver* needs little: `MQ2.Sensor` takes a discrete `Reading` that starts at 0, one
+        procedure that returns a reading or its failure, and the full-scale voltage. No channel,
+        no configuration.
+      - It must be a procedure: starting a conversion has effects, and it can fail.
+      - *L2* would be start, `Is_Ready`, get, as in `ESP8266.ADC`. That should fit the ATmega328P
+        too, but there the channel and the reference have to be chosen before each start, and
+        sharing one converter between channels is a claim like that of a bus (§8.5).
+      - Full scale is not a constant of the chip: on the ATmega328P it is the chosen reference,
+        often the supply. So it belongs to the board, not to the HAL.
+      - Averaging differs: the ESP8266 averages eight samples in hardware, others do not.
+      Not to be added before a second ADC is written and this one has run.
+- [ ] `Bitbang_I2C` does not notice a second master, and has only the three standard speeds as
+      upper limits.
+- [ ] `SHT3x.Sensor` has no periodic mode and no alert limits; `MQ2` does not correct for
+      temperature and humidity, although the SHT30 beside it would supply both.
+- [ ] A calibration of the MQ-2 is lost at power-off. Storing it needs the signature for
+      non-volatile storage (#16).
+
 ---
 
 ## Not in scope here

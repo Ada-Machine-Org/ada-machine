@@ -1,0 +1,32 @@
+name = "spike6_az_envy"
+version = "0.1.0-dev"
+description = "Ada Machine spike 6: SHT30 and MQ-2 on the AZ-Envy (ESP8266)"
+long-description = "Ada Machine spike 6: temperature, humidity and gas sensor of the AZ-Delivery AZ-Envy board (ESP8266), with I2C in software (Appendix F)"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "spike", "esp8266", "sht30", "mq2"]
+
+executables = ["spike6_az_envy"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+[[depends-on]]
+machine = "*"
+machine_blocking = "*"
+sht3x = "*"
+mq2 = "*"
+esp8266_hal = "*"
+
+[[pins]]
+machine          = { path = "../machine" }
+machine_blocking = { path = "../machine_blocking" }
+sht3x            = { path = "../sht3x" }
+mq2              = { path = "../mq2" }
+esp8266_hal      = { path = "../esp8266_hal" }
+
+# The host stand-in, like spike1_pico: it is compiled and proved, not run (the
+# registers are not there). README.md says what an image for the board needs.

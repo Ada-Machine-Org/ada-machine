@@ -1,0 +1,35 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with "../machine/machine.gpr";
+with "../machine_blocking/machine_blocking.gpr";
+with "../sht3x/sht3x.gpr";
+with "../mq2/mq2.gpr";
+with "../esp8266_hal/esp8266_hal.gpr";
+with "config/spike6_az_envy_config.gpr";
+with "../test_support/test_mode.gpr";
+
+project Spike6_AZ_Envy is
+   --  Test mode (ADA_MACHINE_TEST_MODE, see ../test_support/test_mode.gpr).
+   --  The shared runner is left out: it is for the BME280.
+   case Test_Mode.Mode is
+      when "off" =>
+         for Source_Dirs use ("src", "config", "test_off");
+      when "on" =>
+         for Source_Dirs use ("src", "config", "test_on",
+                              "../test_support/common",
+                              "../test_support/halt_host");
+         for Excluded_Source_Files use
+           ("spike_test_runner.ads", "spike_test_runner.adb");
+   end case;
+   for Object_Dir use "obj" & Test_Mode.Dir_Suffix;
+   for Main use ("main.adb");
+   for Exec_Dir use "bin" & Test_Mode.Dir_Suffix;
+
+   package Builder is
+      for Executable ("main.adb") use "spike6_az_envy";
+   end Builder;
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        Spike6_Az_Envy_Config.Ada_Compiler_Switches;
+   end Compiler;
+end Spike6_AZ_Envy;

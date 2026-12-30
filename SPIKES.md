@@ -1,10 +1,10 @@
-# Ada Machine — The five spikes
+# Ada Machine — The six spikes
 
 Part of the [Ada Machine concept document](README.md), Draft 0.5. Section numbers are shared by all parts; the [section map](README.md#documents) says where each one is.
 
-## Appendices — the five spikes
+## Appendices — the six spikes
 
-These appendices previously sketched contract specs before any code existed. They are rewritten here to document the end-to-end spikes now implemented as Alire crates under [`ada-machine-spikes/`](ada-machine-spikes/). Spikes 1–3 share one driver across three targets spanning the whole scope range, three execution models, two buses; spike 4 (Appendix D) is a different exercise — the MCU as an I²C *target* instead of a master, closing the "only master peripherals so far" gap and introducing the first RNG signature. Spike 5 (Appendix E) is the first complete application, the firmware of a radio-control receiver; it is not in the table, which compares the first four:
+These appendices previously sketched contract specs before any code existed. They are rewritten here to document the end-to-end spikes now implemented as Alire crates under [`ada-machine-spikes/`](ada-machine-spikes/). Spikes 1–3 share one driver across three targets spanning the whole scope range, three execution models, two buses; spike 4 (Appendix D) is a different exercise — the MCU as an I²C *target* instead of a master, closing the "only master peripherals so far" gap and introducing the first RNG signature. Spike 5 (Appendix E) is the first complete application, the firmware of a radio-control receiver, and spike 6 (Appendix F) brings a chip without an I²C controller and two new sensor drivers; they are not in the table, which compares the first four:
 
 | | Spike 1 (App. A) | Spike 2 (App. B) | Spike 3 (App. C) | Spike 4 (App. D) |
 |---|---|---|---|---|
@@ -237,3 +237,29 @@ The first spike that is a whole product's firmware and not a demonstration: an R
 6. **SPARK all the way found what tests did not.** The UART and I²C packages accepted baud rates whose divider does not fit the register; their types now exclude them. The data that the main program leaves for the pulse interrupt was not volatile, so the compiler was free to delay it.
 
 **Tests.** `host_test` runs the receiver against a simulated chip and transmitter in simulated time: binding, hopping without a lost packet, replies in the right slot, loss and return. `make sim-rx` runs the unmodified AVR firmware in simavr against a separately written model that decodes the SPI pins bit by bit, and checks the servo pulses, EEPROM and LED from outside. Pulses are within 7 µs of what was sent. Seven faults planted by hand (late reply, wrong hop table, swapped pin and so on) were all found by one or both. The whole firmware is in SPARK, from the main program to the registers, and GNATprove proves it free of run-time errors (366 checks, none open): driver, protocol, receiver and HAL as `Rx_Board` instantiates them. Outside are seven small subprograms of the HAL that contain, or directly surround, inline assembler. That the receiver follows the protocol is tested, not proved. The models know no noise and no radio waves, and both were written from the same reading of the protocol: a mistake in that reading would pass.
+
+### Appendix F — Spike 6: two sensors on the AZ-Envy
+
+The AZ-Envy of AZ-Delivery has an ESP8266, an SHT30 (temperature, humidity; I²C) and an MQ-2 (gas; analogue). It asks two things the other spikes do not. The ESP8266 has no I²C controller: can a driver for an I²C sensor tell? And the MQ-2 needs an ADC, the first class of peripheral here without a signature (D8).
+
+**Status: compiled for the host, proved, tested against simulated sensors. Nothing has run on an ESP8266**, and no image can be built yet, because our GNAT-LLVM lacks the Xtensa back end. Pins, what is missing and how to flash: the [spike's README](ada-machine-spikes/spike6_az_envy/README.md). The pin table comes from community projects, not from the manufacturer.
+
+**Stack.** `spike6_az_envy` → `sht3x`, `mq2`, `esp8266_hal` → `machine`, and `machine_blocking`.
+
+| Unit | What it is |
+|---|---|
+| [`esp8266_pac`](ada-machine-spikes/esp8266_pac/) | GPIO, IO_MUX, GPIO16, UART0, timer FRC2, random number register, ADC. Written by hand; each package names its source. |
+| [`esp8266_hal`](ada-machine-spikes/esp8266_hal/) | `GPIO` with open drain, `Generic_Pin`, `GPIO16`, `UART0`, `Clock` (FRC2, 0.2 µs), `ADC`, `RNG`. |
+| `Machine.Blocking.Bitbang_I2C` | An I²C master on two open-drain pins: waits for clock stretching up to the timeout, frees a bus that a device holds, always ends with a STOP. |
+| [`sht3x`](ada-machine-spikes/sht3x/) | Driver for SHT30, SHT31 and SHT35 over `Generic_I2C_Master`: single measurements with and without clock stretching, checksums, status register, heater. |
+| [`mq2`](ada-machine-spikes/mq2/) | Driver for the MQ-2 over any ADC: resistance ratio Rs/R0, calibration in clean air, warm-up time. No ppm, on purpose. No safety device. |
+
+**What it surfaces:**
+
+1. **The I²C contract does not care who makes the clock.** `SHT3x.Sensor` takes `Generic_I2C_Master`, which `Machine.Blocking.I2C` and `Bitbang_I2C` both offer. It did need one thing nobody had written down: `Write_Read` without a command, that is, only the read. Both existing I²C paths could do it already; it is now part of the contract's comment and tested.
+2. **"Nobody there" and "not ready yet" look the same on the bus.** An SHT30 without a result refuses its address. Only the driver can tell the two apart, because it knows that the same sensor has just accepted a command.
+3. **An ADC is a procedure, not a function.** A conversion has to be started, which writes registers, and it can fail. In SPARK, a function with such effects does not match an ordinary formal function. More on a possible `Machine.ADC` in [TODO.md #20](TODO.md).
+4. **Pins that are numbered, but not all of them usable**, are the third case for §6.8, and take the enumeration.
+5. **The one undocumented peripheral takes more explanation than code.** Espressif does not publish the ADC's registers. What is used here comes from an old example of theirs and from reverse engineering by others, and is marked as such.
+
+**Tests.** `host_test` contains an SHT30 that sees nothing but the edges of two wires, with twelve ways to misbehave: refused bytes, wrong checksums, a clock held for too long or for ever, a line held low at the start. After each, the check is also whether the bus is free. The MQ-2 is simulated as a circuit, in floating point, and warms up for 24 simulated hours, which is a hundred turns of the clock. Eighteen faults planted by hand (no STOP after an error, no pause between commands, a forgotten divider and so on) all make a check fail; two of them passed at first, and led to two more checks. Two signals on one pin, and a pin of the flash, are rejected by the compiler. From the main program to the registers everything is in SPARK, without an open check (338; 350 in test mode). As a check that nothing depends on a 64-bit computer, the program also compiles for 32-bit RISC-V with a light runtime, unlinked. **What this cannot show:** whether the registers are what we think they are, above all those of the ADC; whether the real sensors keep to our reading of their data sheets; and whether the times fit, since the simulated bus has no rise times.
