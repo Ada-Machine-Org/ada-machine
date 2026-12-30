@@ -27,7 +27,7 @@ None of them has run on a board yet: see [STATUS.md](../STATUS.md). The Teensy 3
 | 120 (3.5, 3.6) | 60 | 24 |
 | 180 (3.6) | 60 | 25.7 |
 
-Above 120 MHz the chip of the Teensy 3.6 is in its high-speed run mode. It cannot write its flash or EEPROM then.
+Above 120 MHz the chip of the Teensy 3.6 is in its high-speed run mode. It cannot write its flash or EEPROM then. The tasking runtimes sleep in this mode when nothing runs (WFI); that has not been tried on a board.
 
 ## Writing it to the board
 
