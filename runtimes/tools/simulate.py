@@ -19,6 +19,15 @@ The table [simulator] of families/<family>.toml says how to run an image:
               { Device = ["stm32f405", "stm32f407"] }; else the test is skipped
     by        a setting that chooses between simulators: for by = "Device" and
               Device = x, the keys of the table [simulator.x] count as well
+
+and only for Renode:
+
+    models    a C# file of tools/renode/ with peripherals of our own. A line
+              "MODEL ERROR" in the log means that the program did what the chip
+              does not allow; the test then fails.
+    commands  for the monitor, after the image has been loaded
+    final     for the monitor, at the end: command = regular expression that
+              the answer has to match
 """
 import json
 import os
@@ -180,6 +189,8 @@ def run_renode(elf, simulator, settings, spec, timeout):
     text = ''
     try:
         renode = Renode(port)
+        if 'models' in simulator:
+            renode.command(f'include @{os.path.dirname(machine)}/{simulator["models"]}')
         for c in ('mach create "chip"', f'machine LoadPlatformDescription @{machine}',
                   f'sysbus LoadELF @{elf}', *simulator.get('commands', [])):
             renode.command(c)
@@ -194,11 +205,19 @@ def run_renode(elf, simulator, settings, spec, timeout):
                 break
         if 'DONE' not in text:
             text += '\n[pc at the end] ' + renode.command('cpu PC').split('\n')[-3] + '\n'
+        for command, pattern in simulator.get('final', {}).items():
+            answer = renode.command(command)
+            if not re.search(pattern, answer):
+                text += f'\nFAILED {command}: {answer.strip()}\n[not {pattern}]\n'
     except (EOFError, OSError, RuntimeError, ValueError) as e:
         text += f'\n[the simulator stopped] {e}\n'
     finally:
         process.terminate()
         process.wait()
+    with open(f'{elf[:-4]}.simulator.log', errors='replace') as f:
+        errors = [x.strip() for x in f if 'MODEL ERROR' in x]
+    if errors:
+        text += '\nFAILED\n' + '\n'.join(errors[:20]) + '\n'
     return {'console': text.replace('\r', ''), 'simulator': f'Renode {simulator["machine"]}'}
 
 
