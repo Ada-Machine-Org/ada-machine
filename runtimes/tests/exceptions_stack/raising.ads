@@ -14,4 +14,13 @@ package Raising is
 
    procedure Raises (A, B, C, D, E, F, G, H, I, J, K, L : Integer);
 
+   type Numbers is array (1 .. 140) of Integer;
+   type Block is record
+      Values : Numbers;
+   end record
+     with Convention => C_Pass_By_Copy;
+   --  Above the limit of 510 bytes for Armv6-M. The others have 2047.
+
+   procedure Raises_Large (Item : Block; Index : Integer) with Convention => C;
+
 end Raising;
