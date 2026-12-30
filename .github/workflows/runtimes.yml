@@ -121,6 +121,9 @@ jobs:
           fi
           printf '%s\n' ~/gnat-llvm/bin ~/gprbuild/bin ~/qemu-esp-riscv/bin \
             ~/qemu-esp-xtensa/bin ~/renode >> "$GITHUB_PATH"
+      - name: Install the emulators of RP2040 and RP2350
+        if: startsWith(matrix.family, 'rp2')
+        run: npm ci --ignore-scripts --prefix tools/rp2sim
       - run: tools/test_all.py ${{ matrix.family }}
       - uses: actions/upload-artifact@v4
         if: always()
