@@ -40,5 +40,7 @@ package Rts_Config is
      Cfg.Exception_Reserve;
    Restart_On_Fault : constant Boolean :=
      Cfg.Restart_On_Fault;
+   Minimum_Stack_Size : constant := 512;
+   Idle_Stack_Size : constant := 2048;
 
 end Rts_Config;

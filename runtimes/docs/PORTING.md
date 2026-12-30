@@ -48,6 +48,18 @@ Default stacks, for the main program and for each task: 8 KB on Cortex-M and 32-
 - A linker script defines the regions `CODE`, `CONST`, `DATA` and `LOAD` (where the initial values of the variables are stored) and includes the parts from `rts_core_riscv/ld`. `riscv-unwind.ld` exists twice, in `unwind` for profiles that propagate exceptions and in `no_unwind`; the generator puts the right directory on the path.
 - Outside of the first 2 GB of a 64-bit address space the compiler's unwind tables must have addresses near the code even if nobody reads them: `riscv-tables.ld`.
 
+## Several chips that differ much
+
+[families/avr.toml](../families/avr.toml) is the example. One crate serves chips with different processors, vectors and memories:
+
+- `mcu` gives the value of a variable to the compilers as their processor.
+- `{Device}` in a directory of `sources` is the value of that variable. All these directories hold files of the same names.
+- `[config.values]` computes a setting from constants of the chip, such as the size of its memory.
+- `values.<profile>` and `default.<profile>` limit a variable to what the profile supports.
+- The directories come from a table that is committed, and a tool that writes both ([tools/gen_avr_devices.py](../tools/gen_avr_devices.py)).
+
+For `Integer` of 16 bits there are the lists `light16` and `light_tasking16`, and for a timer of 16 bits the kernel directory `gnarl/timer16`. A test for chips too small for a console gives its result in a variable: `result` in its `test.toml`, as in `tests/tiny`.
+
 ## Rules
 
 - No unit touches a UART. Output is `System.Console`, that is, memory.
@@ -73,4 +85,4 @@ tools/check_closure.py out/light_tasking_stm32f4/runtime/adalib
 tools/rts.py run light_tasking_stm32f4 tasking
 ```
 
-All tests that `tools/test_all.py` finds for a runtime have to pass ([PROFILES.md](PROFILES.md) says what they check); a directory `tests/<test>/<family>` or `<core>` holds what differs. A test for some families only names them in its `test.toml` (`families`). The result goes into [STATUS.md](STATUS.md): built, passed in a simulator, passed on a board. A page `docs/chips/<family>.md` tells users about boards, settings, flashing and limits. With `RTS_BUILD=checked` the runtime itself is compiled with checks and assertions; it finds mistakes in a new port that the tests do not show. The table `[simulator]` of the family file says how to start the simulator; the comment in [tools/simulate.py](../tools/simulate.py) explains its keys.
+All tests that `tools/test_all.py` finds for a runtime have to pass ([PROFILES.md](PROFILES.md) says what they check); a directory `tests/<test>/<family>` or `<core>` holds what differs. A test for some families only names them in its `test.toml` (`families`). The result goes into [STATUS.md](STATUS.md): built, passed in a simulator, passed on a board. A page `docs/chips/<family>.md` tells users about boards, settings, flashing and limits. With `RTS_BUILD=checked` the runtime itself is compiled with checks and assertions; it finds mistakes in a new port that the tests do not show. The table `[simulator]` of the family file says how to start the simulator; the comment in [tools/simulate.py](../tools/simulate.py) explains its keys. `tests/numerics` checks the support routines; run it on every new processor.

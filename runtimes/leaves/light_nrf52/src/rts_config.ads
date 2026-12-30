@@ -45,5 +45,7 @@ package Rts_Config is
    Default_Task_Stack_Size : constant := 0;
    Interrupt_Stack_Size : constant := 0;
    Interrupt_Secondary_Stack_Size : constant := 0;
+   Minimum_Stack_Size : constant := 512;
+   Idle_Stack_Size : constant := 2048;
 
 end Rts_Config;

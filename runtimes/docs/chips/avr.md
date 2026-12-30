@@ -153,7 +153,7 @@ On tinyAVR-0/1/2 and megaAVR-0 the handler has to clear the flag of its interrup
 
 ## Limits
 
-- **ATtiny4, 5, 9, 10, 20, 40, 102 and 104** have 16 registers and an own group of limits. There is no `Float` and no multiplication of 32 bits. A multiplication of `Integer` with overflow check, and `mod`, do not link; switch the check off with `pragma Suppress (Overflow_Check)` or `-gnatp`. The linker refuses variables of one byte in packages; use 16 bits or put them into a procedure. The cause of the last two are errors in LLVM 21.
+- **ATtiny4, 5, 9, 10, 20, 40, 102 and 104** have only 16 registers. There is no `Float`, no multiplication of 32 bits, and no multiplication or division of 64 bits. A multiplication of `Integer` with overflow check, and `mod`, do not link; switch the check off with `pragma Suppress (Overflow_Check)` or `-gnatp`. The linker refuses variables of one byte in packages; use 16 bits or put them into a procedure. Errors in LLVM 21 are the cause of the last two.
 - **`Long_Float` has 32 bits**, like `Float`. `Long_Long_Float` has 64, without elementary functions.
 - **`Integer` has 16 bits.** So do addresses.
 - **Overflow check of 64-bit multiplication** at `-O0`: LLVM 21 reports an overflow where there is none. Compile with `-Os`, `-O1` or `-O2`, or switch the check off.
