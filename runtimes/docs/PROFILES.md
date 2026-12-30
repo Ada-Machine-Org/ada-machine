@@ -9,8 +9,8 @@ The three profiles, so that there is something to test a runtime against. Where 
 | Start | Memory is initialized, the clocks run as configured, library units are elaborated, then the main program runs. A clock that does not start does not stop the program: `System.Clock_Status.Current` says what happened. | `console`; the clocks only on a board |
 | End of the main program | `light`: the processor stops, as after a fault. With tasking: the other tasks go on. | `tasking` |
 | Console | `Ada.Text_IO` writes to a buffer in memory (`Console_FIFO`), never to a peripheral, and never waits. What does not fit is counted in `Dropped`. With `Console_Size = 0` nothing of it is in the program. | `console` |
-| Last chance handler | Writes name or place of the exception and the message to the console, disables interrupts, then stops the processor; or restarts it with `Restart_On_Fault = true`. An application can export its own `__gnat_last_chance_handler`. | `last_chance`, `own_last_chance` |
-| Processor fault | One line on the console with the number, the program counter and the status registers, then as the last chance handler. | `overflow_main` (Armv8-M) |
+| Last chance handler | Writes name or place of the exception and the message to the console, disables interrupts, then stops the processor; or restarts it with `Restart_On_Fault = true`. An application can put [its own](#a-handler-of-the-application) in its place. | `last_chance`, `own_last_chance`, `own_handler`, `own_handler_light` |
+| Processor fault | One line on the console with the number, the program counter and the status registers, then the processor stops or restarts. A handler of the application is not called. | `overflow_main` (Armv8-M) |
 | Stack of the main program | `Main_Stack_Size` bytes at the start of the memory, so an overflow leaves the memory where the chip has nothing below, and does not change data. On the ESP32 the first 8 KB below are variables of the ROM, and an overflow into them is not noticed. With tasking the stack of the interrupts lies in between: a longer overflow is detected, a short one spoils an interrupt that comes at that time. With Armv8-M the processor checks the limit. | `overflow_main` |
 | Secondary stack | `Secondary_Stack_Size` bytes for each task, static. Too small a one raises `Storage_Error`. | `console` |
 | Heap | What is left of the memory. `Heap_Reserve` bytes must be left, else the program does not link. In `light` and `light_tasking`, `Unchecked_Deallocation` frees nothing. | `console` (alloc.), `heap` and `heap_error` (`embedded`) |
@@ -23,9 +23,36 @@ The three profiles, so that there is something to test a runtime against. Where 
 | Run-time checks | yes | yes | `console` |
 | Handler in the same subprogram | yes | yes | `console` |
 | Handler in a caller | no: `No_Exception_Propagation`, last chance handler | yes | `exceptions` |
-| Exception that leaves a task | last chance handler | last chance handler: it writes the exception, then the program stops. The language would only end the task, but a Jorvik task must never end. | `unhandled` |
+| Exception that leaves a task | last chance handler | last chance handler: it writes the exception, then the program stops. The language would only end the task, but a Jorvik task must never end. A handler of the application may decide otherwise. | `unhandled`, `own_handler` |
 | Controlled types | no: `No_Finalization` | yes | `finalization` |
 | Bounded and indefinite containers | no | yes | `containers` |
+
+## A handler of the application
+
+A procedure with the external name `__gnat_last_chance_handler` takes the place of the one in the runtime. It is called for every exception that nobody handles, in the main program or in a task.
+
+In `embedded` it gets the exception:
+
+```ada
+procedure Handle (Except : Ada.Exceptions.Exception_Occurrence)
+  with Export, Convention => C, No_Return,
+       External_Name => "__gnat_last_chance_handler";
+```
+
+In `light` and `light_tasking` it gets the address of a text that ends with a zero, the message or the name of the source file, and the line or 0:
+
+```ada
+procedure Handle (Message : System.Address; Line : Interfaces.C.int)
+  with Export, Convention => C, No_Return,
+       External_Name => "__gnat_last_chance_handler";
+```
+
+Put it into a package that the main program names in a `with` clause. The handler runs in the task that raised the exception, on its stack and with its priority; `Ada.Task_Identification.Current_Task` tells which one. Interrupts and the other tasks go on, so it can bring outputs to a safe state first. It must not return. It ends in one of two ways:
+
+- `System.Machine_Reset.Stop` stops the whole program, or restarts it with `Restart_On_Fault = true`, as the handler of the runtime does.
+- An endless loop with `delay until Ada.Real_Time.Time_Last` stops only this task. The others go on, without what the task was there for.
+
+[`tests/own_handler`](../tests/own_handler/) and [`tests/own_handler_light`](../tests/own_handler_light/) do both.
 
 ## Tasking: `light_tasking` and `embedded`
 

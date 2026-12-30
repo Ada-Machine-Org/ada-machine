@@ -45,7 +45,7 @@ The `alire.toml` of each crate lists its variables with their meaning: the chip,
 
 `Ada.Text_IO` writes into a buffer in memory and touches no peripheral. That is the main difference from other GNAT runtimes. The buffer has the layout of SEGGER RTT, so a debug probe shows the text while the program runs (OpenOCD: `rtt setup`, probe-rs, J-Link RTT Viewer). An application that wants the text on a UART or on USB takes it from the package `Console_FIFO` and sends it where it likes. Writing never waits; what does not fit is counted in `Console_FIFO.Dropped`. `Console_Size = 0` removes all of it.
 
-An unhandled exception and a processor fault write a line there too, and then stop the program, or restart it with `Restart_On_Fault = true`.
+An unhandled exception and a processor fault write a line there too, and then stop the program, or restart it with `Restart_On_Fault = true`. For exceptions, an application can have [its own handler](docs/PROFILES.md#a-handler-of-the-application).
 
 ## How it is built
 

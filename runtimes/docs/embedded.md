@@ -17,7 +17,7 @@ This comes on top of what the program uses at that point. A run-time check that 
 
 An occurrence takes about 0.5 KB from the heap (more on 64-bit processors) until its handler ends. If the heap is empty, it comes from a reserve of `Exception_Reserve` places, by default 2. So `Storage_Error` can always be handled. If the reserve is used up too, the program stops with *no memory for an exception*.
 
-**No handler, in the main program or in a task:** the last chance handler writes to the console and stops the whole program, or restarts the chip with `Restart_On_Fault = true`. Objects of the task are finalized before.
+**No handler, in the main program or in a task:** the last chance handler writes to the console and stops the whole program, or restarts the chip with `Restart_On_Fault = true`. Objects of the task are finalized before. [A handler of the application](PROFILES.md#a-handler-of-the-application) can take its place, and may let the other tasks go on.
 
 ```
 unhandled exception: UNHANDLED_TASK.LOST
