@@ -11,7 +11,8 @@ procedure Avr_Interrupt_Test is
    Reset_Flags : Unsigned_8
      with Volatile, Import, Convention => C,
           External_Name => "__gnat_reset_flags";
-   WDRF : constant := 8;
+   Restarted : constant := 16#18#;
+   --  By the watchdog, or on chips with TCA0 by software
 
    Sum  : Unsigned_32 := 0;
    Last : Unsigned_16;
@@ -19,14 +20,14 @@ procedure Avr_Interrupt_Test is
    type Small is range 1 .. 10;
    Value : Small := 10 with Volatile;
 begin
-   if (Reset_Flags and WDRF) = 0 then
+   if (Reset_Flags and Restarted) = 0 then
       Handlers.Runs := 16#A5#;
       Value := Value + 1;
       Ada.Text_IO.Put_Line ("FAILED: no exception");
    end if;
 
    Checks.Check
-     (Handlers.Runs = 16#A5#, "restart by the watchdog after an exception");
+     (Handlers.Runs = 16#A5#, "restart after an exception");
 
    Handlers.Start;
    Last := Handlers.Count + 5;

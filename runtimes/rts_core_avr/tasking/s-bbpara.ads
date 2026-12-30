@@ -19,7 +19,10 @@ package System.BB.Parameters is
       else 16_000_000);
 
    Ticks_Per_Second : constant := Clock_Frequency / Cfg.Tick_Prescaler;
-   --  Ada.Real_Time refuses less than 50_000
+   pragma Compile_Time_Error
+     (Ticks_Per_Second < 50_000,
+      "a step of Ada.Real_Time may last 20 microseconds at most: choose a "
+      & "smaller Tick_Prescaler");
 
    pragma Compile_Time_Error
      (Cfg.Tick_Prescaler /= 8
