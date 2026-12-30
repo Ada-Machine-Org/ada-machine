@@ -14,7 +14,6 @@ has been tested on a board.
 version = "16.1.0-dev"
 licenses = "GPL-3.0-or-later WITH GCC-exception-3.1 AND Apache-2.0 WITH LLVM-exception"
 authors = ["AdaCore", "Free Software Foundation", "Ada-Machine contributors"]
-maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
 maintainers-logins = ["thymythos"]
 tags = ["embedded", "runtime", "teensy4"]
 project-files = ["runtime_build.gpr", "ravenscar_build.gpr"]

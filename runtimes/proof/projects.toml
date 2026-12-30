@@ -139,3 +139,31 @@ variants = [
   { Device = "teensy40", ITCM_KB = 288, CPU_MHz = 396, OCRAM_Cached = false },
   { Device = "teensy_micromod", ITCM_KB = 480, Code_Memory = "ocram", CPU_MHz = 84, Temperature_Limit = 40 },
 ]
+
+[teensy32]
+leaf = "light_teensy32"
+units = ["s-kinclo.adb", "s-closta.ads"]
+level = 1
+variants = [
+  { CPU_MHz = 72 },
+  { CPU_MHz = 24 },
+]
+
+[teensy3x]
+leaf = "light_teensy3x"
+units = ["s-kinclo.adb", "s-closta.ads"]
+level = 1
+variants = [
+  { Device = "teensy36", CPU_MHz = 120 },
+  { Device = "teensy36", CPU_MHz = 180 },
+  { Device = "teensy35", CPU_MHz = 60 },
+]
+
+[teensylc]
+leaf = "light_teensylc"
+units = ["s-kinclo.adb", "s-closta.ads"]
+level = 1
+variants = [
+  { CPU_MHz = 48 },
+  { CPU_MHz = 24 },
+]
