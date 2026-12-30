@@ -13,6 +13,7 @@ using Antmicro.Renode.Core;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals;
 using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Peripherals.Timers;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
@@ -273,5 +274,83 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public long Size => 0x4000;
         readonly RT1062_Clocks clocks;
         uint mcr; readonly uint[] tctrl = { 1, 1, 1, 1 };
+    }
+
+    //  General Purpose Timer on the crystal, output compare 1. The one of Renode
+    //  counts with 64 bits: a compare value behind the wrap-around of the 32
+    //  bits, after 179 s, would never come.
+    public class RT1062_GPT : IDoubleWordPeripheral, IKnownSize
+    {
+        public RT1062_GPT(IMachine machine, RT1062_Clocks clocks, long gate, int field)
+        {
+            this.clocks = clocks; this.gate = gate; this.field = field;
+            IRQ = new GPIO();
+            timer = new ComparingTimer(machine.ClockSource, 24000000, this, "compare1", Wrap,
+                                       eventEnabled: true, compare: Wrap - 1);
+            timer.CompareReached += () => { status |= 1; Update(); };
+        }
+
+        public void Reset() { control = status = enabled = 0; compare = uint.MaxValue; timer.Reset(); Update(); }
+
+        public uint ReadDoubleWord(long o)
+        {
+            Check(o);
+            switch(o)
+            {
+                case 0x00: return control;
+                case 0x04: return 0;
+                case 0x08: return status;
+                case 0x0C: return enabled;
+                case 0x10: return compare;
+                case 0x24: return (uint)timer.Value;
+            }
+            Bad("read", o);
+            return 0;
+        }
+
+        public void WriteDoubleWord(long o, uint v)
+        {
+            Check(o);
+            switch(o)
+            {
+                case 0x00:
+                    if((v & 1) != 0)
+                    {
+                        if((v & 0x7C0) != 0x740) Bad("not free running from the crystal, CR =", v);
+                        if((v & 8) == 0) Bad("stops in WFI, CR =", v);
+                        if((control & 0x7C0) != (v & 0x7C0)) Bad("clock source changed together with EN, CR =", v);
+                        if((control & 1) == 0 && (v & 2) != 0) timer.Value = 0;
+                    }
+                    control = v;
+                    timer.Enabled = (v & 1) != 0;
+                    break;
+                case 0x04: if(v != 0) Bad("prescaler", v); break;
+                case 0x08: status &= ~v; break;
+                case 0x0C: enabled = v; break;
+                case 0x10: compare = v; timer.Compare = v == 0 ? Wrap : v; break;
+                default: Bad("write", o); break;
+            }
+            Update();
+        }
+
+        public GPIO IRQ { get; private set; }
+
+        public long Size { get { return 0x4000; } }
+
+        private void Check(long o)
+        {
+            if(!clocks.Clocked(gate, field) || !clocks.Clocked(gate, field + 2)) Bad("no clock, access to", o);
+        }
+
+        private void Bad(string text, long value) { this.Log(LogLevel.Error, "MODEL ERROR: GPT: {0} {1:X}", text, value); }
+
+        private void Update() { IRQ.Set((status & enabled & 1) != 0); }
+
+        private const ulong Wrap = 1UL << 32;
+        private readonly RT1062_Clocks clocks;
+        private readonly long gate;
+        private readonly int field;
+        private readonly ComparingTimer timer;
+        private uint control, status, enabled, compare = uint.MaxValue;
     }
 }
