@@ -1078,3 +1078,4 @@ rts_sources/machine/s-textio.ads,modified,alire-project/bb-runtimes,d7ab8dfeb959
 rts_support_nrf52/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_support_samd51/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_support_stm32f4/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_support_test_cortexm/tasking/s-bbpara.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbpara__stm32f4.ads,6179c2de78b2cbfe9354ddf9da6ca6c258d1d80a,GPL-3.0-or-later WITH GCC-exception-3.1,
