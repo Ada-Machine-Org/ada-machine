@@ -163,6 +163,7 @@ HOST_CRATES := \
 	cc2500 \
 	frsky_d8 \
 	sht3x \
+	mq2 \
 	time_rng_target \
 	rp2040_pac \
 	rp2040_hal \

@@ -33,6 +33,7 @@ with Radio_Wiring_Checks;
 with Rx_Checks;
 with Bitbang_I2C_Checks;
 with SHT3x_Checks;
+with MQ2_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -316,7 +317,7 @@ begin
       end if;
    end;
 
-   --  Spike 6: software I2C, SHT30.
+   --  Spike 6: software I2C, SHT30, MQ-2.
    declare
       Envy_Ok : Boolean;
    begin
@@ -325,6 +326,10 @@ begin
          Failed := True;
       end if;
       SHT3x_Checks.Run (Envy_Ok);
+      if not Envy_Ok then
+         Failed := True;
+      end if;
+      MQ2_Checks.Run (Envy_Ok);
       if not Envy_Ok then
          Failed := True;
       end if;

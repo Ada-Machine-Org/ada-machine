@@ -8,6 +8,7 @@ with "../time_rng_target/time_rng_target.gpr";
 with "../cc2500/cc2500.gpr";
 with "../frsky_d8/frsky_d8.gpr";
 with "../sht3x/sht3x.gpr";
+with "../mq2/mq2.gpr";
 with "config/host_test_config.gpr";
 
 project Host_Test is
