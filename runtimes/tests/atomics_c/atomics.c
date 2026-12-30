@@ -49,10 +49,20 @@ TEST(test_8, signed char, unsigned char)
 TEST(test_16, short, unsigned short)
 TEST(test_32, int, unsigned)
 
+#ifdef __xtensa__
+#define MASK(M) __asm__ volatile("rsr %0, ps\n\textui %0, %0, 0, 4" : "=r"(M))
+#define DISABLE __asm__ volatile("rsil a8, 3" : : : "a8")
+#define ENABLE  __asm__ volatile("rsil a8, 0" : : : "a8")
+#else
+#define MASK(M) __asm__ volatile("mrs %0, PRIMASK" : "=r"(M))
+#define DISABLE __asm__ volatile("cpsid i")
+#define ENABLE  __asm__ volatile("cpsie i")
+#endif
+
 static unsigned mask(void)
 {
   unsigned m;
-  __asm__ volatile("mrs %0, PRIMASK" : "=r"(m));
+  MASK(m);
   return m;
 }
 
@@ -62,11 +72,11 @@ unsigned test_mask(void)
   unsigned before = mask();
   __atomic_fetch_add(&x, 1, __ATOMIC_SEQ_CST);
   unsigned after = mask();
-  __asm__ volatile("cpsid i");
+  DISABLE;
   __atomic_fetch_add(&x, 1, __ATOMIC_SEQ_CST);
   __sync_val_compare_and_swap(&x, 2, 7);
   unsigned masked = mask();
   if (!before)
-    __asm__ volatile("cpsie i");
+    ENABLE;
   return before != after || !masked || x != 7;
 }
