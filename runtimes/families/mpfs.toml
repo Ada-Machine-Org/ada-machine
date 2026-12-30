@@ -141,7 +141,7 @@ Memory = "lim"
 [[variants]]
 Memory = "envm"
 Hart = 3
-without = ["containers"]      #  more than 128 KB
+without = ["allocation", "containers", "library"]      #  more than 128 KB
 
 [[variants]]
 Memory = "ddr"
@@ -154,7 +154,7 @@ Hart = 2
 [[variants]]
 Memory = "envm_scratchpad"
 Boot_Role = "secondary"
-without = ["containers"]
+without = ["allocation", "containers", "library"]
 
 #  Settings that nothing implements: they must not compile
 [[refused]]
