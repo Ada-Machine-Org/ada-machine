@@ -61,3 +61,21 @@ variants = [
   { Crystal_32K = true },
   { Crystal_32K = false },
 ]
+
+[rp2040]
+leaf = "light_rp2040"
+units = ["s-rp2clo.adb", "s-rp2chi.adb", "s-closta.ads"]
+level = 1
+variants = [
+  { SYSCLK_MHz = 125 },
+  { SYSCLK_MHz = 200, XOSC_Startup_ms = 1 },
+]
+
+[rp2350]
+leaf = "light_rp2350"
+units = ["s-rp2clo.adb", "s-rp2chi.adb", "s-closta.ads"]
+level = 1
+variants = [
+  { SYSCLK_MHz = 150 },
+  { SYSCLK_MHz = 96, XOSC_Hz = 10_000_000 },
+]
