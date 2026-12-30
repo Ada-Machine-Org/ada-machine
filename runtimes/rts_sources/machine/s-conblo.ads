@@ -11,6 +11,8 @@
 --  Only System.Console may use this package. When Console_Size is 0 nothing
 --  refers to these objects, and the linker leaves them out.
 
+pragma Restrictions (No_Elaboration_Code);
+
 with Rts_Config;
 
 package System.Console_Block
@@ -67,7 +69,8 @@ private
 
    Control : Block :=
      (Id       => ('S', 'E', 'G', 'G', 'E', 'R', ' ', 'R', 'T', 'T',
-                   others => ASCII.NUL),
+                   ASCII.NUL, ASCII.NUL, ASCII.NUL, ASCII.NUL, ASCII.NUL,
+                   ASCII.NUL),
       Max_Up   => 1,
       Max_Down => 1,
       Up       => (Name'Address, Up_Data'Address, Up_Size, 0, 0, 0),
