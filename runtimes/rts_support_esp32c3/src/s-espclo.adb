@@ -11,7 +11,7 @@ with System.Storage_Elements; use System.Storage_Elements;
 package body System.ESP32C3_Clocks
   with SPARK_Mode,
        Refined_State => (Hardware => (RTC_OPTIONS0, CPU_PER_CONF, SYSCLK_CONF,
-                                      ANA_CONF0, ANA_CONFIG, Analogue,
+                                      ANA_CONF0, ANA_CONFIG,
                                       EFUSE_SYS_3, EFUSE_SYS_5))
 is
    CPU_MHz : constant := System.BB.Board_Parameters.CPU_MHz;
@@ -51,12 +51,11 @@ is
 
    --  The registers of the analogue blocks are on a serial bus inside of the
    --  chip. The boot ROM has the routines for it; the linker script knows
-   --  their addresses.
+   --  their addresses. In the contracts ANA_CONF0 stands for the controller of
+   --  the bus and for what is behind it.
 
    subtype Byte is Unsigned_8;
    subtype Bit_Number is Unsigned_8 range 0 .. 7;
-
-   Analogue : Unsigned_8 := 0 with Volatile, Ghost;
 
    PLL    : constant Byte := 16#66#;                --  blocks
    ULP    : constant Byte := 16#61#;
@@ -64,30 +63,30 @@ is
 
    procedure Write (Block, Host, Register, Data : Byte)
      with Import, Convention => C, External_Name => "rom_i2c_writeReg",
-          Global => (In_Out => Analogue), Always_Terminates;
+          Global => (In_Out => ANA_CONF0), Always_Terminates;
 
    procedure Write_Field
      (Block, Host, Register : Byte;
       High, Low             : Bit_Number;
       Data                  : Byte)
      with Import, Convention => C, External_Name => "rom_i2c_writeReg_Mask",
-          Global => (In_Out => Analogue), Always_Terminates,
+          Global => (In_Out => ANA_CONF0), Always_Terminates,
           Pre    => Low <= High;
 
    procedure Tell_ROM (MHz : Unsigned_32)
      with Import, Convention => C, External_Name => "ets_update_cpu_frequency",
-          Global => (In_Out => Analogue), Always_Terminates;
+          Global => (In_Out => ANA_CONF0), Always_Terminates;
    --  The delay loops of the ROM count with this number
 
    procedure Correct_Old_Revisions
      with Global => (Input  => (EFUSE_SYS_3, EFUSE_SYS_5),
-                     In_Out => Analogue),
+                     In_Out => ANA_CONF0),
           Always_Terminates;
    --  Supply voltages of chips before revision 0.3
 
    procedure Start_PLL
      with Global => (In_Out => (RTC_OPTIONS0, CPU_PER_CONF, ANA_CONF0,
-                                ANA_CONFIG, Analogue)),
+                                ANA_CONFIG)),
           Always_Terminates;
    --  480 MHz from the crystal of 40 MHz
 
