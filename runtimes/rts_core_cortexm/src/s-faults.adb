@@ -49,10 +49,11 @@ package body System.Faults is
    ------------
 
    procedure Handle (Exception_Number, PC, LR : Word) is
-      Status : constant Word := CFSR;
+      Status : Word;
       Data   : Word := 0;
    begin
       System.Fault_Handling.Start;
+      Status := CFSR;
 
       if (Status / BFAR_Valid) mod 2 = 1 then
          Data := BFAR;

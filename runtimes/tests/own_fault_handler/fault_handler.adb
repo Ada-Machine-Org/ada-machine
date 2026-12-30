@@ -1,22 +1,33 @@
 with Ada.Text_IO;
+with Expected;
 with Nowhere;
-with System;
 with System.Storage_Elements; use System.Storage_Elements;
 
 package body Fault_Handler is
 
-   use type System.Address;
+   Value : Integer := 0 with Volatile;
+
+   procedure Check (Right : Boolean; What : String);
+
+   -----------
+   -- Check --
+   -----------
+
+   procedure Check (Right : Boolean; What : String) is
+   begin
+      if not Right then
+         Ada.Text_IO.Put_Line ("FAILED: " & What);
+      end if;
+   end Check;
 
    ----------
    -- Fail --
    ----------
 
    procedure Fail is
-      Wrong : Integer with Volatile, Import, Address => Nowhere.Address;
-      Value : Integer;
    begin
-      Value := Wrong;
-      Ada.Text_IO.Put_Line ("still running" & Value'Image);
+      Read_Nowhere;
+      Ada.Text_IO.Put_Line ("still running");
    end Fail;
 
    ------------
@@ -24,27 +35,26 @@ package body Fault_Handler is
    ------------
 
    procedure Handle (Report : Fault_Reports.Report) is
-      use type Fault_Reports.Word;
    begin
       Ada.Text_IO.Put_Line ("own fault handler");
 
-      if Report.Number = 0 then
-         Ada.Text_IO.Put_Line ("FAILED: no number");
-      end if;
+      Check (Expected.Is_Right (Report, Nowhere.Address),
+             "number, status or address");
+      Check (Report.PC - Read_Nowhere'Address in 0 .. 40, "the place");
+      Check (Report.Caller - Fail'Address in 1 .. 40, "the caller");
 
-      if Report.PC - Fail'Address not in 0 .. 100 then
-         Ada.Text_IO.Put_Line ("FAILED: not the place of the fault");
-      end if;
-
-      if Report.Data_Address = Nowhere.Address then
-         Ada.Text_IO.Put_Line ("the address is right");
-      elsif Report.Data_Address = System.Null_Address then
-         Ada.Text_IO.Put_Line ("the address is not known");
-      else
-         Ada.Text_IO.Put_Line ("FAILED: wrong address");
-      end if;
-
+      Ada.Text_IO.Put_Line ("the report is checked");
       Fail;
    end Handle;
+
+   ------------------
+   -- Read_Nowhere --
+   ------------------
+
+   procedure Read_Nowhere is
+      Wrong : Integer with Volatile, Import, Address => Nowhere.Address;
+   begin
+      Value := Wrong;
+   end Read_Nowhere;
 
 end Fault_Handler;

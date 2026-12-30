@@ -36,8 +36,9 @@ package body System.Faults is
 
    procedure Handle (Cause, PC, Value, RA : Word) is
       Is_Access : constant Boolean :=
-        Cause in 0 .. 1 | 4 .. 7 | 12 .. 13 | 15;
-      --  Misaligned, not allowed, or not in the page table
+        Cause in 4 .. 7 | 13 | 15;
+      --  Of data: misaligned, not allowed, or not in the page table. For the
+      --  fetch of an instruction, PC says it.
    begin
       System.Fault_Handling.Start;
 

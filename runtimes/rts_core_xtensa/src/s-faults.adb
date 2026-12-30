@@ -36,6 +36,9 @@ package body System.Faults is
       Is_Access : constant Boolean := Cause in 3 | 9 | 13 | 15 | 24 .. 29;
       --  Of data: not there, not allowed, or not aligned
 
+      Is_Interrupt : constant Boolean := Cause = 4;
+      --  Without a handler; Address has the lines then
+
       Caller : constant Word :=
         (if LR = 0 then 0 else (LR and 16#3FFF_FFFF#) or 16#4000_0000#);
       --  With the windowed ABI, the upper two bits of a return address are the
@@ -55,7 +58,7 @@ package body System.Faults is
 
       System.Fault_Handling.Finish
         ((Number       => Vector,
-          Status       => Cause,
+          Status       => (if Is_Interrupt then Address else Cause),
           PC           => To_Address (Integer_Address (PC)),
           Caller       => To_Address (Integer_Address (Caller)),
           Data_Address =>

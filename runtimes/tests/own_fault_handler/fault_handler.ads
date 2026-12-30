@@ -6,6 +6,8 @@ package Fault_Handler is
      with Export, Convention => C, External_Name => "__gnat_fault_handler";
 
    procedure Fail with No_Inline;
-   --  Reads where nothing is
+   --  Calls Read_Nowhere
+
+   procedure Read_Nowhere with No_Inline;
 
 end Fault_Handler;

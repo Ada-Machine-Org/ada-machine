@@ -28,7 +28,8 @@ package System.Fault_Reports is
 
       Status : Word;
       --  More about the reason: CFSR on Cortex-M (0 on Armv6-M), mtval on
-      --  RISC-V, EXCCAUSE on Xtensa
+      --  RISC-V, EXCCAUSE on Xtensa; for an interrupt without a handler on
+      --  Xtensa, the lines that wait, one bit for each
 
       PC : System.Address;
       --  The instruction; Null_Address if it is not known. A write on Cortex-M

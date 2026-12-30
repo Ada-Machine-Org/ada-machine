@@ -43,12 +43,14 @@ _start_rom:
 	msr	msp, r0
 #endif
 #if __ARM_ARCH > 6
-	/* Memory, bus and usage faults have their own exceptions: the number says
+	/* Memory and usage faults have their own exceptions: the number says
 	 * more, and a stack overflow on Armv8-M is taken even without room for a
-	 * frame */
+	 * frame. Bus faults stay with HardFault. The one of a write comes late,
+	 * and as an exception of its own it would wait until an interrupt handler
+	 * has returned: it would blame the code after that. */
 	ldr	r0, =0xE000ED24		/* SHCSR */
 	ldr	r1, [r0]
-	orr	r1, r1, #(7 << 16)
+	orr	r1, r1, #(5 << 16)
 	str	r1, [r0]
 #endif
 	ldr	r0, =__vectors

@@ -117,20 +117,23 @@ __gnat_fault_entry:
 	 * it could not even restart. So go back to Thread mode, with a frame that
 	 * leads to __gnat_fault. PRIMASK stays set. If the fault came from an
 	 * interrupt handler, Armv6-M cannot do that. */
-	mov	r4, lr
-	movs	r5, #8			/* EXC_RETURN: to Thread mode */
 #if __ARM_ARCH > 6
 	ldr	r3, =0xE000ED14		/* CCR, NONBASETHRDENA: with other */
 	ldr	r6, [r3]		/* exceptions still active */
 	orr	r6, r6, #1
 	str	r6, [r3]
-	dsb
-	isb
-	orrs	r4, r4, r5
 #else
+	mov	r4, lr
+	movs	r5, #8			/* EXC_RETURN: to Thread mode */
 	tst	r4, r5
 	beq	4f
 #endif
+	movs	r5, #0
+	ldr	r3, =0xE000ED10		/* SCR: with SLEEPONEXIT the processor */
+	str	r5, [r3]		/* would sleep instead of going on */
+	msr	control, r5		/* privileged, whatever it was before */
+	dsb
+	isb
 	sub	sp, #32
 	str	r0, [sp, #0]
 	str	r1, [sp, #4]
@@ -143,10 +146,11 @@ __gnat_fault_entry:
 	str	r3, [sp, #24]
 	ldr	r3, =0x01000000		/* xPSR: T */
 	str	r3, [sp, #28]
-	movs	r5, #0x10		/* a frame without floating point */
-	orrs	r4, r4, r5
-	movs	r5, #4			/* on the main stack */
-	bics	r4, r4, r5
+	/* EXC_RETURN 0xFFFFFFF9: Thread mode, main stack, a frame without
+	 * floating point; on Armv8-M in the Secure state. Not made from LR, which
+	 * is wrong itself if the fault was a return with a wrong value. */
+	movs	r4, #6
+	mvns	r4, r4
 	bx	r4
 #if __ARM_ARCH == 6
 4:	ldr	r3, =__gnat_fault

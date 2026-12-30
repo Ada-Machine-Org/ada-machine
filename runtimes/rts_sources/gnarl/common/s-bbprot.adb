@@ -42,6 +42,7 @@ with System.BB.Parameters;
 with System.BB.Threads;
 with System.BB.Threads.Queues;
 with System.BB.Time;
+with System.Fault_Handling;
 with System.Multiprocessors;
 with System.Tracing_Hooks;
 
@@ -72,6 +73,18 @@ package body System.BB.Protection is
 
    begin
       --  Interrupts are always disabled when entering here
+
+      --  In the handler of the application for faults of the processor they
+      --  stay disabled, and no other task may run. An exception in it gets
+      --  here too. If the current task is to wait, the program is over.
+
+      if System.Fault_Handling.In_Handler then
+         if Threads.Queues.Running_Thread.State /= Threads.Runnable then
+            System.Fault_Handling.Stop_Waiting;
+         end if;
+
+         return;
+      end if;
 
       --  Wake up served entry calls
 

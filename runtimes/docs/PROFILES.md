@@ -47,7 +47,7 @@ procedure Handle (Message : System.Address; Line : Interfaces.C.int)
        External_Name => "__gnat_last_chance_handler";
 ```
 
-Put it into a package that the main program names in a `with` clause. The handler runs in the task that raised the exception, on its stack and with its priority; `Ada.Task_Identification.Current_Task` tells which one. Interrupts and the other tasks go on, so it can bring outputs to a safe state first. It must not return. It ends in one of two ways:
+Put it into a package that the main program names in a `with` clause. If the package is in a library project of its own, that project has to name `runtime_build.gpr` in a `with` clause; otherwise the linker may see the runtime first and take its handler. The handler runs in the task that raised the exception, on its stack and with its priority; `Ada.Task_Identification.Current_Task` tells which one. Interrupts and the other tasks go on, so it can bring outputs to a safe state first. It must not return. It ends in one of two ways:
 
 - `System.Machine_Reset.Stop` stops the whole program, or restarts it with `Restart_On_Fault = true`, as the handler of the runtime does.
 - An endless loop with `delay until Ada.Real_Time.Time_Last` stops only this task. The others go on, without what the task was there for.
@@ -70,30 +70,30 @@ package Safe_State is
 end Safe_State;
 ```
 
-The main program names the package in a `with` clause. Before the handler, the runtime writes its line to the console. The report has the same numbers, on every processor under the same names:
+The main program names the package in a `with` clause; for a library project, the same holds as above. Before the handler, the runtime writes its line to the console. The report has the numbers of that line, on every processor under the same names:
 
 | Component | Cortex-M | RISC-V | Xtensa |
 |---|---|---|---|
-| `Number` | number of the exception: 3 HardFault, 4 memory, 5 bus, 6 usage | `mcause` | vector: 8 or 9 a fault, 10 one inside another |
-| `Status` | `CFSR`; 0 on Armv6-M | `mtval` | `EXCCAUSE` |
+| `Number` | number of the exception: 3 HardFault, which includes bus faults, 4 memory protection, 6 usage. On Armv6-M always 3 | `mcause` | vector: 8 or 9 a fault, 10 one inside another |
+| `Status` | `CFSR`: the reason, also for a HardFault; 0 on Armv6-M | `mtval` | `EXCCAUSE` |
 | `PC` | the instruction. After a write it can be a later one | the instruction | the instruction |
 | `Caller` | `LR` | `ra` | `a0` |
-| `Data_Address` | if the processor knows it; never on Armv6-M | of a wrong access | of a wrong load or store |
+| `Data_Address` | if the processor knows it; never on Armv6-M | of a wrong load or store | of a wrong load or store |
 
 What is not known is `Null_Address`. With tasking, `Ada.Task_Identification.Current_Task` tells which task it was; if an interrupt handler failed, the task that it interrupted.
 
 The program is over when the handler begins:
 
 - Interrupts are disabled, and no task goes on. So no `delay`, no protected objects, and nothing that waits for an interrupt. `Clock` goes on for a while, but do not rely on it.
-- It runs on the stack of the main program, from its start on, as the old one may be the reason for the fault. `Main_Stack_Size` has to be enough for it.
+- It runs on the stack of the main program, from its start on, as the old one may be the reason for the fault. `Main_Stack_Size` has to be enough for it. On AVR it goes on below the interrupted program.
 - Variables may be wrong. The handler should use as few as possible, and it can come before the program is elaborated.
-- An exception must not leave it. That would call the last chance handler.
+- An exception must not leave it. That would call the last chance handler, where nothing may wait either: a `delay until` that is meant to stop only one task gives `the fault handler must not wait` on the console, and the program stops.
 
 So it is the place to switch outputs off, to keep the report in a variable in the section `.noinit`, which a restart does not clear, or to send it over a UART by polling. When the handler returns, the runtime stops the program, or restarts it with `Restart_On_Fault = true`.
 
 A fault in the handler does the same: the console gets `fault in the fault handler`, and the handler is not called again. There is one exception. On Armv6-M (RP2040, SAMD21, Teensy LC), a second fault after one in an interrupt handler locks the processor up, and then only a watchdog can restart it.
 
-In `light`, an interrupt without a handler counts as a fault too: `Number` is 16 or more on Cortex-M, has its highest bit set on RISC-V, and is below 8 on Xtensa. With tasking, it raises `Program_Error` in the kernel, which is for the last chance handler. An AVR has no faults, so this is all the handler is for there, and the report is empty.
+In `light`, an interrupt without a handler counts as a fault too: `Number` is 16 or more on Cortex-M for one of the chip, 15 for SysTick, 14 for PendSV, 11 for SVCall and 2 for NMI. On RISC-V it has its highest bit set. On Xtensa it is below 8, and `Status` has the lines that wait, one bit for each. With tasking, it raises `Program_Error` in the kernel, which is for the last chance handler. An AVR has no faults, so this is all the handler is for there, and the report is empty.
 
 [`tests/own_fault_handler`](../tests/own_fault_handler/) and the tests with longer names next to it check this.
 

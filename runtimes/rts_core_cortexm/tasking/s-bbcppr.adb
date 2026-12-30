@@ -266,9 +266,10 @@ package body System.BB.CPU_Primitives is
          Set_Selected_Priority_Group;
       end if;
 
-      --  Enable usage, bus and memory management fault
+      --  Enable usage and memory management fault, as startup.S does. A bus
+      --  fault stays with HardFault: see there.
 
-      SHCSR := SHCSR or 16#7_0000#;
+      SHCSR := SHCSR or 16#5_0000#;
 
       --  Call context switch hardware initialization
       Initialize_Context_Switch;

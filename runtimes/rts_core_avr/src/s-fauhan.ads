@@ -2,14 +2,16 @@
 --
 --  System.Fault_Handling for AVR: no faults, so none in the handler either
 
-with System.Fault_Reports;
-
 package System.Fault_Handling is
    pragma Preelaborate;
 
-   procedure Finish (Report : System.Fault_Reports.Report)
+   procedure Finish
      with No_Return;
    --  Calls the handler of the application, if there is one; then stops the
    --  program
+
+   function In_Handler return Boolean is (False);
+   procedure Stop_Waiting is null;
+   --  For the kernel: with tasking, the handler is never called
 
 end System.Fault_Handling;

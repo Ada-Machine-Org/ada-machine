@@ -189,6 +189,9 @@ __gnat_main_done:
 	.global	__gnat_no_handler
 	.type	__gnat_no_handler, @function
 __gnat_no_handler:
+#ifdef __AVR_XMEGA__
+	cli				/* it leaves interrupts enabled */
+#endif
 	clr	zero
 	XJMP	__gnat_fault
 	.size	__gnat_no_handler, . - __gnat_no_handler
