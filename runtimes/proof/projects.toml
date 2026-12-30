@@ -85,3 +85,23 @@ leaf = "embedded_stm32f4"
 units = ["s-heablo.adb"]
 level = 2
 variants = [ {} ]
+
+[esp32c3]
+leaf = "light_tasking_esp32c3"
+units = ["s-espclo.adb", "s-chires.adb", "s-closta.ads", "s-synval.ads"]
+level = 1
+variants = [
+  { CPU_MHz = 160 },
+  { CPU_MHz = 40 },
+]
+
+#  Only settings with which the program sets the clock: with others the
+#  procedure is empty, and its Global names more than it uses
+[mpfs]
+leaf = "light_tasking_mpfs"
+units = ["s-mpfclo.adb", "s-chires.adb", "s-plimap.ads"]
+level = 1
+variants = [
+  { Reference_Clock_Hz = 125_000_000 },
+  { Reference_Clock_Hz = 50_000_000, Hart = 4 },
+]
