@@ -5,9 +5,8 @@ temperature and humidity, and an MQ-2 gas sensor. This program reads both sensor
 and reports over the serial port. No WiFi.
 The design is described in [SPIKES.md, Appendix F](../../SPIKES.md#appendix-f--spike-6-two-sensors-on-the-az-envy).
 
-> **No image of this program has run on a board yet.** The images build, their code has been checked, and the
-> drivers are tested against simulated sensors. The runtime below them has run on an ESP8266. What is still
-> open, and how to find out: [First run](#first-run).
+> **Both images have run on an AZ-Envy and on a bare ESP-12 devkit** (30 December 2026), as predicted:
+> [Results](#results). The MQ-2 has not been exposed to gas, and no value has been compared with an instrument.
 
 > **This is not a gas alarm.** The MQ-2 is uncalibrated, slow and sensitive to humidity. For gas, smoke and
 > carbon monoxide use an approved detector.
@@ -15,17 +14,17 @@ The design is described in [SPIKES.md, Appendix F](../../SPIKES.md#appendix-f--s
 ## Pins
 
 The manufacturer's documents could not be read. "Reported" means that independent community projects for this
-board agree; "module" that it holds for every ESP-12F.
+board agree; "module" that it holds for every ESP-12F. "Board" means that our program has shown it on an AZ-Envy.
 
 | ESP8266 | Goes to | Known from |
 |---|---|---|
-| GPIO4 | SHT30, SDA | reported |
-| GPIO5 | SHT30, SCL | reported |
-| A0 (TOUT) | MQ-2, output, through a divider | reported; the divider's values are **unknown** |
-| GPIO2 | LED on the module, on when low | module |
-| GPIO0 | button FLASH, low when pressed | reported |
-| GPIO1 | serial output (TX), 3.3 V | module |
-| GPIO3 | serial input (RX), 3.3 V | module |
+| GPIO4 | SHT30, SDA | reported, board |
+| GPIO5 | SHT30, SCL | reported, board |
+| A0 (TOUT) | MQ-2, output, through a divider | reported, board; the divider's values are **unknown** |
+| GPIO2 | LED on the module, on when low | module, board |
+| GPIO0 | button FLASH, low when pressed | reported, board |
+| GPIO1 | serial output (TX), 3.3 V | module, board |
+| GPIO3 | serial input (RX), 3.3 V | module, board |
 | GPIO6 to GPIO11 | flash memory with the program | module; the program cannot name them |
 
 - The SHT30's address is reported as 0x44, by one project as 0x45. The program tries both.
@@ -37,8 +36,9 @@ In the code: [`src/envy_wiring.ads`](src/envy_wiring.ads).
 ## Before you connect anything
 
 1. **The serial pins carry 3.3 V.** Set a USB adapter to 3.3 V. 5 V can destroy the ESP8266.
-2. The USB socket of the board is reported to supply power only, so the program goes in, and the text comes out, through an adapter. GND goes to GND. For the data lines, one project reports that the labels of the board are those of the adapter: **TX to TX and RX to RX**, not crossed as usual. We have not checked it. If the boot loader does not answer, swap the two. Do not connect the adapter's supply pin while the board has power from USB.
-3. The MQ-2 gets hot, and its heater takes up to 0.8 W.
+2. The USB socket of the board is reported to supply power only, so the program goes in, and the text comes out, through an adapter. GND goes to GND. The labels of the data lines are those of the adapter: **TX to TX and RX to RX**, not crossed as usual. One project reports it, and it agrees with what worked for us, see 3. If the boot loader does not answer, swap the two. Do not connect the adapter's supply pin while the board has power from USB.
+3. **An ESP8266 devkit can be the adapter**, and this is what we used. Connect its `RST` to its own `GND`, so that its chip keeps quiet. Its pins have the labels of its chip, not of its USB converter, so here the lines are crossed: devkit `TX` to AZ-Envy `RX`, devkit `RX` to AZ-Envy `TX`, `GND` to `GND`. Its supply pins stay free. Wire it while both boards are without power.
+4. The MQ-2 gets hot, and its heater takes up to 0.8 W.
 
 ## What it does
 
@@ -157,7 +157,25 @@ Then the **normal image**, `spike6_az_envy_board/bin/spike6_az_envy.bin`. It rep
 
 Measure the ten rounds: they show whether FRC2 has 5 MHz. FLASH held for a round on the AZ-Envy, after the first minute, gives another `Gas.Calibrated`.
 
-What to look at after that is in [TODO.md #20](../../TODO.md).
+## Results
+
+30 December 2026, both images as built from commit `6af5cb3` with the runtime of `a9efa01`, written with our `programmer`. One board of each kind, one run of each image.
+
+| | Bare devkit | AZ-Envy |
+|---|---|---|
+| Test image | `FAIL SHT30-NOT_FOUND`, as it has to be there | `PASS` |
+| SHT30, six measurements, with and without clock stretching | nobody answers | 27.34 to 27.40 °C, 33.31 to 33.35 % |
+| ADC, three readings | 13, 14, 14 with the input open | 189, 189, 189 |
+| Ten rounds of the normal image | 25.04 s, predicted 25.1 s | 22.69 s, predicted 22.7 s |
+| LED | two flashes per round | flashes |
+
+On the AZ-Envy the normal image was recorded for three minutes, 80 rounds, without a failed measurement:
+
+- Breathing on the board raised the humidity from 31.8 to 36.2 % within one round; it then fell slowly.
+- After 60 seconds came `Gas.Calibrated`. After that Rs/R0 stayed between 9.49 and 10.06 in the air of the room. That it is near 9.8 follows from the calibration and proves nothing.
+- FLASH, held for a few seconds, calibrated again.
+
+**Not shown by this:** whether the temperature is right (it rose by 0.6 degrees within three minutes, with the hot MQ-2 beside the sensor); whether the ADC is proportional to the voltage; whether the MQ-2 reacts to gas; which of its two addresses the SHT30 has, since the program does not say; and how the signals look. That list is in [TODO.md #20](../../TODO.md).
 
 ## Sources
 

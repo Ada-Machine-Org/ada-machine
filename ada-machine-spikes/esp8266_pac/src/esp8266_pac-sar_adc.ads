@@ -1,9 +1,9 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
---  ESP8266 SAR ADC. NOT DOCUMENTED by Espressif, and not tried on a board by
---  us. Espressif's answer (ESP-FAQ, ADC) is that the registers are not
---  public because the ADC is part of the radio. The RTOS SDK is no help
---  either: driver/adc.c calls test_tout and phy_adc_read_fast, which are in
---  the closed library libphy.a.
+--  ESP8266 SAR ADC. NOT DOCUMENTED by Espressif. On two boards it converts,
+--  with steady readings; none was compared with a known voltage. Espressif's
+--  answer (ESP-FAQ, ADC) is that the registers are not public because the ADC
+--  is part of the radio. The RTOS SDK is no help either: driver/adc.c calls
+--  test_tout and phy_adc_read_fast, which are in the closed library libphy.a.
 --
 --  What is below are facts read in two places; no code was taken over:
 --    [E]  driver/adc.c of the IoT_Demo in Espressif's esp_iot_sdk 0.9.1, an
@@ -16,7 +16,7 @@
 --         registers with the timing, and a comment that lists what is to be
 --         set up when no code of the SDK has run.
 --  Both ran, as far as we know, after the SDK had set up the radio. The set-up
---  without it rests on that comment in [P] alone.
+--  without it rests on that comment in [P], and on our two boards.
 with System;
 with System.Storage_Elements; use System.Storage_Elements;
 with Interfaces; use Interfaces;

@@ -24,4 +24,4 @@ esp8266_pac = { path = "../esp8266_pac" }
 # for a 26 MHz crystal), the watchdog off, and FRC2 unused. light_esp8266 and
 # light_tasking_esp8266 do that, with the processor at 80 or 160 MHz. No other
 # setting of theirs matters here. spike6_az_envy_board builds images with it;
-# none has run on a board yet.
+# they have run on a board, with light_esp8266 at 160 MHz.

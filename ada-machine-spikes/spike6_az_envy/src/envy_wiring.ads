@@ -7,7 +7,7 @@
 --    [reported]  independent projects for this board say so and agree
 --    [module]    a property of the ESP-12F module, not of this board
 --    [assumed]   nobody says; a value to start with
---  Nothing has been confirmed on a board yet.
+--  A board has confirmed all pins. Still open: address, resistors, warming.
 with ESP8266; use ESP8266;
 with MQ2;     use type MQ2.Ratio;
 package Envy_Wiring

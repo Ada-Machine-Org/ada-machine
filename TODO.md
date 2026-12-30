@@ -1340,29 +1340,28 @@ range check among ~40 accepted Bosch-arithmetic residuals.
       `Integer (M.Temperature / Celsius'(0.01))`.
 
 ### 20. AZ-Envy: ESP8266, SHT30, MQ-2 (spike 6, Appendix F)
-Proved, tested against simulated sensors, built into images; never run on the chip.
+Proved, tested against simulated sensors; both images have run on an AZ-Envy and on a bare devkit
+(2026-12-30, [results](ada-machine-spikes/spike6_az_envy/README.md#results)).
 - [x] **An image**: `spike6_az_envy_board` on `light_esp8266`, `make cross-esp8266`.
 - [ ] **CI does not build it.** It would need the native GNAT-LLVM with the Xtensa back end, which
       the workflow of the branch `rts` builds and caches. Once `rts` is merged or its crates are
       in an index, `fetch-runtime.sh` can go.
-- [ ] **First run**, in test mode; step by step in the
-      [spike's README](ada-machine-spikes/spike6_az_envy/README.md#first-run). Steps 1 to 3 also
-      on a bare devkit. In this order, since each step needs the one before:
-  1. Serial output at 115200 baud: is the bus at 80 MHz, are the pads right? Does the
-     converter's set-up leave the chip running?
-  2. The time of ten rounds, against a watch: does FRC2 count at 5 MHz?
-  3. LED (GPIO2, on when low) and button (GPIO0).
-  4. SHT30: does it answer, at 0x44 or 0x45? Does it accept `Break` while idle, and is the
-     bus free afterwards? With a logic analyser: at most 100 kHz, and the rise times.
-  5. Clock stretching: does `Measure` with it take about 13 ms?
-  6. ADC: does a conversion finish at all without Espressif's `libphy`? Then the reading at
-     0 V and at a known voltage below 1 V: is it proportional, or 9 % low (the factor 12/11
-     in Espressif's SDK)? `ESP8266_PAC.SAR_ADC` says what is only inferred; for `SAR_TIM2`
-     there are two candidate values, see the body of `ESP8266.ADC`.
-  7. Load resistor and divider of the MQ-2: measure them on the board without power, and enter
+- [x] **First run**, step by step in the
+      [spike's README](ada-machine-spikes/spike6_az_envy/README.md#first-run): serial port, bus at
+      80 MHz, FRC2 at 5 MHz, LED, button, SHT30 with and without clock stretching. The ADC
+      converts without Espressif's `libphy`.
+- [ ] **What needs an instrument**, or a program made for it:
+  1. SHT30: at 0x44 or 0x45? The program tries both and does not say. With a logic analyser:
+     at most 100 kHz, the rise times, `Break` while idle, and whether `Measure` with clock
+     stretching takes about 13 ms.
+  2. ADC: the reading at 0 V and at a known voltage below 1 V: is it proportional, or 9 % low
+     (the factor 12/11 in Espressif's SDK)? An open input gave 13 to 14, the MQ-2 189.
+     `ESP8266_PAC.SAR_ADC` says what is only inferred; for `SAR_TIM2` there are two candidate
+     values, see the body of `ESP8266.ADC`.
+  3. Load resistor and divider of the MQ-2: measure them on the board without power, and enter
      them in `envy_wiring.ads`. Voltage at A0 in clean air and with, say, gas from an unlit lighter.
-  8. How far the MQ-2 warms the SHT30 (one project subtracts 6 degrees).
-  9. Whether the random number register changes with the radio off. Until that is known,
+  4. How far the MQ-2 warms the SHT30 (one project subtracts 6 degrees), against a thermometer.
+  5. Whether the random number register changes with the radio off. Until that is known,
      `ESP8266.RNG` should not be used.
 - [ ] **A signature for ADCs** (D8 defers it). There are now two uses, and a third is planned
       (battery voltage in spike 5, #16). What they say so far:
