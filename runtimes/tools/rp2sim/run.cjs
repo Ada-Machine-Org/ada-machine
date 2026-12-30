@@ -38,6 +38,7 @@ const notes = new Set();
 // - Registers of the FPU: moves, loads and stores of d0 to d15, and what an
 //   interrupt saves, which was put off until its end and so got lost. No use of
 //   the FPU was noted in CONTROL, so tasks shared the registers.
+//   A return from a nested interrupt was a fault as long as that save was due.
 // - Loads and stores of bytes and half words with acquire or release accessed a
 //   word.
 //
@@ -136,6 +137,10 @@ function fpuExecute(core, hw0, hw1) {
 const CORE = [
   ['regs.s[i] >>> 0);', 'new Uint32Array(regs.s.buffer)[i]);', 2],
   ['regs.s[i] = this.chip', 'new Uint32Array(regs.s.buffer)[i] = this.chip', 1],
+  //  The registers of an interrupted task can still wait to be saved when a
+  //  second interrupt returns to the handler of the first
+  ['if (hadFpFrame ? !lspact && st.fpcar === 0 : lspact) {',
+   'if (hadFpFrame ? !lspact && st.fpcar === 0 : lspact && !returnToHandler) {', 1],
 ];
 const PATCHES = {
   'rp2350js/dist/cjs/cortex-m33/core.js': [CORE, ''],

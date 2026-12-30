@@ -67,7 +67,7 @@ def symbol(elf, name):
 
 def entry(elf):
     out = subprocess.run(['llvm-readelf', '-h', elf], capture_output=True, text=True, check=True).stdout
-    return re.search(r'Entry point address:\s+(0x[0-9a-f]+)', out)[1]
+    return re.search(r'Entry point address:\s+(0x[0-9A-Fa-f]+)', out)[1]
 
 
 class Monitor:
