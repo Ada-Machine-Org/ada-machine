@@ -86,12 +86,18 @@ package body Interfaces.Packed_Decimal is
          PP (B) := Unsigned_8 (VV rem 10) * 16 + 16#C#;
          VV := VV / 10;
 
+      --  The first value has no negation, and more digits than D allows
+
+      elsif VV = Integer_32'First then
+         raise Constraint_Error;
+
       else
          VV := -VV;
          PP (B) := Unsigned_8 (VV rem 10) * 16 + 16#D#;
+         VV := VV / 10;
       end if;
 
-      for J in reverse B - 1 .. 2 loop
+      for J in reverse 2 .. B - 1 loop
          if VV = 0 then
             for K in 1 .. J loop
                PP (K) := 16#00#;
@@ -104,6 +110,16 @@ package body Interfaces.Packed_Decimal is
             VV := VV / 100;
          end if;
       end loop;
+
+      --  A single digit is in the byte of the sign
+
+      if B = 1 then
+         if VV /= 0 then
+            raise Constraint_Error;
+         end if;
+
+         return;
+      end if;
 
       --  Deal with leading byte
 
@@ -141,12 +157,18 @@ package body Interfaces.Packed_Decimal is
          PP (B) := Unsigned_8 (VV rem 10) * 16 + 16#C#;
          VV := VV / 10;
 
+      --  The first value has no negation, and more digits than D allows
+
+      elsif VV = Integer_64'First then
+         raise Constraint_Error;
+
       else
          VV := -VV;
          PP (B) := Unsigned_8 (VV rem 10) * 16 + 16#D#;
+         VV := VV / 10;
       end if;
 
-      for J in reverse B - 1 .. 2 loop
+      for J in reverse 2 .. B - 1 loop
          if VV = 0 then
             for K in 1 .. J loop
                PP (K) := 16#00#;
@@ -159,6 +181,16 @@ package body Interfaces.Packed_Decimal is
             VV := VV / 100;
          end if;
       end loop;
+
+      --  A single digit is in the byte of the sign
+
+      if B = 1 then
+         if VV /= 0 then
+            raise Constraint_Error;
+         end if;
+
+         return;
+      end if;
 
       --  Deal with leading byte
 

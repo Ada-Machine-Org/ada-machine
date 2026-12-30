@@ -14,6 +14,13 @@ core = ["src", "atomics"]
 support = ["tasking"]
 core = ["tasking"]
 kernel = "timer64"
+#  Interfaces.C without long_double
+[sources.light]
+core = ["light"]
+[sources.light_tasking]
+core = ["light"]
+[sources.embedded]
+core = ["embedded"]
 
 [crates]
 core = "rts_core_riscv"

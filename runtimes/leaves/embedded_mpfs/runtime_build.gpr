@@ -30,6 +30,7 @@ project Runtime_Build is
       "src",
       Rts_Support_Mpfs.Dir & "src",
       Rts_Core_Riscv.Dir & "src",
+      Rts_Core_Riscv.Dir & "embedded",
       Rts_Sources.Dir & "machine",
       Rts_Sources.Dir & "machine_embedded",
       Rts_Sources.Dir & "gnat/embedded",

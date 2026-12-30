@@ -42,7 +42,8 @@ package body Interfaces.C.Pointers is
    function To_Pointer is new Ada.Unchecked_Conversion (Address,   Pointer);
    function To_Addr    is new Ada.Unchecked_Conversion (Pointer,   Address);
    function To_Offset  is new Ada.Unchecked_Conversion (ptrdiff_t, Offset);
-   function To_Ptrdiff is new Ada.Unchecked_Conversion (Offset,    ptrdiff_t);
+   function To_Ptrdiff is
+     new Ada.Unchecked_Conversion (Integer_Address, ptrdiff_t);
 
    Elmt_Size : constant ptrdiff_t :=
                  (Element_Array'Component_Size
@@ -91,7 +92,13 @@ package body Interfaces.C.Pointers is
          raise Pointer_Error;
       end if;
 
-      return To_Ptrdiff (To_Addr (Left) - To_Addr (Right)) / Elmt_Size;
+      --  Modular, since the difference of two addresses is computed as that of
+      --  signed numbers and overflows when the object lies across the middle
+      --  of the address space, which is in the RAM of some AVR devices.
+
+      return To_Ptrdiff
+        (To_Integer (To_Addr (Left)) - To_Integer (To_Addr (Right)))
+          / Elmt_Size;
    end "-";
 
    ----------------

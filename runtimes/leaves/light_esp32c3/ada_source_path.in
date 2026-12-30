@@ -10,6 +10,7 @@ src
 @rts_support_esp32c3@/src
 @rts_core_riscv@/src
 @rts_core_riscv@/atomics
+@rts_core_riscv@/light
 @rts_sources@/machine
 @rts_sources@/gnat/light
 @rts_sources@/gnat/light_only

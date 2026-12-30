@@ -30,6 +30,7 @@ project Runtime_Build is
       Rts_Support_Esp32c3.Dir & "src",
       Rts_Core_Riscv.Dir & "src",
       Rts_Core_Riscv.Dir & "atomics",
+      Rts_Core_Riscv.Dir & "light",
       Rts_Sources.Dir & "machine",
       Rts_Sources.Dir & "gnat/light",
       Rts_Sources.Dir & "gnat/light_only",

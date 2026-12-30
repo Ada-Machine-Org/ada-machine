@@ -102,7 +102,8 @@ private
    --  This prevents elements with a user-specified Alignment that is too big
 
    type Storage_Element is mod 2 ** System.Storage_Unit;
-   type Storage_Array is array (Positive range <>) of Storage_Element;
+   type Storage_Array is array (Positive range <>) of Storage_Element
+     with Volatile;
    type Holder is record
       Data : Storage_Array (1 .. Max_Size_In_Storage_Elements);
    end record
@@ -110,6 +111,12 @@ private
    --  We would like to say "Alignment => Element_Type'Alignment", but that
    --  is illegal because it's not static, so we use the maximum possible
    --  (default) alignment instead.
+   --
+   --  The volatile component makes it a by-reference type. Without that,
+   --  GNAT-LLVM passes a small Holder by copy where it knows
+   --  Max_Size_In_Storage_Elements and by reference where it does not, as in
+   --  a unit that only uses an instance. If Holder itself were volatile, it
+   --  could not be the element of a container.
 
    procedure Put_Image
      (S : in out Ada.Strings.Text_Buffers.Root_Buffer_Type'Class; V : Holder);

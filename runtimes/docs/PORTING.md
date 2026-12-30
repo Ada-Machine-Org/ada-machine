@@ -48,6 +48,7 @@ Default stacks, for the main program and for each task: 8 KB on Cortex-M, 32-bit
 - The number of an interrupt (`Interrupt_ID`) is never 0: the kernel hands it on as a `Positive`.
 - A linker script defines the regions `CODE`, `CONST`, `DATA` and `LOAD` (where the initial values of the variables are stored) and includes the parts from `rts_core_riscv/ld`. `riscv-unwind.ld` exists twice, in `unwind` for profiles that propagate exceptions and in `no_unwind`; the generator puts the right directory on the path.
 - Outside of the first 2 GB of a 64-bit address space the compiler's unwind tables must have addresses near the code even if nobody reads them: `riscv-tables.ld`.
+- `Interfaces.C` comes from here, without `long_double`: `core` has `light` for the light profiles and `embedded` for the other one.
 
 ## Several chips that differ much
 

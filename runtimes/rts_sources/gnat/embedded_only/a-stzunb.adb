@@ -880,10 +880,12 @@ package body Ada.Strings.Wide_Wide_Unbounded is
      (Target : out Unbounded_Wide_Wide_String;
       Source : Wide_Wide_String)
    is
+      Old : Wide_Wide_String_Access := Target.Reference;
    begin
       Target.Last          := Source'Length;
       Target.Reference     := new Wide_Wide_String (1 .. Source'Length);
       Target.Reference.all := Source;
+      Free (Old);
    end Set_Unbounded_Wide_Wide_String;
 
    -----------

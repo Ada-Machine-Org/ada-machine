@@ -58,8 +58,16 @@ package System.Pool_Size is
          First_Free        : System.Storage_Elements.Storage_Count;
          First_Empty       : System.Storage_Elements.Storage_Count;
          Aligned_Elmt_Size : System.Storage_Elements.Storage_Count;
+         Start             : System.Storage_Elements.Storage_Count;
+         --  What lies between The_Pool'Address and the first storage element
+         --  in use, for the sake of the alignment. The other counts are
+         --  relative to that element, which has the number 1.
+
          The_Pool          : System.Storage_Elements.Storage_Array
                                                        (1 .. Pool_Size);
+         Slack             : System.Storage_Elements.Storage_Array
+                                                       (1 .. Alignment);
+         --  Makes up for Start
       end record;
 
    overriding function Storage_Size

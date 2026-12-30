@@ -85,6 +85,7 @@ The numbers are `mcause`, `mepc`, `mtval` and the return address. The stacks are
 
 ## Limits
 
+- `Interfaces.C` has no `long_double`: the C type has 128 bits, and no type of GNAT-LLVM for RISC-V is like it. A program that uses the name does not compile.
 - One hart. To use several, give each its own program with its own memory; only one may be `primary`.
 - Clocks, L2 cache, PMP and DDR stay as they are. After reset that means a slow clock.
 - The watchdogs of the MSS are not touched. A boot loader or the application has to serve those that run.

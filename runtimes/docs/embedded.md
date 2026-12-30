@@ -46,5 +46,8 @@ The heap is all memory behind the variables, up to the end of the RAM. `Heap_Res
 ## Limits
 
 - Containers of a class-wide type (`Indefinite_Vectors` of `Shape'Class`) do not compile, since `System.Strings.Stream_Ops` is not there. GNAT's own embedded runtimes have this limit too. Containers of access values do.
+- `Ada.Containers.Bounded_Holders`: a holder is passed by reference, and a representation clause for a record with one has to respect its alignment. An element of an unconstrained type must not be larger than `Max_Size_In_Storage_Elements`: an instance that is compiled without checks (`-gnatp`) does not notice it.
+- A pool of an access type (`Storage_Size`) for objects of different sizes, whose type has a larger alignment than 8 (Cortex-M, Xtensa) or 16 (RISC-V): each object can need that alignment once more.
+- `System.Pool_Local` aligns objects to 8, or 16 on 64-bit processors, not to a larger alignment of the type.
 - One processor core.
 - Tasking is that of the Jorvik profile: no `abort`, no `select`, no tasks that are created at run time.

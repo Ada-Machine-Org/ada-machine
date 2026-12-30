@@ -24,7 +24,7 @@ package Ada.Storage_IO is
 
    Buffer_Size : constant System.Storage_Elements.Storage_Count :=
                    System.Storage_Elements.Storage_Count
-                     ((Element_Type'Size + System.Storage_Unit - 1) /
+                     ((Element_Type'Object_Size + System.Storage_Unit - 1) /
                                                       System.Storage_Unit);
 
    subtype Buffer_Type is

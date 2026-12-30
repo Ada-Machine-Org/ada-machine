@@ -69,6 +69,11 @@ package body System.Bit_Ops is
    -- Local Subprograms --
    -----------------------
 
+   function Bytes (Len : Natural) return Natural is
+     (Len / 8 + Boolean'Pos (Len mod 8 /= 0));
+   --  Number of bytes that hold Len bits. Len + 7 is too much for Natural if
+   --  that has 16 bits.
+
    procedure Raise_Error;
    pragma No_Return (Raise_Error);
    --  Raise Constraint_Error, complaining about unequal lengths
@@ -93,7 +98,7 @@ package body System.Bit_Ops is
          Raise_Error;
       end if;
 
-      for J in 1 .. (Rlen + 7) / 8 loop
+      for J in 1 .. Bytes (Rlen) loop
          ResultB (J) := LeftB (J) and RightB (J);
       end loop;
    end Bit_And;
@@ -154,7 +159,7 @@ package body System.Bit_Ops is
       ResultB : constant Bits := To_Bits (Result);
 
    begin
-      for J in 1 .. (Len + 7) / 8 loop
+      for J in 1 .. Bytes (Len) loop
          ResultB (J) := not OpndB (J);
       end loop;
    end Bit_Not;
@@ -179,7 +184,7 @@ package body System.Bit_Ops is
          Raise_Error;
       end if;
 
-      for J in 1 .. (Rlen + 7) / 8 loop
+      for J in 1 .. Bytes (Rlen) loop
          ResultB (J) := LeftB (J) or RightB (J);
       end loop;
    end Bit_Or;
@@ -204,7 +209,7 @@ package body System.Bit_Ops is
          Raise_Error;
       end if;
 
-      for J in 1 .. (Rlen + 7) / 8 loop
+      for J in 1 .. Bytes (Rlen) loop
          ResultB (J) := LeftB (J) xor RightB (J);
       end loop;
    end Bit_Xor;

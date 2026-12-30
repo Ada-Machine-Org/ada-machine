@@ -32,7 +32,8 @@ import gen_leaves  # noqa: E402
 import rts  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
-CHECKED = ('console', 'float_value', 'heap', 'heap_light', 'tasking')
+CHECKED = ('allocation', 'console', 'float_value', 'heap', 'heap_light', 'library',
+           'tasking')
 
 
 def call(*words, checked=False):

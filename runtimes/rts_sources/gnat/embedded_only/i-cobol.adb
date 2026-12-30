@@ -138,6 +138,7 @@ package body Interfaces.COBOL is
      (Item   : Byte_Array;
       Format : Binary_Format) return Integer_64
    is
+      pragma Unsuppress (Range_Check);
       Len : constant Natural := Item'Length;
 
    begin
@@ -220,9 +221,11 @@ package body Interfaces.COBOL is
      (Item   : Numeric;
       Format : Display_Format) return Integer_64
    is
+      pragma Unsuppress (Overflow_Check);
       pragma Unsuppress (Range_Check);
       Sign   : COBOL_Character := COBOL_Plus;
       Result : Integer_64 := 0;
+      --  The negative value, which can be one larger than a positive one
 
    begin
       if not Valid_Numeric (Item, Format) then
@@ -235,12 +238,12 @@ package body Interfaces.COBOL is
 
          begin
             if K in COBOL_Digits then
-               Result := Result * 10 +
+               Result := Result * 10 -
                            (COBOL_Character'Pos (K) -
                              COBOL_Character'Pos (COBOL_Digits'First));
 
             elsif K in COBOL_Minus_Digits then
-               Result := Result * 10 +
+               Result := Result * 10 -
                            (COBOL_Character'Pos (K) -
                              COBOL_Character'Pos (COBOL_Minus_Digits'First));
                Sign := COBOL_Minus;
@@ -254,9 +257,9 @@ package body Interfaces.COBOL is
       end loop;
 
       if Sign = COBOL_Plus then
-         return Result;
-      else
          return -Result;
+      else
+         return Result;
       end if;
 
    exception
@@ -273,8 +276,11 @@ package body Interfaces.COBOL is
      (Item   : Packed_Decimal;
       Format : Packed_Format) return Integer_64
    is
+      pragma Unsuppress (Overflow_Check);
       pragma Unsuppress (Range_Check);
       Result : Integer_64 := 0;
+      --  The negative value, which can be one larger than a positive one
+
       Sign   : constant Decimal_Element := Item (Item'Last);
 
    begin
@@ -285,13 +291,13 @@ package body Interfaces.COBOL is
       case Packed_Representation is
          when IBM =>
             for J in Item'First .. Item'Last - 1 loop
-               Result := Result * 10 + Integer_64 (Item (J));
+               Result := Result * 10 - Integer_64 (Item (J));
             end loop;
 
             if Sign = 16#0B# or else Sign = 16#0D# then
-               return -Result;
+               return Result;
             else
-               return +Result;
+               return -Result;
             end if;
       end case;
 
@@ -462,7 +468,7 @@ package body Interfaces.COBOL is
 
             if Val = 0 then
                for K in First .. J - 1 loop
-                  Result (J) := COBOL_Digits'First;
+                  Result (K) := COBOL_Digits'First;
                end loop;
 
                return;
@@ -655,10 +661,12 @@ package body Interfaces.COBOL is
          when Leading_Nonseparate =>
             return (Item (Item'First) in COBOL_Plus_Digits or else
                     Item (Item'First) in COBOL_Minus_Digits)
-              and then Item (Item'Last) in COBOL_Digits;
+              and then (Item'Length = 1
+                         or else Item (Item'Last) in COBOL_Digits);
 
          when Trailing_Nonseparate =>
-            return Item (Item'First) in COBOL_Digits
+            return (Item'Length = 1
+                     or else Item (Item'First) in COBOL_Digits)
               and then
                 (Item (Item'Last) in COBOL_Plus_Digits or else
                  Item (Item'Last) in COBOL_Minus_Digits);
@@ -804,6 +812,7 @@ package body Interfaces.COBOL is
       ---------------------------------
 
       function To_Binary (Item : Num) return Binary is
+         pragma Unsuppress (Overflow_Check);
          pragma Unsuppress (Range_Check);
       begin
          return Binary'Integer_Value (Item);
@@ -820,6 +829,7 @@ package body Interfaces.COBOL is
         (Item   : Byte_Array;
          Format : Binary_Format) return Num
       is
+         pragma Unsuppress (Overflow_Check);
          pragma Unsuppress (Range_Check);
       begin
          return Num'Fixed_Value (Binary_To_Decimal (Item, Format));
@@ -833,6 +843,7 @@ package body Interfaces.COBOL is
       ----------------------------------
 
       function To_Decimal (Item : Binary) return Num is
+         pragma Unsuppress (Overflow_Check);
          pragma Unsuppress (Range_Check);
       begin
          return Num'Fixed_Value (Item);
@@ -849,6 +860,7 @@ package body Interfaces.COBOL is
         (Item   : Numeric;
          Format : Display_Format) return Num
       is
+         pragma Unsuppress (Overflow_Check);
          pragma Unsuppress (Range_Check);
 
       begin
@@ -863,6 +875,7 @@ package body Interfaces.COBOL is
       ---------------------------------------
 
       function To_Decimal (Item : Long_Binary) return Num is
+         pragma Unsuppress (Overflow_Check);
          pragma Unsuppress (Range_Check);
       begin
          return Num'Fixed_Value (Item);
@@ -879,6 +892,7 @@ package body Interfaces.COBOL is
         (Item   : Packed_Decimal;
          Format : Packed_Format) return Num
       is
+         pragma Unsuppress (Overflow_Check);
          pragma Unsuppress (Range_Check);
       begin
          return Num'Fixed_Value (Packed_To_Decimal (Item, Format));
@@ -895,6 +909,7 @@ package body Interfaces.COBOL is
         (Item   : Num;
          Format : Display_Format) return Numeric
       is
+         pragma Unsuppress (Overflow_Check);
          pragma Unsuppress (Range_Check);
       begin
          return
@@ -912,6 +927,7 @@ package body Interfaces.COBOL is
       --------------------
 
       function To_Long_Binary (Item : Num) return Long_Binary is
+         pragma Unsuppress (Overflow_Check);
          pragma Unsuppress (Range_Check);
       begin
          return Long_Binary'Integer_Value (Item);
@@ -928,6 +944,7 @@ package body Interfaces.COBOL is
         (Item   : Num;
          Format : Packed_Format) return Packed_Decimal
       is
+         pragma Unsuppress (Overflow_Check);
          pragma Unsuppress (Range_Check);
       begin
          return

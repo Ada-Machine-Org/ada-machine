@@ -73,6 +73,7 @@ The numbers are `mcause`, `mepc`, `mtval` and the return address.
 
 ## Limits
 
+- `Interfaces.C` has no `long_double`: the C type has 128 bits, and no type of GNAT-LLVM for RISC-V is like it. A program that uses the name does not compile.
 - The processor has no atomic instructions. The runtime supplies `__sync_*` and `__atomic_*`, which mask interrupts for a few instructions.
 - The runtime turns the watchdogs off. An application that wants one turns it on.
 - The voltage regulators stay as the boot ROM left them. ESP-IDF adjusts them from values in the eFuses.

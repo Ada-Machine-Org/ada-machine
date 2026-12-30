@@ -9,6 +9,7 @@ gnat_config
 src
 @rts_support_mpfs@/src
 @rts_core_riscv@/src
+@rts_core_riscv@/embedded
 @rts_sources@/machine
 @rts_sources@/machine_embedded
 @rts_sources@/gnat/embedded
