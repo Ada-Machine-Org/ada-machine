@@ -1,0 +1,29 @@
+#  What GNATprove checks (tools/prove.py). Each table is one run per variant.
+#
+#    leaf      crate whose settings and search order are used
+#    units     bodies, or specs without one; what they depend on is found
+#    level     effort of the provers, 0 .. 2
+#    variants  settings, as in an application's alire.toml
+
+[console]
+leaf = "light_stm32f4"
+units = ["s-consol.adb", "s-conrin.adb", "console_fifo.ads"]
+level = 1
+#  Not with size 0: the code is then left out, and "In_Out" is no longer true
+variants = [
+  { Console_Size = 1024, Console_Input_Size = 64 },
+  { Console_Size = 2, Console_Input_Size = 2 },
+  { Console_Size = 16_384, Console_Input_Size = 16_384 },
+]
+
+[stm32f4]
+leaf = "light_stm32f4"
+units = ["s-stmclo.adb", "s-closta.ads"]
+level = 1
+variants = [
+  { Device = "stm32f401" },
+  { Device = "stm32f407" },
+  { Device = "stm32f411", HSE_Hz = 25_000_000 },
+  { Device = "stm32f446", SYSCLK_MHz = 180, HSE_Bypass = true },
+  { Device = "stm32f407", HSE_Hz = 0 },
+]

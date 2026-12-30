@@ -62,6 +62,8 @@ Only a leaf is compiled; the others are sources. A unit is taken from the first 
 |---|---|
 | `tools/gen_leaves.py [--check]` | writes `leaves/` from `families/`, after each change there or in the file lists |
 | `tools/rts.py run LEAF TEST` | builds a runtime with a program of `tests/`, runs it in a simulator and checks what it wrote |
+| `tools/test_all.py [FAMILY...]` | the same for all crates and tests of a family; what CI runs |
+| `tools/prove.py` | runs GNATprove on the units of `proof/projects.toml`; `proof/unproved.txt` lists the checks that are still open |
 | `tools/check_closure.py ADALIB` | finds units and symbols that a runtime lacks |
 | `tools/provenance.py` | checks `provenance.csv`, which names the origin of each file that others wrote |
 

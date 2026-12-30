@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Builds and tests every runtime of the given families (default: all).
+
+    test_all.py [--build-only] [-j JOBS] [FAMILY...]
+
+For each profile and each entry of "variants" in families/<family>.toml, the
+runtime is built and checked for completeness, and every test of tests/ that is
+meant for the profile is built and, where there is a simulator, run. Prints a
+table, and also writes it to the summary of a GitHub job.
+"""
+import argparse
+import os
+import subprocess
+import sys
+import tomllib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gen_leaves  # noqa: E402
+import rts  # noqa: E402
+
+ROOT = os.path.dirname(HERE)
+
+
+def call(*words):
+    r = subprocess.run([sys.executable, *words], capture_output=True, text=True)
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--build-only', action='store_true')
+    p.add_argument('-j', '--jobs', default=str(os.cpu_count()))
+    p.add_argument('families', nargs='*')
+    args = p.parse_args()
+    families = args.families or gen_leaves.family_names()
+    tests = sorted(t for t in os.listdir(f'{ROOT}/tests')
+                   if os.path.exists(f'{ROOT}/tests/{t}/test.toml'))
+    rows, bad = [], 0
+    for name in families:
+        family = gen_leaves.load(f'families/{name}.toml')
+        for profile in family['profiles']:
+            leaf = f'{profile}_{name}'
+            for variant in family.get('variants', [{}]):
+                settings = [f'{k}={v}' for k, v in variant.items()
+                            if k in rts_variables(leaf)]
+                label = ' '.join(settings) or 'defaults'
+                code, text = call(f'{HERE}/rts.py', 'lib', leaf, *settings, '-j', args.jobs)
+                tag = '-'.join([leaf] + [s.replace('=', '_') for s in sorted(settings)])
+                if not code:
+                    code, text = call(f'{HERE}/check_closure.py', f'{rts.OUT}/{tag}/runtime/adalib')
+                result = {'runtime': 'FAIL' if code else 'ok'}
+                if code:
+                    bad += 1
+                    print(f'--- {leaf} {label}\n{text}')
+                for t in tests:
+                    spec = gen_leaves.load(f'tests/{t}/test.toml')
+                    if code or profile not in spec.get('profiles', gen_leaves.PROFILES) \
+                            or name in spec.get('not_for', []):
+                        result[t] = ''
+                        continue
+                    c, text = call(f'{HERE}/rts.py', 'build' if args.build_only else 'run',
+                                   leaf, t, *settings, '-j', args.jobs)
+                    last = text.splitlines()[-1] if text else ''
+                    result[t] = ('FAIL' if c else 'built' if args.build_only or last.startswith('SKIP')
+                                 else 'passed')
+                    if c:
+                        bad += 1
+                        print(f'--- {leaf} {label} {t}\n{text}')
+                rows.append((leaf, label, result))
+                print(leaf, label, *(f'{k}:{v}' for k, v in result.items() if v), flush=True)
+    head = ['runtime'] + tests
+    table = ['| Crate | Settings | ' + ' | '.join(head) + ' |', '|---' * (len(head) + 2) + '|']
+    table += [f'| {leaf} | {label} | ' + ' | '.join(r.get(h, '') for h in head) + ' |'
+              for leaf, label, r in rows]
+    print('\n'.join(table))
+    if 'GITHUB_STEP_SUMMARY' in os.environ:
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+            f.write('\n'.join(table) + '\n')
+    sys.exit(1 if bad else 0)
+
+
+def rts_variables(leaf):
+    return gen_leaves.load(f'leaves/{leaf}/alire.toml')['configuration']['variables']
+
+
+if __name__ == '__main__':
+    main()

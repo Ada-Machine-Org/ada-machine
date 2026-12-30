@@ -1,0 +1,144 @@
+#  runtimes/: are the generated crates current, does every runtime build and
+#  pass its tests in the simulators, and is what GNATprove has proved still
+#  proved?
+#
+#  The compiler is built here from the commit in families/compiler.toml. That
+#  takes up to three hours and happens only when the commit changes; otherwise
+#  it comes from the cache.
+name: runtimes
+
+on:
+  push:
+    paths:
+      - "runtimes/**"
+      - ".github/workflows/runtimes.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: runtimes-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FSF: https://github.com/alire-project/GNAT-FSF-builds/releases/download
+  GPRBUILD: gprbuild-26.0.0-1/gprbuild-x86_64-linux-26.0.0-1.tar.gz
+  GPRBUILD_SHA: e3f27f2515ec04d963f6badade6595993b1c091ba15d1919a7c75aad1b7ed49b
+  GNAT: gnat-16.1.0-1/gnat-x86_64-linux-16.1.0-1.tar.gz
+  GNAT_SHA: 9f74f58a827a2ad40dd84c72a413e75ea52888e0d8f7e252fba4d26762402703
+  GNATPROVE: gnatprove-16.1.0-1/gnatprove-x86_64-linux-16.1.0-1.tar.gz
+  GNATPROVE_SHA: 82528bef29857e239373fcc36732837d743f5a00805d502c70455422ffc97191
+  ESP_QEMU: https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817
+  ESP_QEMU_RISCV_SHA: 373b37a68bae3ef441ead24a7bfc950fcbfc274cbdd2b628fc6915f179eb1d8e
+  ESP_QEMU_XTENSA_SHA: 588bfaccd0f929650655d10a580f020c6ba9c131712d8fa519280081b8d126eb
+
+defaults:
+  run:
+    shell: bash
+    working-directory: runtimes
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      families: ${{ steps.families.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The generated crates are current
+        run: tools/gen_leaves.py --check
+      - name: Every file has an origin
+        run: tools/provenance.py
+      - id: families
+        run: |
+          python3 -c 'import sys, json; sys.path.insert(0, "tools"); import gen_leaves
+          print("list=" + json.dumps(gen_leaves.family_names()))' >> "$GITHUB_OUTPUT"
+
+  compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: compiler
+        with:
+          path: ~/gnat-llvm
+          key: gnat-llvm-${{ hashFiles('runtimes/families/compiler.toml', 'runtimes/ci/build-compiler.sh') }}
+      - uses: actions/cache/restore@v4
+        id: llvm
+        if: steps.compiler.outputs.cache-hit != 'true'
+        with:
+          path: ~/work/llvm
+          key: llvm-${{ hashFiles('runtimes/ci/build-compiler.sh') }}
+      - name: Build
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+          ci/fetch.sh "$FSF/$GNAT" "$GNAT_SHA" ~/gnat
+          ci/fetch.sh "$FSF/$GPRBUILD" "$GPRBUILD_SHA" ~/gprbuild
+          PATH=~/gnat/bin:~/gprbuild/bin:$PATH ci/build-compiler.sh ~/gnat-llvm ~/work
+      - uses: actions/cache/save@v4
+        if: always() && steps.compiler.outputs.cache-hit != 'true' && steps.llvm.outputs.cache-hit != 'true'
+        with:
+          path: ~/work/llvm
+          key: ${{ steps.llvm.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v4
+        if: steps.compiler.outputs.cache-hit != 'true'
+        with:
+          path: ~/gnat-llvm
+          key: ${{ steps.compiler.outputs.cache-primary-key }}
+
+  test:
+    needs: [checks, compiler]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        family: ${{ fromJSON(needs.checks.outputs.families) }}
+    name: ${{ matrix.family }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/gnat-llvm
+          key: gnat-llvm-${{ hashFiles('runtimes/families/compiler.toml', 'runtimes/ci/build-compiler.sh') }}
+          fail-on-cache-miss: true
+      - name: Install simulators and gprbuild
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-arm qemu-system-misc simavr libsdl2-2.0-0 libslirp0
+          ci/fetch.sh "$FSF/$GPRBUILD" "$GPRBUILD_SHA" ~/gprbuild
+          v=softmmu-esp_develop_9.2.2_20250817-x86_64-linux-gnu.tar.xz
+          ci/fetch.sh "$ESP_QEMU/qemu-riscv32-$v" "$ESP_QEMU_RISCV_SHA" ~/qemu-esp-riscv
+          ci/fetch.sh "$ESP_QEMU/qemu-xtensa-$v" "$ESP_QEMU_XTENSA_SHA" ~/qemu-esp-xtensa
+          printf '%s\n' ~/gnat-llvm/bin ~/gprbuild/bin ~/qemu-esp-riscv/bin \
+            ~/qemu-esp-xtensa/bin >> "$GITHUB_PATH"
+      - run: tools/test_all.py ${{ matrix.family }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.family }}
+          path: |
+            runtimes/out/*/*/*.elf
+            runtimes/out/*/*/*.map
+            runtimes/out/*/*/console.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+  prove:
+    needs: [checks, compiler]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/gnat-llvm
+          key: gnat-llvm-${{ hashFiles('runtimes/families/compiler.toml', 'runtimes/ci/build-compiler.sh') }}
+          fail-on-cache-miss: true
+      - run: |
+          ci/fetch.sh "$FSF/$GNATPROVE" "$GNATPROVE_SHA" ~/gnatprove
+          PATH=~/gnatprove/bin:~/gnat-llvm/bin:$PATH tools/prove.py -j 4

@@ -5,7 +5,7 @@ name = "stm32f4"
 title = "STM32F4"
 description = "STM32F401, F405, F407, F411 and F446"
 arch = "thumbv7em_sp"
-profiles = ["light", "light_tasking", "embedded"]
+profiles = ["light", "light_tasking"]
 
 #  Directories of the crates below, in search order. "tasking" ones belong to
 #  libgnarl and are left out of the light profile.
@@ -105,3 +105,19 @@ unit = "K"
 binary = "qemu-system-arm"
 machine = "netduinoplus2"
 only = { Device = ["stm32f405", "stm32f407"] }
+
+#  What tools/test_all.py builds
+[[variants]]
+Device = "stm32f407"
+
+[[variants]]
+Device = "stm32f401"
+HSE_Bypass = true
+
+[[variants]]
+Device = "stm32f411"
+HSE_Hz = 25_000_000
+
+[[variants]]
+Device = "stm32f446"
+SYSCLK_MHz = 180

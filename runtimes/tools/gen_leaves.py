@@ -710,15 +710,18 @@ def wrap_toml(values):
     return out + line.rstrip() + '\n'
 
 
+def family_names():
+    return sorted(f[:-5] for f in os.listdir(f'{ROOT}/families')
+                  if f.endswith('.toml') and f not in ('arch.toml', 'common.toml', 'compiler.toml'))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--check', action='store_true')
     p.add_argument('families', nargs='*')
     args = p.parse_args()
-    names = args.families or sorted(
-        f[:-5] for f in os.listdir(f'{ROOT}/families')
-        if f.endswith('.toml') and f not in ('arch.toml', 'common.toml', 'compiler.toml'))
+    names = args.families or family_names()
     different = 0
     for n in names:
         family = load(f'families/{n}.toml')
@@ -743,6 +746,10 @@ def main():
             if not args.check:
                 print(f'{leaf.crate}: {len(leaf.lib["gnat"])} + {len(leaf.lib["gnarl"])} units, '
                       f'{len(leaf.builtin_files)} support routines')
+    known = {f'{p}_{n}' for n in family_names() for p in load(f'families/{n}.toml')['profiles']}
+    for crate in sorted(set(os.listdir(f'{ROOT}/leaves')) - known):
+        print(f'leaves/{crate} belongs to no family: remove it')
+        different += 1
     if args.check and different:
         sys.exit('run tools/gen_leaves.py and commit the result')
 
