@@ -29,4 +29,4 @@ mq2              = { path = "../mq2" }
 esp8266_hal      = { path = "../esp8266_hal" }
 
 # The host stand-in, like spike1_pico: it is compiled and proved, not run (the
-# registers are not there). README.md says what an image for the board needs.
+# registers are not there). spike6_az_envy_board builds the images.

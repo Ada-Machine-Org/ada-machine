@@ -18,7 +18,9 @@ is
       --  harm.
       SDA.Configure_Open_Drain (P => ESP8266.GPIO.Pull_Up);
       SCL.Configure_Open_Drain (P => ESP8266.GPIO.Pull_Up);
+      Report (Machine.Log.Info, Ev_Set_Up, 1);
       ESP8266.ADC.Enable;
+      Report (Machine.Log.Info, Ev_Set_Up, 2);
    end Setup;
 
    procedure Read_ADC (Value : out ESP8266.ADC.Reading; Valid : out Boolean)

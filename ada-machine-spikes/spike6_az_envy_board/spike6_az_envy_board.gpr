@@ -1,0 +1,48 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with "runtime_build.gpr";
+with "target_options.gpr";
+with "../machine/machine.gpr";
+with "../machine_blocking/machine_blocking.gpr";
+with "../sht3x/sht3x.gpr";
+with "../mq2/mq2.gpr";
+with "../esp8266_hal/esp8266_hal.gpr";
+with "config/spike6_az_envy_board_config.gpr";
+with "../test_support/test_mode.gpr";
+
+--  Board crate: the real ESP8266 build of spike6_az_envy. The sources are the
+--  host crate's own (nothing is copied); src/ adds only the report of a crash.
+--  Target_Options belongs to the runtime: every object of the image needs its
+--  switches.
+project Spike6_AZ_Envy_Board is
+   for Target use Runtime_Build'Target;
+   for Runtime ("Ada") use Runtime_Build'Runtime ("Ada");
+
+   --  Test mode (ADA_MACHINE_TEST_MODE, see ../test_support/test_mode.gpr);
+   --  without the shared runner, as in the host crate.
+   case Test_Mode.Mode is
+      when "off" =>
+         for Source_Dirs use ("src", "../spike6_az_envy/src", "config",
+                              "../spike6_az_envy/test_off");
+      when "on" =>
+         for Source_Dirs use ("src", "../spike6_az_envy/src", "config",
+                              "../spike6_az_envy/test_on",
+                              "../test_support/common",
+                              "../test_support/halt_xtensa");
+         for Excluded_Source_Files use
+           ("spike_test_runner.ads", "spike_test_runner.adb");
+   end case;
+   for Object_Dir use "obj" & Test_Mode.Dir_Suffix;
+   for Main use ("board_main.adb");
+   for Exec_Dir use "bin" & Test_Mode.Dir_Suffix;
+
+   package Builder extends Target_Options.Builder is
+      for Executable ("board_main.adb") use "spike6_az_envy.elf";
+   end Builder;
+
+   package Compiler extends Target_Options.Compiler is
+      for Default_Switches ("Ada") use
+        Spike6_Az_Envy_Board_Config.Ada_Compiler_Switches;
+   end Compiler;
+
+   package Linker renames Target_Options.Linker;
+end Spike6_AZ_Envy_Board;

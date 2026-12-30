@@ -32,6 +32,27 @@ def run(path=None, data=None):
     return p.returncode, p.stdout.decode(), p.stderr.decode()
 
 
+def resample(data, sent, read):
+    """What a receiver at the baud rate `read` makes of data sent at `sent`."""
+    bits = [1] * 20
+    for b in data:
+        bits += [0] + [b >> k & 1 for k in range(8)] + [1]
+    bits += [1] * 20
+
+    def level(t):                       # t in bits of the receiver
+        return bits[min(int(t * sent / read), len(bits) - 1)]
+    out, t, end = bytearray(), 0.0, len(bits) * read / sent
+    while t < end - 12:
+        if level(t):
+            t += 0.1
+            continue
+        out.append(sum(level(t + 1.5 + k) << k for k in range(8)))
+        t += 9.5
+        while t < end - 12 and not level(t):    # framing error
+            t += 0.1
+    return bytes(out)
+
+
 def main():
     exe = sys.argv[1]
     with tempfile.TemporaryDirectory() as tmp:
@@ -76,7 +97,25 @@ def main():
         rc, out, _ = run(data=b"\x99\xfe" + raw)
         check("garbage prefix: still PASS", rc == 0, "rc=%d\n%s" % (rc, out))
         check("garbage prefix: stray bytes reported",
-              out.count("stray byte") == 2, out)
+              "stray byte 0x99" in out and "stray byte 0xfe" in out, out)
+        check("garbage prefix: next known event decoded",
+              "temperature=-5.23 degC" in out, out)
+
+        # The boot loader of the ESP8266 at 74880 baud, read at 115200, as
+        # spike 6 starts: full of zeros, which must not pass for a Level.
+        boot = b"\r\n ets Jan  8 2013,rst cause:2, boot mode:(3,6)\r\n\r\n"
+        step = b"\x02\x10\x18\x00\x00\x00\x01"
+        rc, out, _ = run(data=resample(boot, 74880, 115200) + step
+                         + b"ADA-MACHINE-TEST: PASS\r\n")
+        check("boot loader's text: record behind it decoded",
+              "Set_Up clock, serial port and pins" in out, out)
+        check("boot loader's text: verdict", rc == 0, "rc=%d\n%s" % (rc, out))
+
+        # A crash in the middle of a record.
+        crash = b"ADA-MACHINE-CRASH: exception main.adb:7"
+        rc, out, _ = run(data=step + step[:4] + crash + b"\r\n")
+        check("crash: exit 1", rc == 1, "rc=%d\n%s" % (rc, out))
+        check("crash: line shown", crash.decode() in out.splitlines(), out)
 
         rc, _, _ = run(data=b"")
         check("empty input: exit 2", rc == 2, "rc=%d" % rc)

@@ -1277,6 +1277,11 @@ Done: `tools/gnat_llvm.py`, `make cross`, `make cross-test`, CI. Faults found on
       for AVR (4 % more flash). Report upstream; drop the switch when it is fixed.
 - [ ] **Alias tags** are numbered per unit and clash when units are linked. Avoided by
       `-mllvm -enable-tbaa=false`. Report upstream.
+- [ ] **A subprogram with an address clause is called at a wrong address** from any unit but
+      its own: the caller takes the symbol for the code, but it is a variable with the address
+      (`procedure P with Import, Address => ...` in a package, called from another one; seen
+      with the native 16.1.8 for the ESP8266, spike 6). Avoided by declaring it in a body.
+      Report upstream.
 - [ ] Interface types stop the compiler on AVR. No spike uses them.
 - [ ] `spike3_esp_board` is still built with GCC, inside ESP-IDF's CMake build.
 - [ ] `spike4_g474` is built but has never run, with either compiler.
@@ -1335,13 +1340,17 @@ range check among ~40 accepted Bosch-arithmetic residuals.
       `Integer (M.Temperature / Celsius'(0.01))`.
 
 ### 20. AZ-Envy: ESP8266, SHT30, MQ-2 (spike 6, Appendix F)
-Compiled for the host, proved, tested against simulated sensors; never run on the chip.
-- [ ] **An image.** GNAT-LLVM needs LLVM's Xtensa back end, `tools/gnat_llvm.py` an entry for
-      the core, and there has to be a crate `spike6_az_envy_board` on `light_esp8266` (branch
-      `rts`). Details in the [spike's README](ada-machine-spikes/spike6_az_envy/README.md).
-- [ ] **First run**, in test mode. In this order, since each step needs the one before:
-  1. Serial output at 115200 baud: is the bus at 80 MHz, are the pads right?
-  2. The time between two rounds, against a watch: does FRC2 count at 5 MHz?
+Proved, tested against simulated sensors, built into images; never run on the chip.
+- [x] **An image**: `spike6_az_envy_board` on `light_esp8266`, `make cross-esp8266`.
+- [ ] **CI does not build it.** It would need the native GNAT-LLVM with the Xtensa back end, which
+      the workflow of the branch `rts` builds and caches. Once `rts` is merged or its crates are
+      in an index, `fetch-runtime.sh` can go.
+- [ ] **First run**, in test mode; step by step in the
+      [spike's README](ada-machine-spikes/spike6_az_envy/README.md#first-run). Steps 1 to 3 also
+      on a bare devkit. In this order, since each step needs the one before:
+  1. Serial output at 115200 baud: is the bus at 80 MHz, are the pads right? Does the
+     converter's set-up leave the chip running?
+  2. The time of ten rounds, against a watch: does FRC2 count at 5 MHz?
   3. LED (GPIO2, on when low) and button (GPIO0).
   4. SHT30: does it answer, at 0x44 or 0x45? Does it accept `Break` while idle, and is the
      bus free afterwards? With a logic analyser: at most 100 kHz, and the rise times.

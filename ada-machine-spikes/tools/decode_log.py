@@ -20,12 +20,20 @@ The stream mixes two things, both written by firmware:
        ADA-MACHINE-TEST: PASS\\r\\n
        ADA-MACHINE-TEST: FAIL <reason-code>\\r\\n
 
-Resynchronisation: a record's first byte is a Level (0..4), the verdict
-starts with 'A' (0x41), so at every record boundary the two cannot be
-confused. A byte that is neither is reported as stray and skipped (a
-stream that starts mid-record, UART noise).
+3. If the program crashed, and its board crate reports that (so far
+   spike6_az_envy_board), a line in place of the verdict:
 
-Exit status: 0 verdict PASS, 1 verdict FAIL, 2 no (complete) verdict found.
+       ADA-MACHINE-CRASH: <what and where>\\r\\n
+
+Resynchronisation: a record's first byte is a Level (0..4), the lines
+start with 'A' (0x41), so at every record boundary they cannot be
+confused. A byte that is neither is reported as stray and skipped (a
+stream that starts mid-record, UART noise, the text of a boot loader at
+another baud rate). After a stray byte only a record with a known event
+counts: noise is full of zeros, which look like a Level.
+
+Exit status: 0 verdict PASS, 1 verdict FAIL or a crash, 2 no (complete)
+verdict found.
 
 RENDERING TABLE: EVENTS below is the seed of README 19 open question 9
 (event interning / host-side rendering). It is hand-maintained from the
@@ -38,6 +46,7 @@ import sys
 LEVELS = ["ERROR", "WARNING", "INFO", "DEBUG", "TRACE"]
 RECORD_LEN = 7
 VERDICT_PREFIX = b"ADA-MACHINE-TEST:"
+CRASH_PREFIX = b"ADA-MACHINE-CRASH:"
 
 
 def _signed32(arg):
@@ -69,7 +78,20 @@ EVENTS = {
     0x1015: ("Gas.Warm_Up", lambda a: "%d s left" % a),
     0x1016: ("Gas.Calibrated", lambda a: "R0=%d ohm" % a),
     0x1017: ("ADC", lambda a: "reading=%d" % a),
+    0x1018: ("Set_Up", lambda a: {1: "clock, serial port and pins",
+                                  2: "converter"}.get(a, _hex(a))),
 }
+
+
+def _is_record(data, i, after_noise):
+    """Whether a record starts at i."""
+    if data[i] >= len(LEVELS):
+        return False
+    for prefix in (VERDICT_PREFIX, CRASH_PREFIX):
+        # a line begins in the middle of it
+        if data.find(prefix, i, i + RECORD_LEN - 1 + len(prefix)) >= 0:
+            return False
+    return not after_noise or int.from_bytes(data[i + 1:i + 3], "big") in EVENTS
 
 
 def decode(data):
@@ -77,11 +99,18 @@ def decode(data):
     (a FAIL line without code is 'FAIL ')."""
     lines = []
     verdict = None
+    after_noise = False
     i = 0
     n = len(data)
     while i < n:
         b = data[i]
-        if data.startswith(VERDICT_PREFIX, i):
+        if data.startswith(CRASH_PREFIX, i):
+            end = data.find(b"\r\n", i)
+            end = n if end < 0 else end
+            lines.append(data[i:end].decode("ascii", "replace"))
+            verdict = "FAIL CRASH"
+            i = end + 2
+        elif data.startswith(VERDICT_PREFIX, i):
             end = data.find(b"\r\n", i)
             if end < 0:
                 lines.append("TRUNCATED verdict line: %r" % data[i:])
@@ -97,7 +126,8 @@ def decode(data):
                 lines.append("UNRECOGNISED verdict: %r" % text)
                 verdict = None
             i = end + 2
-        elif b < len(LEVELS):
+        elif _is_record(data, i, after_noise):
+            after_noise = False
             if i + RECORD_LEN > n:
                 lines.append("TRUNCATED record at offset %d (%d of %d bytes)"
                              % (i, n - i, RECORD_LEN))
@@ -111,6 +141,7 @@ def decode(data):
             i += RECORD_LEN
         else:
             lines.append("stray byte 0x%02x at offset %d" % (b, i))
+            after_noise = True
             i += 1
     return lines, verdict
 

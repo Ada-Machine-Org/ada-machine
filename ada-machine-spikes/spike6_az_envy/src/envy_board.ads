@@ -70,6 +70,9 @@ is
    --  calibrated; Arg: R0 in ohms
    Ev_ADC          : constant Machine.Log.Event_Id := 16#1017#;
    --  the reading itself
+   Ev_Set_Up       : constant Machine.Log.Event_Id := 16#1018#;
+   --  from Setup. Arg: 1 all but the converter is ready, 2 that too. Alone,
+   --  because nobody has documented what the converter needs.
 
    --  Degrees, percent and ratios have two decimals; the log has the count.
    type Hundredths is range -4_500 .. 13_000;

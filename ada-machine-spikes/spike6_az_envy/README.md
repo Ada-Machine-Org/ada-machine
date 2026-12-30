@@ -5,9 +5,9 @@ temperature and humidity, and an MQ-2 gas sensor. This program reads both sensor
 and reports over the serial port. No WiFi.
 The design is described in [SPIKES.md, Appendix F](../../SPIKES.md#appendix-f--spike-6-two-sensors-on-the-az-envy).
 
-> **Nothing here has run on a board, and there is no image for the board yet.** The program is compiled for
-> the computer you build on, proved, and its drivers are tested against simulated sensors. See
-> [What an image needs](#what-an-image-needs).
+> **No image of this program has run on a board yet.** The images build, their code has been checked, and the
+> drivers are tested against simulated sensors. The runtime below them has run on an ESP8266. What is still
+> open, and how to find out: [First run](#first-run).
 
 > **This is not a gas alarm.** The MQ-2 is uncalibrated, slow and sensitive to humidity. For gas, smoke and
 > carbon monoxide use an approved detector.
@@ -62,6 +62,8 @@ python3 ../tools/decode_log.py capture.bin
 Before the program starts, the ESP8266's own boot loader writes a few lines at 74880 baud. They look like
 garbage at 115200, and the decoder reports them as stray bytes.
 
+If the program crashes, the image writes one line of text, `ADA-MACHINE-CRASH: ...`, and stops.
+
 ## Build and test
 
 In [`ada-machine-spikes/`](..):
@@ -81,38 +83,81 @@ make gnatprove-spike6_az_envy
 The first compiles for this computer; the result would crash if started, since the registers are not there.
 The second tests the drivers against simulated sensors.
 
-**Test mode** (`-XADA_MACHINE_TEST_MODE=on`): the program tries both ways of reading the SHT30 three times,
-switches its heater on and off, reads the ADC three times, writes `ADA-MACHINE-TEST: PASS` or
-`ADA-MACHINE-TEST: FAIL <code>`, and stops; the LED is on after a pass. The codes are in
-[`test_on/test_run.ads`](test_on/test_run.ads).
-
-## What an image needs
-
-1. GNAT-LLVM with LLVM's (experimental) Xtensa back end. The build that [`tools/gnat_llvm.py`](../tools/gnat_llvm.py) downloads does not have it: `No available targets are compatible with triple "xtensa-unknown-none-elf"`.
-2. The runtime `light_esp8266` from this repository's branch `rts` (`runtimes/leaves/`). It sets the clocks this program relies on: PLL on, bus 80 MHz. It has run in a simulator only.
-3. An entry for the core in `CORES` of `tools/gnat_llvm.py`: `--target=xtensa-none-elf -mcpu=esp8266 -mforced-atomics`.
-4. A crate `spike6_az_envy_board`, built like [`spike1_pico_board`](../spike1_pico_board/): this crate's sources with the runtime's project files.
-5. `esp_image.py` from the same branch, which turns the ELF file into a flash image.
-
-To flash, hold FLASH while the board gets power (GPIO0 low at reset), then:
+### The images
 
 ```bash
-runtimes/tools/esp_image.py --chip esp8266 spike6_az_envy.elf spike6_az_envy.bin
+make cross-esp8266
 ```
 
-```bash
-programmer --board esp8266 --port /dev/cu.usbserial-X spike6_az_envy.bin
-```
+This builds the crate [`spike6_az_envy_board`](../spike6_az_envy_board/), which has the runtime's settings and a crash report, and takes the program from here:
 
-`programmer` is our own tool, in `tools/programmer/` of the repository [ada-web-ide](https://github.com/Ada-Machine-Org/ada-web-ide), branch `programmers`. It has not written to an ESP8266 yet.
+| File in `spike6_az_envy_board/` | |
+|---|---|
+| `bin/spike6_az_envy.bin` | the program |
+| `bin/test/spike6_az_envy.bin` | test mode |
 
-This replaces the program that is on the board. To keep it, read it out first. Our tool cannot do that, but Espressif's can; for 4 MB of flash:
+The files with the ending `.elf` beside them are for `llvm-objdump`. `make all`, `make cross` and `make test` do not need any of this. It takes:
 
-```bash
-esptool --chip esp8266 read-flash 0 0x400000 original.bin
-```
+- **Compiler**: GNAT-LLVM 16.1.8-dev with LLVM's Xtensa back end, as the crate `gnat_llvm` in an index that Alire knows (`alr show gnat_llvm`). The community index does not have it, and the compiler that [`tools/gnat_llvm.py`](../tools/gnat_llvm.py) downloads lacks this back end. The branch `rts` says in `runtimes/families/compiler.toml` from which source it is built.
+- **Runtime**: `light_esp8266`, from the branch `rts` of this repository. [`fetch-runtime.sh`](../spike6_az_envy_board/fetch-runtime.sh) takes it out of a fixed commit and puts it into the ignored directory `crates/`. That commit has to be there: `git fetch REMOTE rts`. Another one: `make cross-esp8266 RTS=<commit or branch>`.
 
-If the board has been in use, that file can contain the name and password of your WiFi: do not pass it on.
+**Test mode** tries both ways of reading the SHT30 three times, switches its heater on and off, reads the ADC three times, writes `ADA-MACHINE-TEST: PASS` or `ADA-MACHINE-TEST: FAIL <code>`, and stops; the LED is on after a pass. The codes are in [`test_on/test_run.ads`](test_on/test_run.ads). All of it takes less than 0.2 seconds, and every wait has a limit, so it ends without sensors too.
+
+## First run
+
+First on a bare ESP8266 board with a USB socket, if there is one (ESP-12 devkit, NodeMCU): it shows whether chip, clock and serial port work, without a sensor and without wiring. Then on the AZ-Envy. On both the test-mode image first. All commands are for the directory `ada-machine-spikes/`.
+
+1. **Connect.** Devkit: USB, nothing at the pins. AZ-Envy: an adapter **set to 3.3 V**, GND to GND, TX to TX, RX to RX ([see above](#before-you-connect-anything)), and power through the board's own USB socket.
+2. **Keep the old program**, if you want it back. Our tool cannot read it, Espressif's can:
+
+   ```bash
+   esptool --chip esp8266 read-flash 0 0x400000 original.bin
+   ```
+
+   If the board has been in use, that file can contain the name and password of your WiFi: do not pass it on.
+3. **Write the image.** AZ-Envy: hold FLASH while the board gets power. The devkit usually does that by itself.
+
+   ```bash
+   programmer --board esp8266 --port PORT spike6_az_envy_board/bin/test/spike6_az_envy.bin
+   ```
+
+   `programmer` is our own tool, in `tools/programmer/` of the repository [ada-web-ide](https://github.com/Ada-Machine-Org/ada-web-ide), branch `programmers`.
+4. **Listen, then restart the board** (RESET, or power off and on, without FLASH). The program says everything within the first 0.2 seconds. Stop with Ctrl-C:
+
+   ```bash
+   (stty 115200 raw; cat > capture.bin) < PORT
+   ```
+
+   ```bash
+   python3 tools/decode_log.py capture.bin
+   ```
+
+The output begins with stray bytes, from the chip's own boot loader, which writes at 74880 baud. Then, in **test mode**:
+
+| Line | Shows | If it is the last one |
+|---|---|---|
+| `Set_Up clock, serial port and pins` | the image starts, the bus runs at 80 MHz, the serial pins are right | setting up the converter stopped the chip, the one step without documentation |
+| `Set_Up converter` | that worked. Whether it converts comes later | FRC2 does not count: the first delay never ends |
+| `Temperature`, `Humidity`, six times | the SHT30 answers, with and without clock stretching | the program hangs, which should be impossible: tell us |
+| or `SHT30.Failure device_status=D bus_status=B` | D = 1 and B = 3: nobody answered, neither at 0x44 nor at 0x45. Others: `Device_Status` in `sht3x-sensor.ads` and `Transaction_Status` in `machine-i2c.ads`, counted from 0 | the same |
+| `ADC reading=N`, three times | a conversion ends. 1023 is 1 V at the chip. Missing: it does not | the same |
+| `ADA-MACHINE-TEST: PASS` or `FAIL <code>` | the end | |
+
+- **On the bare devkit** the end has to be `FAIL SHT30-NOT_FOUND`, and the LED stays off. That is the right result there: the chip's pull-ups hold both lines high, and nobody answers. The value of the ADC means nothing, since nothing is connected.
+- **On the AZ-Envy** `PASS`, and the LED (GPIO2) stays on. `FAIL ADC-ZERO` or `ADC-FULL` with good temperatures: the converter's set-up or the unknown divider.
+- **Nothing but stray bytes, or nothing at all**: wrong port, TX and RX swapped, FLASH held at the start, or the image does not start. Then listen at 74880 baud, with a terminal program that can do that. The boot loader's text is readable there: `boot mode:(3,` starts the program in the flash, `(1,` waits for a new one. If the program's own lines arrive at this speed too, the bus still has 52 MHz instead of 80.
+- **`ADA-MACHINE-CRASH: ...`**: the program has failed. `exception FILE:LINE` is a check in the source; `fault ... pc ADDRESS` an address, which `llvm-objdump -d` finds in the `.elf`.
+
+Then the **normal image**, `spike6_az_envy_board/bin/spike6_az_envy.bin`. It repeats: `Temperature`, `Humidity` and `Gas.Warm_Up` with the seconds left; after a minute `Gas.Calibrated` once and `Gas.Ratio`.
+
+| | LED | Ten rounds take about |
+|---|---|---|
+| AZ-Envy | one short flash per round | 22.7 s |
+| bare devkit | two flashes per round, and `SHT30.Failure device_status=1 bus_status=3` | 25.1 s |
+
+Measure the ten rounds: they show whether FRC2 has 5 MHz. FLASH held for a round on the AZ-Envy, after the first minute, gives another `Gas.Calibrated`.
+
+What to look at after that is in [TODO.md #20](../../TODO.md).
 
 ## Sources
 

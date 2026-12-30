@@ -37,8 +37,12 @@
 # so `make all` leaves them out; avrada_rts is their runtime, compiled along
 # with them.
 #
-# spike6_az_envy (ESP8266) is only compiled for this computer and proved: the
-# GNAT-LLVM above has no Xtensa back end. Its README says what is missing.
+# ESP8266: `make cross-esp8266` builds both images of spike6_az_envy, the
+# normal and the test-mode one (spike6_az_envy_board/bin/ and bin/test/, as ELF
+# and as .bin for the flash). Not part of `cross`: the GNAT-LLVM above has no
+# Xtensa back end, so this takes the native one, gnat_llvm 16.1.8-dev, through
+# Alire. The runtime comes from the branch rts of this repository. See
+# spike6_az_envy/README.md.
 #
 # spike2_avr also has a BME280_BUS Alire config switch (alire.toml),
 # defaulting to SPI; `make spike2_avr-i2c` builds the I2C variant
@@ -138,6 +142,7 @@
 #   make sim-rp2040  run spike1_pico's test-mode ELF in Wokwi (2 cases, token)
 #   make cross-esp32c3       build spike3_esp's ESP-IDF image (needs IDF 6.x)
 #   make cross-test-esp32c3  the test-mode image
+#   make cross-esp8266       build spike6_az_envy's images for the ESP8266
 #   make sim-esp32c3 run spike3_esp's test-mode image in Wokwi (2 cases, token)
 #   make <crate>     build just that one crate, e.g. `make bme280`
 #   make gnatprove   run GNATprove on every crate, report a summary
@@ -148,6 +153,8 @@
 # Optional variables:
 #   ALR              command to invoke Alire (default: alr). Pass ALR="alr -n"
 #                    for non-interactive operation (e.g. in CI).
+#   RTS              for cross-esp8266: commit or branch of this repository
+#                    that has the runtime (default: see fetch-runtime.sh there)
 
 SHELL := /bin/bash
 ALR ?= alr
@@ -215,7 +222,7 @@ GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 WRITE_CONFIG = $(ALR) build --stop-after=generation
 
 .PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
-        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
+        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
 
@@ -318,6 +325,17 @@ cross-test-esp32c3: esp32c3-prepare
 
 sim-esp32c3: check-wokwi-token cross-test-esp32c3
 	$(MAKE) -C sim/esp32c3 run
+
+# ESP8266 images of spike6_az_envy (see the header).
+ESP8266_BUILD = $(ALR) build -- -XADA_MACHINE_TEST_MODE
+ESP8266_IMAGE = $(PYTHON) crates/runtimes/tools/esp_image.py --chip esp8266
+
+cross-esp8266:
+	ALR="$(ALR)" spike6_az_envy_board/fetch-runtime.sh $(RTS)
+	cd spike6_az_envy_board && $(ESP8266_BUILD)=off \
+		&& $(ESP8266_IMAGE) bin/spike6_az_envy.elf bin/spike6_az_envy.bin
+	cd spike6_az_envy_board && $(ESP8266_BUILD)=on \
+		&& $(ESP8266_IMAGE) bin/test/spike6_az_envy.elf bin/test/spike6_az_envy.bin
 
 list:
 	@for c in $(CRATES); do echo "$$c"; done

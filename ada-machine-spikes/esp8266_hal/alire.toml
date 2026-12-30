@@ -23,6 +23,5 @@ esp8266_pac = { path = "../esp8266_pac" }
 # What this crate expects of the runtime: the bus at 80 MHz (the PLL set up
 # for a 26 MHz crystal), the watchdog off, and FRC2 unused. light_esp8266 and
 # light_tasking_esp8266 do that, with the processor at 80 or 160 MHz. No other
-# setting of theirs matters here. The crate has only been compiled for this
-# computer so far: GNAT-LLVM as tools/gnat_llvm.py has it lacks the Xtensa
-# back end.
+# setting of theirs matters here. spike6_az_envy_board builds images with it;
+# none has run on a board yet.
