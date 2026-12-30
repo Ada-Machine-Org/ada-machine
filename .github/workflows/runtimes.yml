@@ -67,12 +67,17 @@ jobs:
         with:
           path: ~/gnat-llvm
           key: gnat-llvm-${{ hashFiles('runtimes/families/compiler.toml', 'runtimes/ci/build-compiler.sh') }}
+      - id: sources
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: |
+          key=$(ci/build-compiler.sh --llvm-key ~/work)
+          echo "llvm=$key" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         id: llvm
         if: steps.compiler.outputs.cache-hit != 'true'
         with:
           path: ~/work/llvm
-          key: llvm-${{ hashFiles('runtimes/ci/build-compiler.sh') }}
+          key: llvm-${{ steps.sources.outputs.llvm }}
       - name: Build
         if: steps.compiler.outputs.cache-hit != 'true'
         run: |
