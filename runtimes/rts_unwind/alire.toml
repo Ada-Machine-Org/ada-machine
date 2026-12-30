@@ -5,7 +5,6 @@ description = "Unwinder for exceptions in the embedded runtime crates"
 version = "16.1.0-dev"
 licenses = "Apache-2.0 WITH LLVM-exception"
 authors = ["LLVM project", "Ada-Machine contributors"]
-maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
 maintainers-logins = ["thymythos"]
 tags = ["embedded", "runtime"]
 project-files = ["rts_unwind.gpr"]
