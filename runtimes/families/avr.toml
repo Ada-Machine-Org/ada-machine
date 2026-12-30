@@ -259,6 +259,11 @@ Device = [
 kind = "avr"
 device = "Device"
 
+#  The texts of the checks are in RAM: tests/tasking needs more than 8 KB
+[checked]
+Device = "atmega2564rfr2"
+Main_Stack_Size = 200
+
 #  What tools/test_all.py builds; tools/avr_all.py has all chips
 [[variants]]
 profile = "light"
@@ -281,9 +286,9 @@ without = ["avr_interrupt", "own_fault_handler_avr", "tiny"]
 [[variants]]
 profile = "light"
 Device = "attiny85"
-without = ["atomics", "avr_interrupt", "avr_interrupt_tca", "console", "heap_light",
-           "last_chance", "numerics", "own_fault_handler_avr", "own_fault_handler_tca",
-           "own_last_chance"]
+without = ["atomics", "avr_interrupt", "avr_interrupt_tca", "console", "float_value",
+           "heap_light", "last_chance", "numerics", "own_fault_handler_avr",
+           "own_fault_handler_tca", "own_last_chance"]
 
 [[variants]]
 profile = "light_tasking"

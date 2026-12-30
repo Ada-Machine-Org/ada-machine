@@ -64,7 +64,7 @@ is
 
    procedure Call_Interrupt_Hook
      (Event : Interrupt_Event;
-      ID    : Positive)
+      ID    : Integer)
    is
       Hook : Interrupt_Hook;
    begin

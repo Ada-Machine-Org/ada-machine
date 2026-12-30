@@ -56,7 +56,8 @@ is
      (Interrupt_Start,    --  Event at the start of the interrupt handler
       Interrupt_End);     --  Event at the end of the interrupt handler
 
-   type Interrupt_Hook is access procedure (ID : Positive);
+   type Interrupt_Hook is access procedure (ID : Integer);
+   --  Interrupt 0 exists on Cortex-M, and the alarm may have a negative number
 
    procedure Install_Interrupt_Hook
      (Event : Interrupt_Event;
@@ -67,7 +68,7 @@ is
 
    procedure Call_Interrupt_Hook
      (Event : Interrupt_Event;
-      ID    : Positive)
+      ID    : Integer)
    with
      Inline_Always;
    --  Call the currently installed handler for the specified interrupt event

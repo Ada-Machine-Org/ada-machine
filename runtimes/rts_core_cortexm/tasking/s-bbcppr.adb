@@ -175,7 +175,6 @@ package body System.BB.CPU_Primitives is
    --  part of the register, is ignored.
 
    AIRCR_Write_Key      : constant := 16#05FA_0000#;
-   AIRCR_Read_Key       : constant := 16#FA05_0000#;
    AIRCR_Key_Mask       : constant := 16#FFFF_0000#;
    AIRCR_PRIGROUP_Unit  : constant := 2 ** 8;
    AIRCR_PRIGROUP_Mask  : constant := 7 * AIRCR_PRIGROUP_Unit;
@@ -205,6 +204,22 @@ package body System.BB.CPU_Primitives is
            Volatile => True);
       return Result;
    end PRIMASK;
+
+   function In_Handler_Mode return Boolean with Inline;
+   --  The processor serves an exception or interrupt
+
+   ---------------------
+   -- In_Handler_Mode --
+   ---------------------
+
+   function In_Handler_Mode return Boolean is
+      Exception_Number : Word;
+   begin
+      Asm ("mrs %0, IPSR",
+           Outputs  => Word'Asm_Output ("=r", Exception_Number),
+           Volatile => True);
+      return Exception_Number /= 0;
+   end In_Handler_Mode;
 
    --------------------
    -- Initialize_CPU --
@@ -303,9 +318,12 @@ package body System.BB.CPU_Primitives is
 
    procedure Context_Switch is
    begin
-      --  Interrupts must be disabled at this point
+      --  A task must have disabled interrupts at this point. After a handler
+      --  they may be enabled: PendSV has the lowest priority, so the switch
+      --  waits for the end of all handlers, and one that interrupts this one
+      --  can only ask for the switch once more.
 
-      pragma Assert (PRIMASK = 1);
+      pragma Assert (PRIMASK = 1 or else In_Handler_Mode);
 
       Trigger_Context_Switch;
 
@@ -545,9 +563,7 @@ package body System.BB.CPU_Primitives is
 
       Value := AIRCR;
 
-      pragma Assert
-        ((Value and (AIRCR_Key_Mask or AIRCR_PRIGROUP_Mask))
-         = (Group or AIRCR_Read_Key));
+      pragma Assert ((Value and AIRCR_PRIGROUP_Mask) = Group);
    end Set_Selected_Priority_Group;
 
 end System.BB.CPU_Primitives;

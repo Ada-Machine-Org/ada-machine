@@ -23,7 +23,10 @@ with Interfaces;
 package System.Heap_Blocks
   with SPARK_Mode, Preelaborate
 is
-   pragma Assertion_Policy (Ghost => Ignore);
+   pragma Assertion_Policy (Ghost => Ignore, Pre => Ignore, Post => Ignore);
+   --  The contracts are for the proof. As a check at run time they are too
+   --  slow, as they follow the chain of blocks for each unit, by recursion.
+   --  And System.Heap has the lock here, so an exception must not leave it.
 
    use type Interfaces.Unsigned_32;
 

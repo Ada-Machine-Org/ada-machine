@@ -13,6 +13,10 @@ only "profile" it is for. A test may have "settings" for the runtime.
 A test with the key "compiler_fault" is expected to fail; if it passes, that is
 an error, so that the key gets removed when the compiler is corrected.
 
+Then once more for each profile with RTS_BUILD=checked, that is with the checks
+and assertions of the runtime itself, and only the tests of CHECKED. "checked"
+in the family file has settings for it.
+
 Each entry of "refused" in the family file is a set of values that nothing
 implements, with the "message" of the compiler: it must not build.
 """
@@ -28,10 +32,12 @@ import gen_leaves  # noqa: E402
 import rts  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
+CHECKED = ('console', 'float_value', 'heap', 'heap_light', 'tasking')
 
 
-def call(*words):
-    r = subprocess.run([sys.executable, *words], capture_output=True, text=True)
+def call(*words, checked=False):
+    env = dict(os.environ, RTS_BUILD='checked') if checked else None
+    r = subprocess.run([sys.executable, *words], capture_output=True, text=True, env=env)
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
@@ -50,14 +56,17 @@ def main():
         family = gen_leaves.load(f'families/{name}.toml')
         for profile in family['profiles']:
             leaf = f'{profile}_{name}'
-            for variant in family.get('variants', [{}]):
+            variants = [(v, False) for v in family.get('variants', [{}])]
+            for variant, checked in variants + [(family.get('checked', {}), True)]:
                 if variant.get('profile', profile) != profile:
                     continue
                 settings = [f'{k}={v}' for k, v in variant.items()
                             if k in rts_variables(leaf)]
-                label = ' '.join(settings) or 'defaults'
-                code, text = call(f'{HERE}/rts.py', 'lib', leaf, *settings, '-j', args.jobs)
-                tag = '-'.join([leaf] + [s.replace('=', '_') for s in sorted(settings)])
+                label = ' '.join(settings + ['checked'] * checked) or 'defaults'
+                code, text = call(f'{HERE}/rts.py', 'lib', leaf, *settings, '-j', args.jobs,
+                                  checked=checked)
+                tag = '-'.join([leaf] + [s.replace('=', '_') for s in sorted(settings)]
+                               + ['checked'] * checked)
                 if not code:
                     code, text = call(f'{HERE}/check_closure.py', f'{rts.OUT}/{tag}/runtime/adalib')
                 result = {'runtime': 'FAIL' if code else 'ok'}
@@ -69,11 +78,13 @@ def main():
                     if code or profile not in spec.get('profiles', gen_leaves.PROFILES) \
                             or name in spec.get('not_for', []) \
                             or t in variant.get('without', []) \
+                            or checked and t not in CHECKED \
                             or name not in spec.get('families', [name]):
                         result[t] = ''
                         continue
                     c, text = call(f'{HERE}/rts.py', 'build' if args.build_only else 'run',
-                                   leaf, t, *settings, *spec.get('settings', []), '-j', args.jobs)
+                                   leaf, t, *settings, *spec.get('settings', []), '-j', args.jobs,
+                                   checked=checked)
                     last = text.splitlines()[-1] if text else ''
                     result[t] = ('FAIL' if c else 'built' if args.build_only or last.startswith('SKIP')
                                  else 'passed')

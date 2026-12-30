@@ -3,7 +3,12 @@
 package body System.Heap_Blocks
   with SPARK_Mode
 is
-   pragma Assertion_Policy (Ghost => Ignore);
+   pragma Assertion_Policy (Ghost          => Ignore,
+                            Pre            => Ignore,
+                            Post           => Ignore,
+                            Assert         => Ignore,
+                            Loop_Invariant => Ignore,
+                            Loop_Variant   => Ignore);
 
    subtype U32 is Interfaces.Unsigned_32;
 
