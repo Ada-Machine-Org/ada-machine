@@ -1,8 +1,8 @@
 #  Storage_Error from "new" and Program_Error from Unchecked_Deallocation in
-#  the subprogram that has the handler. Fails with GNAT-LLVM 16.1.7: it declares
-#  __gnat_malloc and __gnat_free as functions that never raise.
+#  the subprogram that has the handler
 main = "heap_error_test"
 profiles = ["embedded"]
 expect = ['^DONE']
 refuse = ['FAILED', 'unhandled']
 timeout = 10
+compiler_fault = "GNAT-LLVM 16.1.7 declares __gnat_malloc and __gnat_free as functions that never raise"
