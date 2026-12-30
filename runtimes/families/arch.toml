@@ -24,8 +24,10 @@ unwind = "arm"
 builtins = "armv6m"
 
 [thumbv7em_soft]
+#  "eabi" chooses only how parameters are passed: without -mno-fpregs the
+#  compiler would still compute with the FPU registers
 triple = "thumbv7em-none-eabi"
-ada = ["-mcpu=cortex-m4"]
+ada = ["-mcpu=cortex-m4", "-mno-fpregs"]
 c = ["-mcpu=cortex-m4", "-mfloat-abi=soft"]
 bits = 32
 sqrt_sp = "soft"
