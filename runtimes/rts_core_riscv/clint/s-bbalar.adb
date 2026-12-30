@@ -37,7 +37,9 @@ package body System.BB.Alarm is
    -- Interrupt --
    ---------------
 
-   function Interrupt return System.BB.Interrupts.Interrupt_ID is (0);
+   function Interrupt return System.BB.Interrupts.Interrupt_ID is
+     (Board.PLIC_Nbr_Of_Sources + 1);
+   --  As in System.BB.Interrupt_Controller for the PLIC
 
    ----------------
    -- Initialize --

@@ -1,7 +1,8 @@
 --  SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
 --
 --  System.BB.Interrupt_Controller for the PLIC and the CLINT of SiFive.
---  Interrupt 0, which no source of a PLIC has, is the timer of the hart.
+--  The interrupts have the numbers of the PLIC's sources, which begin with 1.
+--  The one behind the last source is the timer of the hart.
 --
 --  The PLIC accepts only accesses to whole words.
 --
@@ -24,7 +25,8 @@ package body System.BB.Interrupt_Controller is
    Timer_Interrupt    : constant := 7;    --  in mcause
    External_Interrupt : constant := 11;
 
-   Sources : constant := Board.PLIC_Nbr_Of_Sources;
+   Sources  : constant := Board.PLIC_Nbr_Of_Sources;
+   Timer_ID : constant := Sources + 1;
 
    --  SiFive's numbering of the contexts: hart 0 has only machine mode, each
    --  other hart has one context for machine and one for supervisor mode
@@ -93,7 +95,7 @@ package body System.BB.Interrupt_Controller is
    is
       Word : constant Natural := Enable_Word (Interrupt);
    begin
-      if Interrupt > 0 then
+      if Interrupt in Priorities'Range then
          Priorities (Interrupt) := To_Level (Prio, Interrupt_Priority'First);
          Enables (Context) (Word) :=
            Enables (Context) (Word) or Enable_Mask (Interrupt);
@@ -107,7 +109,7 @@ package body System.BB.Interrupt_Controller is
    function Priority_Of_Interrupt
      (Interrupt : BBI.Interrupt_ID) return Any_Priority
    is
-     (if Interrupt = 0 then Interrupt_Priority'Last
+     (if Interrupt = Timer_ID then Interrupt_Priority'Last
       else To_Priority (Priorities (Interrupt) and Max_Level,
                         Interrupt_Priority'First));
 
@@ -130,7 +132,7 @@ package body System.BB.Interrupt_Controller is
    begin
       case Cause is
          when Timer_Interrupt =>
-            BBI.Interrupt_Wrapper (0);
+            BBI.Interrupt_Wrapper (Timer_ID);
 
          when External_Interrupt =>
             --  One claim for each trap. If more is pending, the next trap

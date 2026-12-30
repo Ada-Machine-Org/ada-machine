@@ -57,8 +57,8 @@ package System.BB.Parameters is
    --  dependencies.
 
    subtype Interrupt_Range is Natural
-     range 0 .. Board_Parameters.PLIC_Nbr_Of_Sources;
-   --  The sources of the PLIC; 0 is the timer of the hart
+     range 1 .. Board_Parameters.PLIC_Nbr_Of_Sources + 1;
+   --  The sources of the PLIC, and behind them the timer of the hart
 
    ------------
    -- Stacks --

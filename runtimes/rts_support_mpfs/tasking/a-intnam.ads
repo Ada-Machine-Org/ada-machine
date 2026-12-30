@@ -1,7 +1,8 @@
 --  SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
 --
---  Ada.Interrupts.Names for PolarFire SoC: the sources of the PLIC. ID 0 is
---  the timer of the hart, which belongs to the runtime.
+--  Ada.Interrupts.Names for PolarFire SoC: the sources of the PLIC. The
+--  ID behind the last source is the timer of the hart, which belongs to the
+--  runtime.
 --
 --  Names and numbers from Microchip's Hart Software Services, commit 5e3f869,
 --  mss_plic.h. The FU540 has other sources, 1 .. 53: use the numbers of its

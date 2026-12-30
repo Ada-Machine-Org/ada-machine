@@ -16,5 +16,7 @@ is
      with Export, Convention => C, External_Name => "__gnat_clock_init",
           Global => (In_Out => Hardware),
           Always_Terminates;
+   --  Does nothing on the FU540 and for a program that a boot loader starts:
+   --  with these settings gnatprove remarks that the global is not used
 
 end System.MPFS_Clock;
