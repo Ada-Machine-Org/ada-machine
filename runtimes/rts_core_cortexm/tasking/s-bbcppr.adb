@@ -419,7 +419,8 @@ package body System.BB.CPU_Primitives is
       Argument        : System.Address;
       Stack_Pointer   : System.Address)
    is
-      HW_Ctx_Bytes : constant System.Address := Hardware_Context'Size / 8;
+      HW_Ctx_Bytes : constant System.Address :=
+                       Hardware_Context'Size / Storage_Unit;
       New_SP       : constant System.Address :=
                        (Stack_Pointer - HW_Ctx_Bytes) and not 4;
 

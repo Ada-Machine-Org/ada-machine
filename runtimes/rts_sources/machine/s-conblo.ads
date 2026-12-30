@@ -38,7 +38,7 @@ private
    for Word'Size use Integer'Size;
 
    type Storage is array (Natural range <>) of aliased Character
-     with Component_Size => 8, Volatile_Components;
+     with Component_Size => Storage_Unit, Volatile_Components;
 
    Up_Data   : Storage (0 .. Up_Size - 1)
      with Export, Convention => C,

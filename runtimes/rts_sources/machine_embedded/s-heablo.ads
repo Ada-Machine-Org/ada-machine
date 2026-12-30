@@ -37,10 +37,10 @@ is
       Length : Interfaces.Unsigned_32;   --  in units, with the header
       Mark   : Interfaces.Unsigned_32;
    end record
-     with Size => Unit_Bytes * 8, Alignment => Unit_Bytes;
+     with Size => Unit_Bytes * Storage_Unit, Alignment => Unit_Bytes;
 
    type Blocks is array (Index range <>) of Unit
-     with Component_Size => Unit_Bytes * 8;
+     with Component_Size => Unit_Bytes * Storage_Unit;
 
    function Is_Heap (Mem : Blocks) return Boolean is
      (Mem'First = 0 and then Mem'Last >= Mem'First);

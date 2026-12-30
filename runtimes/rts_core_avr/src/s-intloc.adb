@@ -2,22 +2,21 @@
 --
 --  System.Interrupt_Lock for AVR: the bit I of the status register
 
+with Interfaces;          use Interfaces;
 with System.Machine_Code; use System.Machine_Code;
 
 package body System.Interrupt_Lock
   with SPARK_Mode => Off
 is
-   type Byte is mod 2 ** 8 with Size => 8;
-
    -------------
    -- Acquire --
    -------------
 
    procedure Acquire (Before : out Previous) is
-      Status : Byte;
+      Status : Unsigned_8;
    begin
       Asm ("in %0, 0x3f" & ASCII.LF & ASCII.HT & "cli",
-           Outputs  => Byte'Asm_Output ("=r", Status),
+           Outputs  => Unsigned_8'Asm_Output ("=r", Status),
            Clobber  => "memory",
            Volatile => True);
       Before := Previous (Status);
@@ -30,7 +29,7 @@ is
    procedure Release (Before : Previous) is
    begin
       Asm ("out 0x3f, %0",
-           Inputs   => Byte'Asm_Input ("r", Byte (Before)),
+           Inputs   => Unsigned_8'Asm_Input ("r", Unsigned_8 (Before)),
            Clobber  => "memory",
            Volatile => True);
    end Release;
