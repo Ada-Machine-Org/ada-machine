@@ -37,6 +37,7 @@ ARCHES = load('families/arch.toml')
 COMMON = load('families/common.toml')
 COMPILER = load('families/compiler.toml')
 SETS = load('rts_builtins/sets.toml')
+UNWIND = load('rts_unwind/sets.toml')
 
 
 def ada_name(name):
@@ -86,6 +87,7 @@ class Leaf:
         self.profile = profile
         self.arch = ARCHES[family['arch']]
         self.tasking = profile != 'light'
+        self.unwind = UNWIND[self.arch['unwind']] if profile == 'embedded' else None
         self.crate = f'{profile}_{family["name"]}'
         self.cfg = ada_name(self.crate) + '_Config'
         self.files = {}
@@ -208,6 +210,10 @@ class Leaf:
             clash = {os.path.splitext(f)[0] for f in self.lib['gnat']} & set(base)
             assert not clash, f'{self.crate}: {clash}'
             self.builtin_files = files
+        self.unwind_files = self.unwind['files'] if self.unwind else []
+        #  Objects are named after their sources
+        names = [os.path.splitext(f)[0] for f in self.builtin_files + self.unwind_files]
+        assert len(names) == len(set(names)), self.crate
 
     #  Output
 
@@ -232,7 +238,8 @@ class Leaf:
 
     def gen_alire(self):
         f = self.fam
-        crates = ['rts_sources', 'rts_builtins'] + list(dict.fromkeys(f['crates'].values()))
+        crates = ['rts_sources', 'rts_builtins'] + (['rts_unwind'] if self.unwind else [])
+        crates += dict.fromkeys(f['crates'].values())
         t = self.head('#  ')
         p = PROFILES[self.profile]
         profile = self.profile.replace('_', '-')
@@ -329,6 +336,9 @@ command = ["sh", "gen-ada-source-path.sh", "pre-build"]
             'tick': '0.0' if light else f.get('tick', '0.000_001'),
             'max_priority': str(lo), 'max_interrupt_priority': str(hi),
             'default_priority': str(lo // 2),
+            # light also is Always_Compatible_Rep: only the full profile lets
+            # programs take the access of nested subprograms. As pairs of code
+            # and frame they need no trampoline, which LLVM lacks on Arm.
             'tasking': str(self.tasking), 'light': str(not full),
             'atomic_primitives': str(self.arch.get('atomic_primitives', True)),
         }
@@ -465,6 +475,7 @@ abstract project Target_Options is
             crates = set(self.fam['crates'].values())
         else:
             crates = {c for c, _, _ in self.dirs} | {'rts_builtins'}
+            crates |= {'rts_unwind'} if self.unwind else set()
         return ''.join(f'with "{c}.gpr";\n' for c in sorted(crates))
 
     def dir_expr(self, crate, sub):
@@ -474,13 +485,13 @@ abstract project Target_Options is
         d = [f'{self.dir_expr(c, s)}' for c, s, l in self.dirs if l == lib]
         if lib == 'gnat':
             d += [self.dir_expr('rts_builtins', s) for s in self.builtin_dirs]
+            if self.unwind:
+                d.append(self.dir_expr('rts_unwind', 'libunwind/src'))
         return d
 
     def gen_runtime_build(self):
         f = self.fam
-        full = self.profile == 'embedded'
         dirs = ['"gnat_config"', '"src"'] + self.source_dirs('gnat')
-        langs = '("Ada", "C", "Asm_Cpp"' + (', "C++")' if full else ')')
         inc = ['"-I" & ' + self.dir_expr('rts_builtins', s) for s in self.builtin_dirs]
         inc += ['"-I" & ' + self.dir_expr(c, s) for c, s, l in self.dirs
                 if any(x.endswith(('.h', '.inc')) for x in os.listdir(f'{ROOT}/{c}/{s}'))]
@@ -493,7 +504,7 @@ abstract project Target_Options is
 
 project Runtime_Build is
 
-   for Languages use {langs};
+   for Languages use ("Ada", "C", "Asm_Cpp");
    for Target use "llvm";
    for Runtime ("Ada") use Project'Project_Dir;
    for Library_Name use "gnat";
@@ -517,10 +528,28 @@ project Runtime_Build is
 ''', '''   GPR_Tool := external ("GPR_TOOL", "");
    case GPR_Tool is
 ''')
+        cpp = [u for u in self.unwind_files if u.endswith('.cpp')]
+        if cpp:
+            t += f'''
+   --  Not the language C++: applications would be linked with a C++ compiler
+   package Naming is
+      for Implementation_Exceptions ("C") use
+        {gpr_list(cpp, 8)};
+   end Naming;
+'''
         t += f'''
    Includes :=
      ({(',' + chr(10) + '      ').join(inc)});
-
+'''
+        if self.unwind:
+            t += f'''
+   --  The unwinder. Its unwind.h differs from that of clang.
+   Unwind_Includes :=
+     ({(',' + chr(10) + '      ').join('"-I" & ' + self.dir_expr('rts_unwind', s) for s in UNWIND['include'])});
+   Unwind_Switches := Unwind_Includes
+     & {gpr_list(UNWIND['switches'], 7)};
+'''
+        t += '''
    package Compiler extends Target_Options.Compiler is
       for Default_Switches ("Ada") use Target_Options.Rts_Ada_Switches;
       for Default_Switches ("C") use
@@ -541,13 +570,20 @@ project Runtime_Build is
                 t += f'''      for Switches ("{unit}") use Target_Options.Rts_{base}_Switches{tail}
         & {gpr_list(sw, 10)};
 '''
-        if full:
-            t += '''
-      for Driver ("C++") use "clang";
-      for Leading_Required_Switches ("C++") use ("-c", "-x", "c++");
-      for Object_File_Suffix ("C++") use ".o";
-      for Object_File_Switches ("C++") use ("-o", "");
-      for Dependency_Switches ("C++") use ("-MMD", "-MF", "");
+        if self.unwind:
+            t += f'''
+      --  GNAT's personality routine
+      for Switches ("raise-gcc.c") use Target_Options.Rts_C_Switches
+        & ("-fexceptions", "-funwind-tables", "-std=gnu11")
+        & ("-I" & {self.dir_expr('rts_unwind', 'shims')}) & Includes;
+'''
+            for u in self.unwind['files']:
+                kind = os.path.splitext(u)[1]
+                base = {'.c': f'Rts_C_Switches & Unwind_Switches\n        & {gpr_list(UNWIND["c"], 10)}',
+                        '.S': 'Rts_Asm_Switches & Unwind_Switches',
+                        '.cpp': f'C_Switches & Unwind_Switches\n        & {gpr_list(["-x", "c++", "-g", "-fvisibility=hidden"] + UNWIND["cpp"], 10)}'}[kind]
+                t += f'''      for Switches ("{u}") use
+        Target_Options.{base};
 '''
         t += '''   end Compiler;
 
@@ -555,7 +591,8 @@ end Runtime_Build;
 '''
         self.write('runtime_build.gpr', t)
         self.write('runtime.gnat.lst', '\n'.join(sorted(
-            self.lib['gnat'] + self.builtin_files + [f'{self.crate}_config.ads'])))
+            self.lib['gnat'] + self.builtin_files + self.unwind_files
+            + [f'{self.crate}_config.ads'])))
 
     def gen_linker(self):
         """The linker switches with the sizes that follow from the settings."""
@@ -606,10 +643,10 @@ end Runtime_Build;
         script = by_profile(f['linker']['script'], self.profile)
         ld = [(c, 'ld') for c in dict.fromkeys(f['crates'].values())
               if os.path.isdir(f'{ROOT}/{c}/ld')]
-        extra = by_profile(f['linker'].get('switches', []), self.profile) or []
+        extra = list(by_profile(f['linker'].get('switches', []), self.profile) or [])
         extra += ARCHES[f['arch']].get('link', [])
-        if self.profile == 'embedded':
-            extra += {'arm': ['-Wl,--target2=abs'], 'dwarf': ['-Wl,--eh-frame-hdr']}[self.arch['unwind']]
+        if self.unwind:
+            extra += self.unwind['link']
         t += '   Script := "%s";\n' % (script if isinstance(script, str) else next(iter(script['table'].values())))
         if not isinstance(script, str):
             t += f'   case {cfg}.{script["from"]} is\n'

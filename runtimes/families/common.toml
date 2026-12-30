@@ -57,6 +57,14 @@ last = 16_384
 default = 0
 help = "Bytes of the buffer that Ada.Text_IO reads from; 0 = no input."
 
+[variables.Exception_Reserve]
+type = "Integer"
+first = 0
+last = 64
+default = 2
+profiles = ["embedded"]
+help = "Exceptions that can be alive at the same time when the heap has no memory left. Each takes about half a KB of memory, on 64-bit processors more."
+
 [variables.Restart_On_Fault]
 type = "Boolean"
 default = false
@@ -79,6 +87,8 @@ variable = "Main_Stack_Size"
 variable = "Heap_Reserve"
 
 [switches]
+#  It counts the frames of its callers
+"s-traceb.adb" = ["-O1", "-fno-inline"]
 #  A loop that copies memory must not become a call of itself
 "s-memcom.adb" = ["-fno-builtin"]
 "s-memcop.adb" = ["-fno-builtin"]

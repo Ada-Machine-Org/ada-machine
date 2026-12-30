@@ -5,7 +5,7 @@ name = "stm32f4"
 title = "STM32F4"
 description = "STM32F401, F405, F407, F411 and F446"
 arch = "thumbv7em_sp"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 #  Directories of the crates below, in search order. "tasking" ones belong to
 #  libgnarl and are left out of the light profile.
