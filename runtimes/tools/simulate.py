@@ -40,6 +40,7 @@ and only for Renode:
 There may be several, as [[simulator]]: the first that knows the chip is taken,
 or the first of the kind in the environment variable RTS_SIMULATOR.
 """
+import fcntl
 import json
 import os
 import re
@@ -165,19 +166,26 @@ def reader(memory, elf, spec, width=4, store=None):
     return Console(memory, symbol(elf, '_SEGGER_RTT'), width, store)
 
 
+def excluded(simulator, spec):
+    """Whether "not_in" of the test names the kind or the program of the simulator"""
+    names = {simulator.get('kind', 'qemu'), simulator.get('binary')}
+    return bool(names & set(spec.get('not_in', [])))
+
+
 def run(elf, simulator, settings, spec, timeout):
     """-> {"console": text, "simulator": name} or {"skip": reason}"""
     if isinstance(simulator, list):
         known = [s for s in simulator
                  if all(settings[n] in v for n, v in s.get('only', {}).items())
+                 and not excluded(s, spec)
                  and os.environ.get('RTS_SIMULATOR', s.get('kind', 'qemu')) == s.get('kind', 'qemu')]
         simulator = known[0] if known else None
     if not simulator:
-        return {'skip': 'no simulator for this chip'}
+        return {'skip': 'no simulator for this chip, or none that can show this'}
     if 'by' in simulator:
         simulator = {**simulator, **simulator.get(str(settings[simulator['by']]), {})}
-    if simulator.get('kind', 'qemu') in spec.get('not_in', []):
-        return {'skip': f'{simulator["kind"]} cannot show this'}
+    if excluded(simulator, spec):
+        return {'skip': f'{simulator.get("kind", "qemu")} cannot show this'}
     for name, values in simulator.get('only', {}).items():
         if settings[name] not in values:
             return {'skip': f'no simulator for {name}={settings[name]}'}
@@ -438,6 +446,8 @@ def run_simavr(elf, simulator, settings, spec, timeout):
     chip = settings[simulator['device']]
     #  Its port is always this one, so there can be only one at a time
     port = 1234
+    turn = open(f'{tempfile.gettempdir()}/rts-simavr.lock', 'w')
+    fcntl.flock(turn, fcntl.LOCK_EX)
     with socket.socket() as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.bind(('127.0.0.1', port))
@@ -467,6 +477,7 @@ def run_simavr(elf, simulator, settings, spec, timeout):
     finally:
         process.terminate()
         process.wait()
+        turn.close()
     return {'console': text, 'simulator': f'simavr {chip}'}
 
 

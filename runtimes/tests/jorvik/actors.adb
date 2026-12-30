@@ -7,17 +7,19 @@ package body Actors is
 
    use System;
 
+   type Digit_List is range 0 .. 999_999;
+
    protected Gate with Priority => Priority'Last is
       entry Pass (Who : Positive);
       entry Wait_Full;
       procedure Open (Count : Natural);
-      function Order return Natural;
+      function Order return Digit_List;
       --  The digits are the callers of Pass in the order of their service
       function Waiting return Natural;
    private
       Tickets : Natural := 0;
       Served  : Natural := 0;
-      Digit   : Natural := 0;
+      Digit   : Digit_List := 0;
    end Gate;
 
    protected Events with Priority => Interrupt_Priority'Last is
@@ -48,7 +50,7 @@ package body Actors is
       begin
          Tickets := Tickets - 1;
          Served := Served + 1;
-         Digit := Digit * 10 + Who;
+         Digit := Digit * 10 + Digit_List (Who);
       end Pass;
 
       entry Wait_Full when Served >= 6 is
@@ -61,7 +63,7 @@ package body Actors is
          Tickets := Tickets + Count;
       end Open;
 
-      function Order return Natural is (Digit);
+      function Order return Digit_List is (Digit);
 
       function Waiting return Natural is (Pass'Count);
 

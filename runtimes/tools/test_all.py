@@ -7,7 +7,8 @@ For each profile and each entry of "variants" in families/<family>.toml, the
 runtime is built and checked for completeness, and every test of tests/ that is
 meant for the profile is built and, where there is a simulator, run. Prints a
 table, and also writes it to the summary of a GitHub job.
-A variant may name tests that do not fit into its memory: "without".
+A variant may name tests that do not fit into its memory: "without"; and the
+only "profile" it is for. A test may have "settings" for the runtime.
 
 A test with the key "compiler_fault" is expected to fail; if it passes, that is
 an error, so that the key gets removed when the compiler is corrected.
@@ -50,6 +51,8 @@ def main():
         for profile in family['profiles']:
             leaf = f'{profile}_{name}'
             for variant in family.get('variants', [{}]):
+                if variant.get('profile', profile) != profile:
+                    continue
                 settings = [f'{k}={v}' for k, v in variant.items()
                             if k in rts_variables(leaf)]
                 label = ' '.join(settings) or 'defaults'
@@ -70,7 +73,7 @@ def main():
                         result[t] = ''
                         continue
                     c, text = call(f'{HERE}/rts.py', 'build' if args.build_only else 'run',
-                                   leaf, t, *settings, '-j', args.jobs)
+                                   leaf, t, *settings, *spec.get('settings', []), '-j', args.jobs)
                     last = text.splitlines()[-1] if text else ''
                     result[t] = ('FAIL' if c else 'built' if args.build_only or last.startswith('SKIP')
                                  else 'passed')

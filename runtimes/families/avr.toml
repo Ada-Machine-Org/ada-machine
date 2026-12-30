@@ -255,3 +255,38 @@ Device = [
 [[simulator]]
 kind = "avr"
 device = "Device"
+
+#  What tools/test_all.py builds; tools/avr_all.py has all chips
+[[variants]]
+profile = "light"
+Device = "atmega328p"
+Console_Size = 400
+Secondary_Stack_Size = 64
+Main_Stack_Size = 200
+without = ["avr_interrupt_tca"]
+
+[[variants]]
+profile = "light"
+Device = "atmega2560"
+without = ["avr_interrupt_tca", "tiny"]
+
+[[variants]]
+profile = "light"
+Device = "atmega4809"
+without = ["avr_interrupt", "tiny"]
+
+[[variants]]
+profile = "light"
+Device = "attiny85"
+without = ["atomics", "avr_interrupt", "avr_interrupt_tca", "console", "last_chance", "numerics", "own_last_chance"]
+
+[[variants]]
+profile = "light_tasking"
+Device = "atmega2560"
+Console_Size = 400
+
+[[variants]]
+profile = "light_tasking"
+Device = "atmega4809"
+Console_Size = 400
+without = ["avr_interrupt"]

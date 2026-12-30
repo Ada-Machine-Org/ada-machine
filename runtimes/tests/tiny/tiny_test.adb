@@ -1,5 +1,6 @@
 with AVR_Device;
 with Interfaces; use Interfaces;
+with Signal;
 with Tiny_Data;  use Tiny_Data;
 
 procedure Tiny_Test is
@@ -46,6 +47,7 @@ procedure Tiny_Test is
    --  16-bit one, which "mod" has too (rts_builtins/avr/integer/mulsi3.S)
 
 begin
+   Signal.Started;
    pragma Warnings (Off, "condition is always*");
 
    Check (Initialized = 16#1234#, 1);
@@ -71,4 +73,5 @@ begin
    end if;
 
    Result := Result or 16#8000#;
+   Signal.Finished (if Result = 16#8000# then 0 else 1);
 end Tiny_Test;

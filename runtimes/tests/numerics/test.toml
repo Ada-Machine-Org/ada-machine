@@ -5,6 +5,7 @@
 #  simulation; simavr and tools/avr_sim.py pass. With -O0, LLVM 21 computes a
 #  wrong overflow check of a 64-bit multiplication.
 main = "numerics_test"
+not_in = ["qemu-system-avr"]
 expect = ['^DONE']
 refuse = ['FAILED']
 timeout = 60
