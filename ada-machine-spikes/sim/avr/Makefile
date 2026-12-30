@@ -4,8 +4,9 @@
 #
 #   make            build avr_harness and rx_harness
 #   make run-diag   the same cases with two model behaviours relaxed (see below)
-#   make run        run the four cases (SPI/I2C x good/wrong-chip-id sensor)
-#                   against the test-mode ELFs and print a pass/fail summary
+#   make run        run the five cases (SPI/I2C x good/wrong-chip-id sensor,
+#                   and I2C without a sensor) against the test-mode ELFs and
+#                   print a pass/fail summary
 #   make run-rx     run the receiver firmware against a simulated CC2500 and
 #                   transmitter (rx_harness.c)
 #   make clean      remove the harness binaries and captured logs
@@ -97,6 +98,7 @@ run: avr_harness
 	runcase spi-bad  spi $(BAD_ID) "$(WRONG)" 1; \
 	runcase i2c-good i2c 0x60 "PASS" 0; \
 	runcase i2c-bad  i2c $(BAD_ID) "$(WRONG)" 1; \
+	runcase i2c-absent i2c 0x60 "FAIL INIT-BUS_FAULT" 1 --absent; \
 	if [ -n "$$failed" ]; then echo "sim-avr failed:$$failed"; exit 1; fi; \
 	echo "sim-avr: all $$total cases passed."
 

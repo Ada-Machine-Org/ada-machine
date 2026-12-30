@@ -1,5 +1,7 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Blocking I2C master transactions over the never-blocking L2 data phase.
+--  Both return when the transaction is over: Status is Ok only if the device
+--  has acknowledged every byte, and the bus is free (unless Timed_Out).
 with Machine.I2C.Generic_Master, Machine.Generic_Clock,
      Machine.Blocking.Generic_I2C_Master;
 use type Machine.I2C.Transaction_Status;  --  for the Post contracts' "="/"/="

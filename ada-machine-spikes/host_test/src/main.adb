@@ -26,6 +26,7 @@ with Mock_I2C_Target, Mock_RNG, Mock_Clock;
 with Time_RNG_Target;
 with Delay_Checks;
 with Claim_Checks;
+with I2C_Checks;
 with Interface_Checks;
 with Async_Claim_Checks;
 with Radio_Wiring_Checks;
@@ -283,6 +284,16 @@ begin
    begin
       Async_Claim_Checks.Run (Async_Ok);
       if not Async_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  Machine.Blocking.I2C: errors that come after the last push.
+   declare
+      I2C_Ok : Boolean;
+   begin
+      I2C_Checks.Run (I2C_Ok);
+      if not I2C_Ok then
          Failed := True;
       end if;
    end;

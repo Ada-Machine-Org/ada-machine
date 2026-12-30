@@ -29,7 +29,9 @@ is
       Push_Write        => ATmega328P.I2C.Push_Write,
       Push_Read_Request => ATmega328P.I2C.Push_Read_Request,
       Can_Pop           => ATmega328P.I2C.Can_Pop,
-      Pop               => ATmega328P.I2C.Pop);
+      Pop               => ATmega328P.I2C.Pop,
+      Can_Finish        => ATmega328P.I2C.Can_Finish,
+      Finish            => ATmega328P.I2C.Finish);
 
    --  The second target-mode controller (TODO.md #11): checks the *target*
    --  signature against a structurally different peripheral than STM32G474's.

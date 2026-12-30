@@ -41,6 +41,15 @@ register-event state machines, not command FIFOs — the shape's fit was unverif
       repeated, hot-path operation — stays fully async, gated by `Can_Push`/
       `Can_Pop` reading `TWINT` directly, the same depth-1 shape as
       `ATmega328P.SPI`'s `Busy`. No signature revision was needed.
+- [x] **Revised after the first run on a Raspberry Pi Pico (2026-12-30), without a
+      sensor.** Errors that come after the last push got lost: `Write` to an absent
+      device returned `Ok`, and `Write_Read` ended in `Timed_Out` instead of
+      `Nack_Address`. No simulator case had an absent device. `Generic_Master` now
+      has `Can_Finish` and `Finish`, `RP2040.I2C0.Can_Pop` is also true after an
+      abort, `Set_Target` drops an abort nobody has seen, and `ATmega328P.I2C` sends
+      a STOP after a NACK (it left the bus occupied). Checks: `I2C_Checks` in
+      `host_test`, the case `i2c-absent` of `make sim-avr`, and on the Pico
+      `FAIL INIT-BUS_FAULT` with `START, 0xEC NACK, STOP` on the bus.
 - **Done when:** two structurally different I²C controllers instantiate the same
       signature and drive the same driver, OR the signature is revised and
       re-validated. → RP2040's command FIFO and AVR TWI's register-event state
@@ -974,8 +983,10 @@ projects, and pins the runtime config; the host crate stays the stand-in.
       runtime's `Setup_Clocks` never enables it (reset `CLK_PERI_CTRL.ENABLE = 0`),
       so `RP2040.UART0` had no baud clock on silicon; `RP2040.UART0.Enable` now
       enables it from clk_sys (`RP2040_PAC.Clocks`, offsets/bits checked against
-      pico-sdk's `clocks.h`). I2C0 runs from clk_sys and was unaffected. Not run
-      on hardware. No UF2 (no Alire tool, none installed).
+      pico-sdk's `clocks.h`). I2C0 runs from clk_sys and was unaffected. Run
+      on a Pico without a sensor (2026-12-30): the UART is clean at 115200 baud and
+      the missing sensor is reported (see #1); not yet run with a sensor. No UF2 (no
+      Alire tool, none installed).
 - [x] `spike2_avr`: already a real build; both bus variants are in `make cross`
       (SPI 6956 B text / 148 B data, I2C 7270 B / 144 B data; `readelf`: Atmel AVR,
       `avr:5`). Compiled and linked with `-mmcu=atmega328p` from avrada_rts's
@@ -1140,7 +1151,8 @@ endless main loop.
       driver computes on the host. `make sim-avr` (simavr 1.7 via
       `sim/avr/shell.nix` locally; the same v1.7 built from source in CI, since Ubuntu only packages 1.6, whose TWI model breaks the I2C cases): SPI and I2C with the
       good sensor -> `PASS` with three 25.08 degC events; with chip id 0x58 ->
-      `FAIL INIT-WRONG_CHIP_ID`. `make sim-avr-diag` relaxes the model on purpose
+      `FAIL INIT-WRONG_CHIP_ID`; I2C without a sensor -> `FAIL INIT-BUS_FAULT`, and the
+      bus must be free. `make sim-avr-diag` relaxes the model on purpose
       and is diagnostic only. The simulation found two HAL bugs that would hang on
       silicon too, both fixed: the SPI vector clears SPIF, so `Can_Pop` never held
       inside the ISR (`ATmega328P.SPI.Mark_Transfer_Complete`, called by the ISR

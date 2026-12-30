@@ -86,6 +86,7 @@ is
    end Disable;
 
    procedure Set_Target (Address : Machine.I2C.Address_7_Bit) is
+      Dummy : Unsigned_32;
    begin
       --  IC_TAR is only writable while the controller is disabled (the
       --  RP2040 build of DW_apb_i2c has no dynamic TAR update); written
@@ -95,6 +96,9 @@ is
       IC_TAR    := Route (Address);
       IC_ENABLE := IC_ENABLE_ENABLE;
       Last_Dir  := None;
+      --  An abort that nobody has seen, as the transaction before was given
+      --  up after a timeout, is not the fault of this one.
+      Dummy     := IC_CLR_TX_ABRT;
    end Set_Target;
 
    --  A pending, unread abort blocks further FIFO use until cleared
@@ -179,8 +183,10 @@ is
 
    function Can_Pop return Boolean is
       Status_Now : constant Unsigned_32 := IC_STATUS;
+      Raw_Intr   : constant Unsigned_32 := IC_RAW_INTR_STAT;
    begin
-      return (Status_Now and STATUS_RFNE) /= 0;
+      return (Status_Now and STATUS_RFNE) /= 0
+        or else (Raw_Intr and RAW_INTR_TX_ABRT) /= 0;
    end Can_Pop;
 
    procedure Pop (Data : out Machine.Byte; Status : in out Machine.I2C.Bus_Status)
@@ -199,5 +205,20 @@ is
       Cmd  := IC_DATA_CMD;
       Data := Machine.Byte (Cmd and 16#FF#);
    end Pop;
+
+   function Can_Finish return Boolean is
+      Status_Now : constant Unsigned_32 := IC_STATUS;
+   begin
+      return (Status_Now and (STATUS_TFE or STATUS_MST_ACTIVITY)) = STATUS_TFE;
+   end Can_Finish;
+
+   procedure Finish (Status : in out Machine.I2C.Bus_Status) is
+      Aborted : Boolean;                      --  Status says it, too
+   begin
+      if Status /= Ok then
+         return;                              --  chained: skip if pending
+      end if;
+      Check_Abort (Status, Aborted);
+   end Finish;
 
 end RP2040.I2C0;

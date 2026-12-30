@@ -24,6 +24,31 @@ is
       return Clock.Ticks'Mod (N);
    end Ticks_For_Ms;
 
+   --  Wait for the end of the transaction and take its result. Pushed bytes
+   --  are still on their way after the last push, and so is the STOP after an
+   --  error, which is in B then.
+   procedure Conclude (Start, Limit : Clock.Ticks;
+                       B            : Bus_Status;
+                       Status       : out Machine.I2C.Transaction_Status)
+   is
+      Result         : Bus_Status := B;
+      Now            : Clock.Ticks;
+      Can_Finish_Now : Boolean;
+   begin
+      loop
+         Can_Finish_Now := Port.Can_Finish;
+         exit when Can_Finish_Now;
+         Now := Clock.Now;
+         if Now - Start >= Limit then
+            Status := (if B = Machine.I2C.Ok then Timed_Out
+                       else To_Transaction (B));
+            return;
+         end if;
+      end loop;
+      Port.Finish (Result);
+      Status := To_Transaction (Result);
+   end Conclude;
+
    procedure Write (Address    : Machine.I2C.Address_7_Bit;
                     Data       : Byte_Array;
                     Timeout_Ms : Natural;
@@ -56,11 +81,9 @@ is
             end if;
          end loop;
          Port.Push_Write (Data (I), Stop => I = Data'Last, Status => B);
-         if B /= Machine.I2C.Ok then
-            Status := To_Transaction (B);
-            return;
-         end if;
+         exit when B /= Machine.I2C.Ok;
       end loop;
+      Conclude (Start, Limit, B, Status);
    end Write;
 
    procedure Write_Read (Address    : Machine.I2C.Address_7_Bit;
@@ -95,7 +118,8 @@ is
       end if;
       Port.Set_Target (Address);
 
-      --  Command phase (no STOP: the read phase issues a repeated start).
+      --  Command phase (no STOP: the read phase issues a repeated start,
+      --  unless there is nothing to read).
       for I in Command'Range loop
          loop
             Can_Push_Now := Port.Can_Push;
@@ -103,9 +127,12 @@ is
             Expired_Now := Expired;
             if Expired_Now then Status := Timed_Out; return; end if;
          end loop;
-         Port.Push_Write (Command (I), Stop => False, Status => B);
+         Port.Push_Write
+           (Command (I),
+            Stop   => Total = 0 and then I = Command'Last,
+            Status => B);
          if B /= Machine.I2C.Ok then
-            Status := To_Transaction (B); return;
+            Conclude (Start, Limit, B, Status); return;
          end if;
       end loop;
 
@@ -116,7 +143,7 @@ is
             Pushed := Pushed + 1;
             Port.Push_Read_Request (Stop => Pushed = Total, Status => B);
             if B /= Machine.I2C.Ok then
-               Status := To_Transaction (B); return;
+               Conclude (Start, Limit, B, Status); return;
             end if;
          end if;
          Can_Pop_Now := Port.Can_Pop;
@@ -124,7 +151,7 @@ is
             Got := Got + 1;
             Port.Pop (Response (Response'First + Got - 1), B);
             if B /= Machine.I2C.Ok then
-               Status := To_Transaction (B); return;
+               Conclude (Start, Limit, B, Status); return;
             end if;
          else
             Expired_Now := Expired;
@@ -134,6 +161,7 @@ is
             end if;
          end if;
       end loop;
+      Conclude (Start, Limit, B, Status);
    end Write_Read;
 
 end Machine.Blocking.I2C;

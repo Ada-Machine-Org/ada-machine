@@ -81,12 +81,15 @@ is
    RAW_INTR_STOP_DET : constant := 2#1# * 2**9;
 
    --  IC_STATUS (0x70) -- bit1 TFNF (TX FIFO not full, i.e. Can_Push),
-   --  bit3 RFNE (RX FIFO not empty, i.e. Can_Pop).
+   --  bit2 TFE (TX FIFO empty), bit3 RFNE (RX FIFO not empty), bit5
+   --  MST_ACTIVITY (the master is not idle; its STOP is part of that).
    IC_STATUS : Unsigned_32
      with Volatile, Async_Writers, Effective_Writes => False,
           Address => Base + 16#70#;
-   STATUS_TFNF : constant := 2#1# * 2**1;
-   STATUS_RFNE : constant := 2#1# * 2**3;
+   STATUS_TFNF         : constant := 2#1# * 2**1;
+   STATUS_TFE          : constant := 2#1# * 2**2;
+   STATUS_RFNE         : constant := 2#1# * 2**3;
+   STATUS_MST_ACTIVITY : constant := 2#1# * 2**5;
 
    --  IC_TX_ABRT_SOURCE (0x80) -- latched abort reason, read-only until
    --  IC_CLR_TX_ABRT is read. Only the bits the L2 body maps are named.

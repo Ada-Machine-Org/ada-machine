@@ -58,6 +58,25 @@ is
       return Sr_Raw and TWSR_STATUS_MASK;
    end Status_Code;
 
+   --  End a transaction that has failed, so that the bus is free for others
+   --  (ARCHITECTURE.md 7.1, rule 2).
+   procedure Give_Up
+     with Global => (Output => (TWCR, Addressed_Dir))
+   is
+   begin
+      TWCR          := TWCR_TWINT or TWCR_TWSTO or TWCR_TWEN;
+      Addressed_Dir := None;
+   end Give_Up;
+
+   --  The same after another master has won: the bus is not ours to stop.
+   procedure Let_Go
+     with Global => (Output => (TWCR, Addressed_Dir))
+   is
+   begin
+      TWCR          := TWCR_TWINT or TWCR_TWEN;
+      Addressed_Dir := None;
+   end Let_Go;
+
    procedure Enable (Cfg : Config := (others => <>)) is
       --  Long_Integer throughout: F_CPU (16_000_000) alone overflows
       --  AVR's 16-bit Integer, and the division must happen before the
@@ -120,8 +139,8 @@ is
          --  action).
          Sr_Now := Status_Code;
          if Sr_Now /= TW_MT_DATA_ACK then
-            Status        := Nack_Data;
-            Addressed_Dir := None;             --  transaction aborted
+            Status := Nack_Data;
+            Give_Up;
             return;
          end if;
       else
@@ -131,8 +150,8 @@ is
          Await_TWINT;
          Sr_Now := Status_Code;
          if Sr_Now /= TW_START and then Sr_Now /= TW_REP_START then
-            Status        := Bus_Error;
-            Addressed_Dir := None;
+            Status := Bus_Error;
+            Give_Up;
             return;
          end if;
 
@@ -142,12 +161,12 @@ is
          Await_TWINT;
          Sr_Now := Status_Code;
          if Sr_Now = TW_MT_SLA_NACK then
-            Status        := Nack_Address;
-            Addressed_Dir := None;
+            Status := Nack_Address;
+            Give_Up;
             return;
          elsif Sr_Now /= TW_MT_SLA_ACK then
-            Status        := Arbitration_Lost;
-            Addressed_Dir := None;
+            Status := Arbitration_Lost;
+            Let_Go;
             return;
          end if;
          Addressed_Dir := Write;
@@ -190,8 +209,8 @@ is
          Await_TWINT;
          Sr_Now := Status_Code;
          if Sr_Now /= TW_START and then Sr_Now /= TW_REP_START then
-            Status        := Bus_Error;
-            Addressed_Dir := None;
+            Status := Bus_Error;
+            Give_Up;
             return;
          end if;
 
@@ -201,12 +220,12 @@ is
          Await_TWINT;
          Sr_Now := Status_Code;
          if Sr_Now = TW_MR_SLA_NACK then
-            Status        := Nack_Address;
-            Addressed_Dir := None;
+            Status := Nack_Address;
+            Give_Up;
             return;
          elsif Sr_Now /= TW_MR_SLA_ACK then
-            Status        := Arbitration_Lost;
-            Addressed_Dir := None;
+            Status := Arbitration_Lost;
+            Let_Go;
             return;
          end if;
          Addressed_Dir := Read;
@@ -248,8 +267,8 @@ is
       Dr_Now := TWDR;
       Read_Pending := False;
       if Sr_Now /= TW_MR_DATA_ACK and then Sr_Now /= TW_MR_DATA_NACK then
-         Status        := Bus_Error;
-         Addressed_Dir := None;
+         Status := Bus_Error;
+         Give_Up;
          return;
       end if;
       Data := Machine.Byte (Dr_Now);
@@ -258,5 +277,15 @@ is
          Addressed_Dir := None;
       end if;
    end Pop;
+
+   function Can_Finish return Boolean is
+      Cr_Now : constant Unsigned_8 := TWCR;
+      Ad_Now : constant Direction := Addressed_Dir;
+   begin
+      --  The hardware clears TWSTO when the STOP is out.
+      return Ad_Now = None and then (Cr_Now and TWCR_TWSTO) = 0;
+   end Can_Finish;
+
+   procedure Finish (Status : in out Machine.I2C.Bus_Status) is null;
 
 end ATmega328P.I2C;

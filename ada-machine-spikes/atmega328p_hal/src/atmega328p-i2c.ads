@@ -86,4 +86,17 @@ is
                      Input  => ATmega328P_PAC.TWI.TWSR),
           Post   => (if Status'Old /= Machine.I2C.Ok
                      then Status = Status'Old and Data = 0);
+
+   --  No transaction is open and the STOP is out. An error ends a
+   --  transaction with a STOP as well.
+   function  Can_Finish return Boolean
+     with Inline_Always, Volatile_Function,
+          Global => (Input => (ATmega328P_PAC.TWI.TWCR, State));
+
+   --  Nothing is left to report: the last Push_Write waits for the
+   --  acknowledgement of its byte, and Pop sees the state of each byte read.
+   procedure Finish (Status : in out Machine.I2C.Bus_Status)
+     with Inline_Always,
+          Global => null,
+          Post   => Status = Status'Old;
 end ATmega328P.I2C;

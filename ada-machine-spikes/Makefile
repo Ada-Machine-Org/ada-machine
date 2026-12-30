@@ -105,7 +105,7 @@
 #
 # Simulators (TODO.md #15 Step 3): `make sim-avr` runs spike2_avr's test-mode
 # ELFs (SPI and I2C, built by cross-test-avr) in simavr against a simulated
-# BME280 -- good and wrong-chip-id sensor, four cases -- via sim/avr/. It
+# BME280 -- good and wrong-chip-id sensor, and no sensor on I2C, five cases -- via sim/avr/. It
 # needs simavr 1.7 (+ headers, libelf): `nix-shell` in sim/avr/, or a source
 # build as in CI (Ubuntu's 1.6 package breaks the I2C cases). `make sim-avr-diag` is the same with two model
 # behaviours relaxed (diagnostic, see sim/avr/Makefile).
@@ -129,7 +129,7 @@
 #   make cross       cross-build every board crate, spike2_avr, spike5_rx_f801
 #   make cross-gcc   the same with GCC instead of GNAT-LLVM, without spike 5
 #   make cross-test  cross-build the test-mode variants (see above)
-#   make sim-avr     run spike2_avr's test-mode ELFs in simavr (4 cases)
+#   make sim-avr     run spike2_avr's test-mode ELFs in simavr (5 cases)
 #   make sim-rx      run spike5_rx_f801's firmware in simavr
 #   make sim-rp2040  run spike1_pico's test-mode ELF in Wokwi (2 cases, token)
 #   make cross-esp32c3       build spike3_esp's ESP-IDF image (needs IDF 6.x)

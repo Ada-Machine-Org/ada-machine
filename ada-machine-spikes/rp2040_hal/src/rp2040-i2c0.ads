@@ -55,7 +55,8 @@ is
    --  Writes IC_ENABLE too: DW_apb_i2c only accepts IC_TAR while the
    --  controller is disabled, so Set_Target disables, writes, re-enables.
    procedure Set_Target (Address : Machine.I2C.Address_7_Bit)
-     with Global => (Output => (RP2040_PAC.I2C0.IC_TAR,
+     with Global => (Input  => RP2040_PAC.I2C0.IC_CLR_TX_ABRT,
+                     Output => (RP2040_PAC.I2C0.IC_TAR,
                                 RP2040_PAC.I2C0.IC_ENABLE,
                                 State));
 
@@ -99,9 +100,12 @@ is
           Post => (if Status'Old /= Machine.I2C.Ok
                    then Status = Status'Old);
 
+   --  Also True after an abort (NACK, arbitration lost): no byte will come
+   --  then, and Pop reports the error.
    function  Can_Pop return Boolean
      with Inline_Always, Volatile_Function,
-          Global => (Input => RP2040_PAC.I2C0.IC_STATUS);
+          Global => (Input => (RP2040_PAC.I2C0.IC_STATUS,
+                               RP2040_PAC.I2C0.IC_RAW_INTR_STAT));
 
    procedure Pop (Data : out Machine.Byte; Status : in out Machine.I2C.Bus_Status)
      with Inline_Always,
@@ -111,6 +115,20 @@ is
                                 RP2040_PAC.I2C0.IC_DATA_CMD)),
           Post => (if Status'Old /= Machine.I2C.Ok
                    then Status = Status'Old and Data = 0);
+
+   --  The FIFO is empty and the master idle: its STOP is out, also the one
+   --  it sends by itself after a NACK.
+   function  Can_Finish return Boolean
+     with Inline_Always, Volatile_Function,
+          Global => (Input => RP2040_PAC.I2C0.IC_STATUS);
+
+   procedure Finish (Status : in out Machine.I2C.Bus_Status)
+     with Inline_Always,
+          Global => (Input => (RP2040_PAC.I2C0.IC_RAW_INTR_STAT,
+                               RP2040_PAC.I2C0.IC_TX_ABRT_SOURCE,
+                               RP2040_PAC.I2C0.IC_CLR_TX_ABRT)),
+          Post => (if Status'Old /= Machine.I2C.Ok
+                   then Status = Status'Old);
 
    --  Event plumbing for L3b (§6.2), unused in this blocking spike:
    --  Enable_Event / Disable_Event / Pending_Event / Clear_Event ...

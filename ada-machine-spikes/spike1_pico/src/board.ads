@@ -22,7 +22,9 @@ is
       Push_Write        => RP2040.I2C0.Push_Write,
       Push_Read_Request => RP2040.I2C0.Push_Read_Request,
       Can_Pop           => RP2040.I2C0.Can_Pop,
-      Pop               => RP2040.I2C0.Pop);
+      Pop               => RP2040.I2C0.Pop,
+      Can_Finish        => RP2040.I2C0.Can_Finish,
+      Finish            => RP2040.I2C0.Finish);
 
    package UART0_Sig is new Machine.UART.Generic_Port  --  conformance check
      (Frame       => RP2040.UART0.Frame,                --  of RP2040.UART0

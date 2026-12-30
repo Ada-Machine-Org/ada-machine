@@ -8,6 +8,8 @@
  *     --out FILE         write the raw USART0 TX bytes here
  *     --freq HZ          CPU clock (16000000, atmega328p_hal's F_CPU)
  *     --max-cycles N     simulated-cycle budget (default 10 s of CPU time)
+ *     --absent           I2C only: no device answers; the firmware must also
+ *                        end the transaction with a STOP (exit status 3)
  *     --simavr-twint     I2C only: keep simavr's own TWINT behaviour. By
  *                        default TWINT is cleared when software writes 1 to
  *                        it, as on the silicon (simavr keeps it set, which
@@ -120,6 +122,9 @@ static void twi_reply(uint8_t msg, uint8_t addr, uint8_t data)
 		      avr_twi_irq_msg(msg, addr, data));
 }
 
+static int absent;            /* no device on the bus: every address is NACKed */
+static int bus_open;          /* after a START, before the STOP */
+
 static void twi_out(avr_irq_t *irq, uint32_t value, void *param)
 {
 	avr_twi_msg_irq_t v;
@@ -130,9 +135,14 @@ static void twi_out(avr_irq_t *irq, uint32_t value, void *param)
 	if (verbose)
 		fprintf(stderr, "[twi] msg %02x addr %02x data %02x\n", msg, addr, data);
 
-	if (msg & TWI_COND_STOP)
+	if (msg & TWI_COND_STOP) {
+		bus_open = 0;
 		bme280_i2c_stop(&model);
+	}
 	if (msg & TWI_COND_START) {
+		bus_open = 1;
+		if (absent)
+			return;
 		/* addr is SLA+R/W as written to TWDR; no reply = NACK */
 		if (bme280_i2c_start(&model, addr))
 			twi_reply(TWI_COND_ACK, addr, 1);
@@ -203,7 +213,7 @@ static void no_sleep(avr_t *avr, avr_cycle_count_t how_long)
 static void usage(void)
 {
 	fprintf(stderr, "usage: avr_harness [--bus spi|i2c] [--chip-id N] [--out FILE]"
-			" [--freq HZ] [--max-cycles N] [-v] <elf>\n");
+			" [--freq HZ] [--max-cycles N] [--absent] [-v] <elf>\n");
 	exit(64);
 }
 
@@ -219,6 +229,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--out") && i + 1 < argc) out = argv[++i];
 		else if (!strcmp(argv[i], "--freq") && i + 1 < argc) freq = strtoul(argv[++i], NULL, 0);
 		else if (!strcmp(argv[i], "--max-cycles") && i + 1 < argc) max_cycles = strtoull(argv[++i], NULL, 0);
+		else if (!strcmp(argv[i], "--absent")) absent = 1;
 		else if (!strcmp(argv[i], "--simavr-twint")) twint_fix = 0;
 		else if (!strcmp(argv[i], "--diag-twint-after-stop")) twint_fix = diag_twint_after_stop = 1;
 		else if (!strcmp(argv[i], "--diag-spif-in-isr")) diag_spif_in_isr = 1;
@@ -334,6 +345,10 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	printf("VERDICT: %s\n", verdict + sizeof verdict_tag - 1);
+	if (bus_open) {
+		fprintf(stderr, "avr_harness: the firmware left the I2C bus without a STOP\n");
+		return 3;
+	}
 	if (strcmp(verdict + sizeof verdict_tag - 1, "PASS") != 0)
 		return 1;
 	/* A PASS must come with the traffic a real run implies. */
