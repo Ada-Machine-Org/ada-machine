@@ -17,7 +17,7 @@ is
    --  Configuration: deliberately RP2040-specific (D8) -- pad options, bus
    --  speed. Not part of the portable contract.
    type Config is record
-      Baud_Hz : Positive range 1 .. 1_000_000 := 100_000;
+      Baud_Hz : Machine.Hertz range 1 .. 1_000_000 := 100_000;
       --  ... pull-ups, slew, RP2040 pad controls
    end record;
 

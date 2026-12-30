@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with Ada.Real_Time;
+with Machine.Tasking.Spans;
 with Machine.SPI;
 
 use type Machine.SPI.Transaction_Status;
@@ -64,7 +65,7 @@ is
 
    procedure Exchange (TX         : Byte_Array;
                        RX         : out Byte_Array;
-                       Timeout_Ms : Natural;
+                       Timeout_Ms : Milliseconds;
                        Status     : in out Machine.SPI.Transaction_Status)
    is
       --  Ada.Real_Time.Clock is itself a volatile function (successive
@@ -84,7 +85,7 @@ is
          return;                          --  chained: skip if pending
       end if;
       Now      := Ada.Real_Time.Clock;
-      Deadline := Now + Ada.Real_Time.Milliseconds (Timeout_Ms);
+      Deadline := Now + Machine.Tasking.Spans.Span_Of_Ms (Timeout_Ms);
       Completion.Arm;
       Start_Transfer (TX, TX'Length, Status);
       if Status /= Machine.SPI.Ok then

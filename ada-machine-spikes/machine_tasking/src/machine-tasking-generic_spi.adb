@@ -63,7 +63,7 @@ is
 
    procedure Exchange (TX         : Byte_Array;
                        RX         : out Byte_Array;
-                       Timeout_Ms : Natural;
+                       Timeout_Ms : Milliseconds;
                        Status     : in out Machine.SPI.Transaction_Status)
    is
       pragma Unreferenced (Timeout_Ms);  --  see spec: not enforced here

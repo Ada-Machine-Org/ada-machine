@@ -29,7 +29,7 @@ generic
                                     --  the board's driver instance
    with package UART is new Machine.UART.Generic_Port (<>);
                                     --  the L2 port the verdict is written to
-   with procedure Delay_Ms (Ms : Natural);
+   with procedure Delay_Ms (Ms : Machine.Milliseconds);
                                     --  bounded delay, used to let the TX
                                     --  FIFO drain (no L2 "TX empty" query)
    with procedure Halt;             --  never returns (Spike_Halt.Halt)

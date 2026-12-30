@@ -22,7 +22,7 @@ is
    --  The lower bound is what the 40 MHz crystal clock can still divide
    --  down to: 40 MHz / 256 (SCLK_DIV_NUM) / 4095 (CLKDIV_INT) = 38.2 baud.
    type Config is record
-      Baud_Hz : Positive range 39 .. 3_000_000 := 115_200;
+      Baud_Hz : Machine.Hertz range 39 .. 3_000_000 := 115_200;
    end record;
 
    procedure Enable  (Cfg : Config := (others => <>))

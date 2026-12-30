@@ -8,7 +8,7 @@ generic
                                     --  blocking full-duplex exchanges
    with package CS  is new Machine.SPI.Generic_Chip_Select (<>);
                                     --  chip select, polarity set by the wiring
-   Timeout_Ms : Natural := 100;     --  per register access
+   Timeout_Ms : Milliseconds := 100;     --  per register access
    with procedure Acquire
      (Status : in out Machine.SPI.Transaction_Status) is null;
    with procedure Release is null;

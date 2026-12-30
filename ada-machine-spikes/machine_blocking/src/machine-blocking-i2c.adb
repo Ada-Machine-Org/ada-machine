@@ -15,7 +15,7 @@ is
          when Bus_Error       => Bus_Error,
          when Other_Error     => Other_Error);
 
-   function Ticks_For_Ms (Ms : Natural) return Clock.Ticks is
+   function Ticks_For_Ms (Ms : Milliseconds) return Clock.Ticks is
       TPS : constant Long_Long_Integer :=
         Long_Long_Integer (Clock.Ticks_Per_Second);
       N   : constant Long_Long_Integer :=
@@ -51,7 +51,7 @@ is
 
    procedure Write (Address    : Machine.I2C.Address_7_Bit;
                     Data       : Byte_Array;
-                    Timeout_Ms : Natural;
+                    Timeout_Ms : Milliseconds;
                     Status     : in out Machine.I2C.Transaction_Status)
    is
       Start     : constant Clock.Ticks := Clock.Now;
@@ -89,7 +89,7 @@ is
    procedure Write_Read (Address    : Machine.I2C.Address_7_Bit;
                          Command    : Byte_Array;
                          Response   : out Byte_Array;
-                         Timeout_Ms : Natural;
+                         Timeout_Ms : Milliseconds;
                          Status     : in out Machine.I2C.Transaction_Status)
    is
       Start   : constant Clock.Ticks := Clock.Now;

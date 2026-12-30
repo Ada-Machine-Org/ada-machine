@@ -151,12 +151,12 @@ is
       return Ticks'Mod (Clock);
    end Now;
 
-   procedure Delay_Us (Us : Natural) is
+   procedure Delay_Us (Us : Machine.Microseconds) is
    begin
       Advance (Microseconds (Us));
    end Delay_Us;
 
-   procedure Delay_Ms (Ms : Natural) is
+   procedure Delay_Ms (Ms : Machine.Milliseconds) is
    begin
       Advance (Microseconds (Ms) * 1_000);
    end Delay_Ms;
@@ -266,7 +266,7 @@ is
    end Transfer;
 
    procedure Exchange (TX : Byte_Array; RX : out Byte_Array;
-                       Timeout_Ms : Natural;
+                       Timeout_Ms : Machine.Milliseconds;
                        Status : in out Machine.SPI.Transaction_Status)
    is
       pragma Unreferenced (Timeout_Ms);

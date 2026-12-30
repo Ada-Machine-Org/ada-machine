@@ -29,7 +29,7 @@ is
    --  Machine.Blocking.Generic_SPI_Master.
    procedure Exchange (TX         : Byte_Array;
                        RX         : out Byte_Array;
-                       Timeout_Ms : Natural;
+                       Timeout_Ms : Machine.Milliseconds;
                        Status     : in out Machine.SPI.Transaction_Status)
      with Global => (In_Out => State);
 

@@ -5,8 +5,6 @@
 package Machine.Blocking
   with Pure, SPARK_Mode
 is
-   subtype Milliseconds is Natural;
-
    --  Default for "is the shifter idle?" formals (Machine.Blocking.
    --  Bus_Claim): a peripheral with one interface never needs to wait
    --  before it is reconfigured.

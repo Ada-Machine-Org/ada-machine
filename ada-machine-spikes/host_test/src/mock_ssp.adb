@@ -66,7 +66,7 @@ is
 
    procedure Exchange (TX         : Byte_Array;
                        RX         : out Byte_Array;
-                       Timeout_Ms : Natural;
+                       Timeout_Ms : Machine.Milliseconds;
                        Status     : in out Transaction_Status)
    is
       pragma Unreferenced (Timeout_Ms);

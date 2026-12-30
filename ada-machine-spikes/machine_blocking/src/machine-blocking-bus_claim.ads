@@ -43,7 +43,7 @@ generic
                                     --  shifter idle? Apply runs only once this
                                     --  holds: the last holder's final frame may
                                     --  still be shifting out after Release
-   Timeout_Ms : Natural := 100;     --  Acquire's wait (claim + idle);
+   Timeout_Ms : Milliseconds := 100;     --  Acquire's wait (claim + idle);
                                     --  0 = Busy at once
 package Machine.Blocking.Bus_Claim
   with SPARK_Mode

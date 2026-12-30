@@ -10,8 +10,8 @@ with Machine.Blocking.Generic_Delays;
 package Machine.Tasking.Delays
   with SPARK_Mode
 is
-   procedure Delay_Us (Us : Natural);
-   procedure Delay_Ms (Ms : Natural);
+   procedure Delay_Us (Us : Microseconds);
+   procedure Delay_Ms (Ms : Milliseconds);
 
    --  The adapter exports its own conformance (normative pattern, as in
    --  machine_blocking.Delays):

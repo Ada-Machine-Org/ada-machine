@@ -34,10 +34,10 @@ Both are the *cheap* Ada shape — a generic child of a **non-generic** parent, 
 
 So the real question is which *axis* is the parent. Ada child visibility (RM 10.1.1, 10.1.2, 8.1) flows strictly downward and asymmetrically: a child's visible part sees the parent's visible part; a child's private part and body additionally see the parent's private part; the parent never sees the child. **The parent is therefore the home of whatever its children share** — and each ordering shares a different axis's vocabulary for free:
 
-- *Exec-first:* `Machine.Blocking` (parent) offers the execution vocabulary — `Milliseconds`, deadline/timeout notions — to every blocking contract with no `with`. Peripheral types (`Machine.SPI.Transaction_Status`) arrive via an explicit `with Machine.SPI`.
+- *Exec-first:* `Machine.Blocking` (parent) offers the execution vocabulary — deadline/timeout notions — to every blocking contract with no `with`. Peripheral types (`Machine.SPI.Transaction_Status`) arrive via an explicit `with Machine.SPI`.
 - *Peripheral-first:* `Machine.SPI` (parent) offers the peripheral vocabulary — `Bus_Status`, `Transaction_Status`, `Address_7_Bit` — to every SPI contract for free (no `with`, no qualification). The execution vocabulary arrives via a `with`.
 
-A transaction signature references both, but the **status type appears in every operation** whereas the timeout is a plain `Natural`. Peripheral-first thus grants free visibility to the more-used vocabulary — a real but small ergonomic edge (and since naming a child in a `with` also makes its ancestors visible, RM 10.1.2, exec-first's extra `with Machine.SPI` costs one line, not more). Note this is *not* a repeat of the type-identity trap that killed the generic-parent ordering: because both parents here are **non-generic**, both yield exactly one `Transaction_Status` shared across all instantiations — on the single-shared-type requirement the two are equal.
+A transaction signature references both, but the **status type appears in every operation** whereas the timeout is a `Milliseconds` from the root `Machine`, visible to both orderings. Peripheral-first thus grants free visibility to the more-used vocabulary — a real but small ergonomic edge (and since naming a child in a `with` also makes its ancestors visible, RM 10.1.2, exec-first's extra `with Machine.SPI` costs one line, not more). Note this is *not* a repeat of the type-identity trap that killed the generic-parent ordering: because both parents here are **non-generic**, both yield exactly one `Transaction_Status` shared across all instantiations — on the single-shared-type requirement the two are equal.
 
 Where they diverge decisively is **alignment with the crate and runtime-gating structure**:
 
@@ -51,7 +51,7 @@ Exec-first also keeps the **L2/L3 layer visible in the parent**. The L2 data-pha
 | Criterion (RM) | Exec-first `Machine.<exec>.<generic_peripheral>` | Peripheral-first `Machine.<peripheral>.<generic_exec>` |
 |---|---|---|
 | Ada shape (RM 10.1.1) | generic child of non-generic parent | same |
-| Free-visible vocabulary (RM 10.1.1/10.1.2/8.1) | execution (`Milliseconds`, deadlines) | peripheral (`Transaction_Status`, addresses) — the more-used |
+| Free-visible vocabulary (RM 10.1.1/10.1.2/8.1) | execution (deadlines; `Milliseconds` sits in the root `Machine`) | peripheral (`Transaction_Status`, addresses) — the more-used |
 | Extra `with`/qualification | `with Machine.SPI` for status types | `with` a `Machine.Blocking`-style pkg for timeouts |
 | Single shared status type | yes (non-generic parent) | yes (non-generic parent) |
 | Crate / runtime-gating alignment (§10, §16) | one-to-one with adapter crates; tier in top-level name | peripheral node co-owned across runtime tiers |

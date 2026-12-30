@@ -13,7 +13,7 @@ is
 
    Clock, Line : Level := Low;
    Chosen      : Level := High;
-   Waited      : Natural := 0;             --  us, saturating
+   Waited      : Machine.Microseconds := 0;  --  saturating
 
    procedure Set_SCK (To : Level) is
    begin
@@ -32,13 +32,14 @@ is
 
    function Get_MISO return Level is (Line);
 
-   procedure Delay_Us (Us : Natural) is
+   procedure Delay_Us (Us : Machine.Microseconds) is
    begin
-      Waited := (if Us > Natural'Last - Waited then Natural'Last
+      Waited := (if Us > Machine.Microseconds'Last - Waited
+                 then Machine.Microseconds'Last
                  else Waited + Us);
    end Delay_Us;
 
-   procedure Delay_Ms (Ms : Natural) is
+   procedure Delay_Ms (Ms : Machine.Milliseconds) is
    begin
       for I in 1 .. Ms loop
          Delay_Us (1_000);

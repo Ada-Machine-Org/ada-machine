@@ -5,7 +5,7 @@ with Machine.SPI;
 generic
    with procedure Exchange (TX         : Byte_Array;
                             RX         : out Byte_Array;
-                            Timeout_Ms : Natural;
+                            Timeout_Ms : Milliseconds;
                             Status     : in out Machine.SPI.Transaction_Status);
                               --  full duplex; RX'Length = TX'Length
 package Machine.Blocking.Generic_SPI_Master

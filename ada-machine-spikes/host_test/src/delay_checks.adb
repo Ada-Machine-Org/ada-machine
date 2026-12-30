@@ -19,7 +19,8 @@ is
 
       --  One delay at each of the ten phases inside a tick; Want and the
       --  results in tenths of a tick (0.1 ms).
-      procedure Sweep (Name : String; Us : Natural; Want, Limit : Natural) is
+      procedure Sweep (Name : String; Us : Machine.Microseconds;
+                       Want, Limit : Natural) is
       begin
          Shortest := Natural'Last;
          Longest  := 0;

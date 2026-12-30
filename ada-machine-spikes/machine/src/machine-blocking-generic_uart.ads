@@ -4,7 +4,7 @@
 with Machine.UART;
 generic
    with procedure Put (Data       : Byte_Array;
-                       Timeout_Ms : Natural;
+                       Timeout_Ms : Milliseconds;
                        Status     : in out Machine.UART.Transaction_Status);
 package Machine.Blocking.Generic_UART
   with Pure, SPARK_Mode

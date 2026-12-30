@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with Ada.Real_Time;
+with Machine.Tasking.Spans;
 
 package body Machine.Tasking.Bus_Claim
   with SPARK_Mode
@@ -118,7 +119,7 @@ is
    end Arbiter;
 
    Poll_Period : constant Ada.Real_Time.Time_Span :=
-     Ada.Real_Time.Microseconds (Poll_Period_Us);
+     Machine.Tasking.Spans.Span_Of_Us (Poll_Period_Us);
 
    --  Sleep one poll period, but not past Deadline.
    procedure Pause (Now, Deadline : Ada.Real_Time.Time) is
@@ -166,7 +167,7 @@ is
    is
       Start    : constant Ada.Real_Time.Time := Ada.Real_Time.Clock;
       Deadline : constant Ada.Real_Time.Time :=
-        Start + Ada.Real_Time.Milliseconds (Timeout_Ms);
+        Start + Machine.Tasking.Spans.Span_Of_Ms (Timeout_Ms);
       Result   : Outcome;
       Got      : Boolean;
       Now      : Ada.Real_Time.Time;

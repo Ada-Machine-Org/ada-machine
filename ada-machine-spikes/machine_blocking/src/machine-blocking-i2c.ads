@@ -15,7 +15,7 @@ package Machine.Blocking.I2C
 is
    procedure Write (Address    : Machine.I2C.Address_7_Bit;
                     Data       : Byte_Array;
-                    Timeout_Ms : Natural;
+                    Timeout_Ms : Milliseconds;
                     Status     : in out Machine.I2C.Transaction_Status)
      with Post => (if Status'Old /= Machine.I2C.Ok
                    then Status = Status'Old);      --  §7.1 rule 1
@@ -23,7 +23,7 @@ is
    procedure Write_Read (Address    : Machine.I2C.Address_7_Bit;
                          Command    : Byte_Array;
                          Response   : out Byte_Array;
-                         Timeout_Ms : Natural;
+                         Timeout_Ms : Milliseconds;
                          Status     : in out Machine.I2C.Transaction_Status)
      with Post => (if Status'Old /= Machine.I2C.Ok
                    then Status = Status'Old

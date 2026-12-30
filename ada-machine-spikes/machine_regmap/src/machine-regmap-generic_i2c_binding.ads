@@ -7,7 +7,7 @@ generic
                                     --  blocking transactions on the device's bus
    Device_Address : Machine.I2C.Address_7_Bit;
                                     --  the chip's address on that bus
-   Timeout_Ms : Natural := 100;     --  per register access
+   Timeout_Ms : Milliseconds := 100;     --  per register access
    with procedure Acquire
      (Status : in out Machine.I2C.Transaction_Status) is null;
    with procedure Release is null;

@@ -230,7 +230,7 @@ The first spike that is a whole product's firmware and not a demonstration: an R
 **What it surfaces:**
 
 1. **The layers cost nothing where it counts, given the right compiler.** A bit passes through `CC2500`, `Generic_SPI_Master`, `Bitbang_SPI`, `Generic_Digital_Out` and `ATmega328P.Generic_Pin`, and comes out as `in`/`out` instructions in one loop. A hop takes 0.9 ms of the 1.8 ms. Compiled with GCC it takes 1.5 ms, and the telemetry reply leaves 0.9 ms late.
-2. **`Machine.Generic_Clock` cannot describe a fast clock on AVR.** `Ticks_Per_Second` is a `Positive`, and `Integer` has 16 bits there, so 2 MHz does not fit. The receiver takes its clock as three separate formals instead. The contract needs a wider type or another unit before 1.0 ([TODO.md #16](TODO.md)).
+2. **`Machine.Generic_Clock` cannot describe a fast clock on AVR.** `Ticks_Per_Second` is a `Positive`, and `Integer` has 16 bits there, so 2 MHz does not fit. The receiver takes its clock as three separate formals instead. The contract needs a wider type or another unit before 1.0 ([TODO.md #16](TODO.md)). Since then it has one: `Machine.Hertz` (TODO.md #19).
 3. **The register-map contract does not fit every register-based chip.** On the CC2500, a transaction can be a single command byte, and the meaning of an address depends on the burst bit. The driver therefore sits on the SPI contract directly.
 4. **Polling was enough.** With telemetry, hopping and eight servos the main loop has time to spare; only the servo edges need an interrupt. The driver needed no asynchronous SPI.
 5. **A second compiler and a simulator with a clock find different faults than a host test.** All host tests passed while the firmware could not bind at all: the AVR code for `X mod 5` was wrong (TODO.md #17).

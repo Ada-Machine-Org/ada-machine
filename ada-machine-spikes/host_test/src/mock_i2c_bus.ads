@@ -22,14 +22,14 @@ is
 
    procedure Write (Address    : Machine.I2C.Address_7_Bit;
                     Data       : Byte_Array;
-                    Timeout_Ms : Natural;
+                    Timeout_Ms : Machine.Milliseconds;
                     Status     : in out Machine.I2C.Transaction_Status)
      with Global => (In_Out => (State, Mock_Regmap.State));
 
    procedure Write_Read (Address    : Machine.I2C.Address_7_Bit;
                          Command    : Byte_Array;
                          Response   : out Byte_Array;
-                         Timeout_Ms : Natural;
+                         Timeout_Ms : Machine.Milliseconds;
                          Status     : in out Machine.I2C.Transaction_Status)
      with Global => (In_Out => State, Input => Mock_Regmap.State);
 

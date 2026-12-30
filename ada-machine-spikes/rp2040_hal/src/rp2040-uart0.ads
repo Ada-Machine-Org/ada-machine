@@ -18,7 +18,7 @@ is
    --  Configuration: deliberately RP2040-specific (D8). Not part of the
    --  portable contract.
    type Config is record
-      Baud_Hz : Positive range 1 .. 3_000_000 := 115_200;
+      Baud_Hz : Machine.Hertz range 1 .. 3_000_000 := 115_200;
    end record;
 
    --  The pins, chosen by the board's wiring. The chip can connect UART0 to

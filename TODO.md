@@ -1255,8 +1255,11 @@ Builds, and passes in simavr (`make sim-rx`). Open, in this order:
       simulation had to assume: how late the transmitter still hears a reply (500 us
       after the slot's start), and that a packet is heard if listening begins within its
       preamble.
-- [ ] `Machine.Generic_Clock.Ticks_Per_Second : Positive` cannot express a rate above
+- [x] `Machine.Generic_Clock.Ticks_Per_Second : Positive` cannot express a rate above
       32 767 Hz where `Integer` has 16 bits. Gates 1.0: change the type, or the unit.
+      Now `Machine.Hertz` (#19).
+- [ ] `FrSky_D8.Receiver` could take a `Machine.Generic_Clock` now instead of its three
+      formals (`Ticks`, `Ticks_Per_Ms`, `Now`).
 - [ ] A signature for non-volatile storage; `ATmega328P.EEPROM` conforms to nothing.
 - [ ] Outputs of the original firmware: CPPM on channel 4 (PB2), S-Bus (PD1), RSSI; hub
       telemetry (PD0, a serial input to pass on in the telemetry frame); A1/A2 telemetry
@@ -1310,11 +1313,22 @@ range check among ~40 accepted Bosch-arithmetic residuals.
       Checked: host_test passes (25.08 degC / 1006.53 hPa / 20.78 %RH); the range check
       is gone from spike 2's proof (SPI and I2C), no new residual; `make sim-avr` passes
       its 5 cases, which judge the verdict only, not the pressure value.
-- [ ] The contract in `machine` still uses the target's types for quantities: `Timeout_Ms
+- [x] The contract in `machine` used the target's types for quantities: `Timeout_Ms
       : Natural` (32.7 s on AVR), `Delay_Us (Us : Natural)` (32 ms on AVR),
       `Generic_Clock.Ticks_Per_Second : Positive` (no rate above 32 767 Hz, see #16),
-      `Milliseconds is Natural`. Own types (`Machine.Milliseconds`, `Microseconds`,
-      `Hertz`) change every HAL and adapter that implements them (about 80 files).
+      `Machine.Blocking.Milliseconds is Natural`. Now own types in the root `Machine`:
+      `Milliseconds`, `Microseconds` (both `0 .. 2**31 - 1`) and `Hertz`
+      (`1 .. 2**31 - 1`, moved up from `Machine.SPI`), so on 32-bit targets nothing
+      changes. Every timeout, delay and clock rate of the adapters, HALs, mocks and
+      spikes uses them; the HALs' `Baud_Hz` too. `Machine.Tasking.Spans` converts to
+      `Time_Span` through `Duration`, as `Ada.Real_Time.Milliseconds` takes an `Integer`.
+      `ATmega328P.Delays.Delay_Us` counted whole milliseconds in a `Natural`, which a
+      wider `Us` would have overflowed. Checked: `make all`,
+      `make test` (224 PASS, no FAIL), `make cross` and `make cross-test` (spike 2 SPI
+      +96 B flash, I2C +16 B), `make sim-avr` (5 cases) and `make sim-rx` pass. `make
+      gnatprove` compared with 9d3009b: no new kind of open check; the differences are
+      shifted line numbers and Bosch-arithmetic checks that time out in one run and not
+      in the other.
 - [ ] Remaining uses in portable crates: buffer lengths and indices (`Byte_Array`'s
       `Positive` index, `Last : Natural`) are bounded by memory and harmless, but still
       platform types; `cc2500`/`frsky_d8` convert through `Integer`; the spikes' mains log

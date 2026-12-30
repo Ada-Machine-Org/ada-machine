@@ -29,7 +29,6 @@ is
    type Mode_Number is range 0 .. 3;
    type Bit_Order is (MSB_First, LSB_First);
    type Frame_Format is (Motorola, TI_SSP);
-   type Hertz is range 1 .. 2 ** 31 - 1;
    type Config is record
       Mode     : Mode_Number  := 0;
       Clock_Hz : Hertz        := 1_000_000;

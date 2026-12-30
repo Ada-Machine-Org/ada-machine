@@ -14,7 +14,7 @@ is
    --  Touched only by the claim holder, so not volatile.
    Active_Config : Config := Initial_Config;
 
-   function Ticks_For_Ms (Ms : Natural) return Clock.Ticks is
+   function Ticks_For_Ms (Ms : Milliseconds) return Clock.Ticks is
       TPS : constant Long_Long_Integer :=
         Long_Long_Integer (Clock.Ticks_Per_Second);
       N   : constant Long_Long_Integer :=

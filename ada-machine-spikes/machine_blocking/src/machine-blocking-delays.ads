@@ -7,8 +7,8 @@ generic
 package Machine.Blocking.Delays
   with SPARK_Mode
 is
-   procedure Delay_Us (Us : Natural);
-   procedure Delay_Ms (Ms : Natural);
+   procedure Delay_Us (Us : Microseconds);
+   procedure Delay_Ms (Ms : Milliseconds);
 
    --  The adapter exports its own conformance (normative pattern):
    package As_Signature is new Machine.Blocking.Generic_Delays

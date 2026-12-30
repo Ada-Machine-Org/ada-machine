@@ -69,7 +69,7 @@ is
 
    procedure Write (Address    : Address_7_Bit;
                     Data       : Byte_Array;
-                    Timeout_Ms : Natural;
+                    Timeout_Ms : Machine.Milliseconds;
                     Status     : in out Transaction_Status)
    is
       pragma Unreferenced (Timeout_Ms);
@@ -93,7 +93,7 @@ is
    procedure Write_Read (Address    : Address_7_Bit;
                          Command    : Byte_Array;
                          Response   : out Byte_Array;
-                         Timeout_Ms : Natural;
+                         Timeout_Ms : Machine.Milliseconds;
                          Status     : in out Transaction_Status)
    is
       pragma Unreferenced (Timeout_Ms);

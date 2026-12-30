@@ -11,7 +11,7 @@ is
    --  is Timed_Out -- there is no Bus_Status-style mapping to do here,
    --  unlike Machine.Blocking.I2C's Write.
 
-   function Ticks_For_Ms (Ms : Natural) return Clock.Ticks is
+   function Ticks_For_Ms (Ms : Milliseconds) return Clock.Ticks is
       TPS : constant Long_Long_Integer :=
         Long_Long_Integer (Clock.Ticks_Per_Second);
       N   : constant Long_Long_Integer :=
@@ -21,7 +21,7 @@ is
    end Ticks_For_Ms;
 
    procedure Put (Data       : Byte_Array;
-                  Timeout_Ms : Natural;
+                  Timeout_Ms : Milliseconds;
                   Status     : in out Machine.UART.Transaction_Status)
    is
       Start        : constant Clock.Ticks := Clock.Now;

@@ -20,12 +20,12 @@ is
 
    --  The bus
    procedure Exchange (TX : Byte_Array; RX : out Byte_Array;
-                       Timeout_Ms : Natural;
+                       Timeout_Ms : Machine.Milliseconds;
                        Status : in out Machine.SPI.Transaction_Status);
    procedure Set_CS (To : Machine.GPIO.Level);
    function  GDO0 return Machine.GPIO.Level;
-   procedure Delay_Us (Us : Natural);
-   procedure Delay_Ms (Ms : Natural);
+   procedure Delay_Us (Us : Machine.Microseconds);
+   procedure Delay_Ms (Ms : Machine.Milliseconds);
 
    --  The chip
    procedure Power_Up (Part_Number : Byte := 16#80#);

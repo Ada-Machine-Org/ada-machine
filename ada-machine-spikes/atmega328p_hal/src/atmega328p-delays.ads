@@ -2,6 +2,7 @@
 --  atmega328p-delays.ads -- spike 2 (Appendix B): calibrated busy-wait;
 --  F_CPU is an Alire crate configuration variable, folded at compile time.
 --  Global contracts added beyond the literal excerpt (§6.6).
+with Machine;
 with ATmega328P_PAC.Sleep;
 
 package ATmega328P.Delays
@@ -9,10 +10,10 @@ package ATmega328P.Delays
 is
    --  Inline_Always: see Spin in the body (keeps the AVR-only inline
    --  assembler out of the host stand-in build, which never calls these).
-   procedure Delay_Us (Us : Natural)
+   procedure Delay_Us (Us : Machine.Microseconds)
      with Inline_Always,
           Global => null;      --  a pure busy-loop on a register counter
-   procedure Delay_Ms (Ms : Natural)
+   procedure Delay_Ms (Ms : Machine.Milliseconds)
      with Inline_Always,
           Global => null;
    procedure Sleep_Idle

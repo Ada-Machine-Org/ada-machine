@@ -60,9 +60,9 @@ generic
                                     --  shifter idle? Apply runs only then
    Ceiling : System.Any_Priority := System.Priority'Last;
                                     --  the protected object's priority, see above
-   Timeout_Ms : Natural := 100;     --  Acquire's wait (claim + idle);
+   Timeout_Ms : Milliseconds := 100;     --  Acquire's wait (claim + idle);
                                     --  0 = Busy at once, never waits
-   Poll_Period_Us : Positive := 1_000;
+   Poll_Period_Us : Microseconds := 1_000;
                                     --  how often a waiting task looks again
 package Machine.Tasking.Bus_Claim
   with SPARK_Mode

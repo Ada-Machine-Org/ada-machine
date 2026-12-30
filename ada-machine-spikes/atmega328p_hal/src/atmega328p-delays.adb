@@ -52,9 +52,12 @@ is
       end if;
    end Spin;
 
-   procedure Delay_Us (Us : Natural) is
-      Whole_Ms : Natural := Us / 1_000;
-      Rest_Us  : constant Natural := Us mod 1_000;       --  0 .. 999
+   procedure Delay_Us (Us : Machine.Microseconds) is
+      use type Machine.Microseconds;
+      --  Machine.Microseconds, not Natural: Us / 1_000 goes up to 2_147_483,
+      --  past AVR's 16-bit Natural.
+      Whole_Ms : Machine.Microseconds := Us / 1_000;
+      Rest_Us  : constant Machine.Microseconds := Us mod 1_000;  --  0 .. 999
       --  Rounded up, so the wait is never shorter than asked for; at most
       --  999 * Cycles_Per_Ms, which fits 32 bits up to about 4 GHz.
       Rest_Cycles : constant Unsigned_32 :=
@@ -68,7 +71,7 @@ is
                          / Cycles_Per_Loop));
    end Delay_Us;
 
-   procedure Delay_Ms (Ms : Natural) is
+   procedure Delay_Ms (Ms : Machine.Milliseconds) is
    begin
       for I in 1 .. Ms loop
          Spin (Loops_Per_Ms);

@@ -13,7 +13,7 @@ package Machine.Blocking.UART
   with SPARK_Mode
 is
    procedure Put (Data       : Byte_Array;
-                  Timeout_Ms : Natural;
+                  Timeout_Ms : Milliseconds;
                   Status     : in out Machine.UART.Transaction_Status)
      with Post => (if Status'Old /= Machine.UART.Ok
                    then Status = Status'Old);      --  §7.1 rule 1

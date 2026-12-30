@@ -100,7 +100,7 @@ is
    is
       procedure Exchange (TX         : Byte_Array;
                           RX         : out Byte_Array;
-                          Timeout_Ms : Natural;
+                          Timeout_Ms : Milliseconds;
                           Status     : in out Machine.SPI.Transaction_Status)
         with Post => (if Status'Old /= Machine.SPI.Ok
                       then Status = Status'Old

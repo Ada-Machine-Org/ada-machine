@@ -20,7 +20,7 @@ is
    --  Status becomes Other_Error if the two buffers differ in length.
    procedure Exchange (TX         : Byte_Array;
                        RX         : out Byte_Array;
-                       Timeout_Ms : Natural;
+                       Timeout_Ms : Milliseconds;
                        Status     : in out Machine.SPI.Transaction_Status);
 
    package As_Blocking is new Machine.Blocking.Generic_SPI_Master

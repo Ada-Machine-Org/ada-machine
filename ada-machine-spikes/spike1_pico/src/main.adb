@@ -26,7 +26,7 @@ is
    --  operators directly visible).
    use type Board.Env_Sensor.Device_Status, Board.Env_Sensor.Celsius;
 
-   procedure Blink (Times : Natural; Ms : Natural) is
+   procedure Blink (Times : Natural; Ms : Machine.Milliseconds) is
    begin
       for I in 1 .. Times loop
          RP2040.GPIO.Set_High (LED);

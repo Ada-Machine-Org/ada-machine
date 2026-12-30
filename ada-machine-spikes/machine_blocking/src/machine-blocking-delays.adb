@@ -17,7 +17,7 @@ is
      return Long_Long_Integer
    is ((Amount * TPS + Unit_Per_Second - 1) / Unit_Per_Second
        + Amount / Unit_Per_Second)
-     with Pre => Amount in 0 .. Long_Long_Integer (Natural'Last)
+     with Pre => Amount in 0 .. Long_Long_Integer (Microseconds'Last)
                  and then Unit_Per_Second in 1_000 | 1_000_000;
 
    --  Longest single wait, far below half of any Ticks modulus (>= 2**32),
@@ -59,12 +59,12 @@ is
    --  Ticks are worked out for the whole time, rounded up, so the extra
    --  tick of Wait_Ticks is added once per call rather than once per
    --  millisecond (which would double Delay_Ms on the ATmega328P).
-   procedure Delay_Us (Us : Natural) is
+   procedure Delay_Us (Us : Microseconds) is
    begin
       Wait_Total (Ticks_For (Long_Long_Integer (Us), 1_000_000));
    end Delay_Us;
 
-   procedure Delay_Ms (Ms : Natural) is
+   procedure Delay_Ms (Ms : Milliseconds) is
    begin
       Wait_Total (Ticks_For (Long_Long_Integer (Ms), 1_000));
    end Delay_Ms;
