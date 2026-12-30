@@ -1,6 +1,6 @@
 title = "Adafruit Feather nRF52840 Express"
 family = "nrf52"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 note = "For a boot loader with SoftDevice 6 (`INFO_UF2.TXT` says `s140 6…`). With SoftDevice 7, set `Flash_Offset_KB = 156` in `boards/feather_nrf52840.toml`. The red LED next to the USB socket."
 flash = '''
 Press the reset button twice, fast, so that the drive `FTHR840BOOT` appears, and copy the image there. The boot loader stays.

@@ -28,7 +28,7 @@ interrupt_levels = 7       #  three priority bits; level 0 means "never"
 [defaults]
 Main_Stack_Size = { light = 8192, light_tasking = 8192, embedded = 16384 }
 Default_Task_Stack_Size = { light_tasking = 4096, embedded = 16384 }
-Interrupt_Stack_Size = 8192          #  one level needs 512 bytes for registers
+Interrupt_Stack_Size = { light_tasking = 8192, embedded = 16384 }          #  one level needs 512 bytes for registers
 
 [variables.Device]
 type = "Enum"
@@ -115,6 +115,7 @@ unit = "K"
 [simulator]
 binary = "qemu-system-riscv64"
 pointer = 8
+icount = 0
 by = "Device"
 only = { Memory = ["lim", "envm", "ddr"] }
 
@@ -146,6 +147,7 @@ Hart = 2
 [[variants]]
 Memory = "envm_scratchpad"
 Boot_Role = "secondary"
+without = ["containers"]
 
 #  Settings that nothing implements: they must not compile
 [[refused]]

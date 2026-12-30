@@ -50,7 +50,7 @@ default = 0
 [configuration.variables.Flash_KB]
 type = "Integer"
 first = 256
-last = 32768
+last = 16384
 default = 4096
 
 #  Bytes for the stack of the main program (the environment task).

@@ -32,22 +32,39 @@ const errors = new Set();
 const notes = new Set();
 
 // --- Corrections of rp2350js 2.0.1 -----------------------------------------
-// The carry of SBC and of comparisons, and loads and stores of bytes and half
-// words with acquire or release that access a word. Each text has to be there,
-// so that another version is noticed.
-
+// - The flags of SBC and of comparisons.
+// - UMLAL and SMLAL: the sum was a floating-point number and lost bits beyond
+//   2**53. UMAAL was taken for UMLAL.
+// - Registers of the FPU: moves, loads and stores of d0 to d15, and what an
+//   interrupt saves, which was put off until its end and so got lost. No use of
+//   the FPU was noted in CONTROL, so tasks shared the registers.
+// - Loads and stores of bytes and half words with acquire or release accessed a
+//   word.
 //
 // And one of rp2040js 1.4.4: STM always writes the address back, also if the
 // register is in the list. Only LDM makes that difference.
+//
+// Each text has to be there, so that another version is noticed.
 
 const STM = ['            // Write back\n            if (!(registers & (1 << Rn))) {\n                this.registers[Rn] = address;\n            }\n        }\n        // STR (immediate)',
   '            this.registers[Rn] = address;\n        }\n        // STR (immediate)', 1];
 const M33 = [
   ['regs.C = a >>> 0 >= b >>> 0;', 'regs.C = a >>> 0 >= (b > 0xffffffff ? b : b >>> 0);', 2],
-  ['addSubFlags(core, rnVal, imm + (regs.C ? 0 : 1), false, sBit)',
-   'addSubFlags(core, rnVal, (imm >>> 0) + (regs.C ? 0 : 1), false, sBit)', 1],
+  ['addSubFlags(core, rnVal, imm + (regs.C ? 0 : 1), false, sBit)', 'sbc(core, rnVal, imm, sBit)', 1],
   ['addSubFlags(core, rnVal, shifted + (regs.C ? 0 : 1), false, setFlags)',
-   'addSubFlags(core, rnVal, (shifted >>> 0) + (regs.C ? 0 : 1), false, setFlags)', 1],
+   'sbc(core, rnVal, shifted, setFlags)', 1],
+  ['const sum = signedAcc + signedProd;\n        const u64 = sum < 0 ? sum + 0x10000000000000000 : sum;\n        regs.r[rdLo] = u64 & 0xffffffff;\n        regs.r[rdHi] = (u64 / 0x100000000) & 0xffffffff;',
+   'accumulate(regs.r, rdHi, rdLo, hi, lo);', 1],
+  ['const sum = acc + product;\n        regs.r[rdLo] = sum & 0xffffffff;\n        regs.r[rdHi] = (sum / 0x100000000) & 0xffffffff;',
+   'accumulate(regs.r, rdHi, rdLo, hi, lo);', 1],
+  ['if (op === 0b1110) {', `if (op === 0b1110 && op2 === 0b0110) {   // UMAAL
+        const [h, l] = mul64(regs.r[rn] >>> 0, regs.r[rm] >>> 0), add = regs.r[rdHi] >>> 0;
+        regs.r[rdHi] = 0;
+        accumulate(regs.r, rdHi, rdLo, h, l);
+        accumulate(regs.r, rdHi, rdLo, 0, add);
+        return 2;
+    }
+    if (op === 0b1110) {`, 1],
   ['case 0x4:\n                    case 0xc:\n                        regs.r[rt] = core.chip.readUint8',
    'case 0x4:\n                    case 0x8:\n                    case 0xc:\n                        regs.r[rt] = core.chip.readUint8', 1],
   ['case 0x5:\n                    case 0xd:\n                        regs.r[rt] = core.chip.readUint16',
@@ -57,17 +74,86 @@ const M33 = [
   ['case 0x9:\n                    core.chip.writeUint16(base',
    'case 0x9:\n                case 0xd:\n                    core.chip.writeUint16(base', 1],
 ];
+const M33_16 = [
+  ['subFlags(core, regs.r[Rdn], regs.r[Rm] + (1 - (regs.C ? 1 : 0)), !inItBlock)',
+   'sbc(core, regs.r[Rdn], regs.r[Rm], !inItBlock)', 1],
+];
+const M33_MORE = `
+function sbc(core, a, b, setFlags) {
+  const f = core.regs, borrow = f.C ? 0 : 1;
+  const wide = (a >>> 0) - (b >>> 0) - borrow, result = wide >>> 0;
+  if (setFlags) {
+    f.N = result >>> 31 !== 0;
+    f.Z = result === 0;
+    f.C = wide >= 0;
+    f.V = (a | 0) - (b | 0) - borrow !== (result | 0);
+  }
+  return result;
+}
+function accumulate(r, high, low, h, l) {
+  const sum = (r[low] >>> 0) + (l >>> 0);
+  r[low] = sum >>> 0;
+  r[high] = ((r[high] >>> 0) + (h >>> 0) + (sum > 0xffffffff ? 1 : 0)) >>> 0;
+}
+`;
+const FPU = [['function fpuExecute(core, hw0, hw1) {', 'function fpuOther(core, hw0, hw1) {', 1]];
+const FPU_MORE = `
+//  Moves, loads and stores by bits: a JavaScript number changes some NaN
+function fpuExecute(core, hw0, hw1) {
+  const wide = (hw1 & 0xf00) === 0xb00, enabled = (core.ppb().cpacr & 0xf00000) === 0xf00000;
+  if (!enabled || !(wide || (hw1 & 0xf00) === 0xa00)) return fpuOther(core, hw0, hw1);
+  core.flushLazyFp();                        // before the first use in a handler
+  if (core.ppb().fpccr & 0x80000000) core.regs.control |= 4;             // ASPEN
+  const regs = core.regs, r = regs.r, bits = new Uint32Array(regs.s.buffer);
+  const load = hw0 & 0x10, rn = hw0 & 15, rt = hw1 >>> 12;
+  const number = (v, x) => 2 * v + (wide ? 0 : x & 1);
+  if ((hw0 & 0xff00) === 0xee00 && (hw1 & 0x10) && (hw0 & 0xe0) !== 0xe0 && !wide) {
+    const n = number(rn, hw1 >>> 7);                                    // VMOV, one
+    if (load) r[rt] = bits[n]; else bits[n] = r[rt];
+    return 1;
+  }
+  if ((hw0 & 0xfe00) !== 0xec00) return fpuOther(core, hw0, hw1);
+  const before = hw0 & 0x100, up = hw0 & 0x80, back = hw0 & 0x20, size = 4 * (hw1 & 0xff);
+  if (!before && !up && !back) {
+    const n = number(hw1 & 15, hw1 >>> 5);                              // VMOV, two
+    if (load) { r[rt] = bits[n]; r[rn] = bits[n + 1]; } else { bits[n] = r[rt]; bits[n + 1] = r[rn]; }
+    return 1;
+  }
+  const single = before && !back;                                       // VLDR, VSTR
+  const base = rn === 15 ? (regs.pc & ~3) >>> 0 : rn === 13 ? regs.sp >>> 0 : r[rn];
+  const end = (up ? base + size : base - size) >>> 0;
+  const start = single || !up ? end : base, first = number(rt, hw0 >>> 6);
+  const count = single ? (wide ? 2 : 1) : wide ? size / 4 & ~1 : size / 4;
+  for (let i = 0; i < count; i++) {
+    if (load) bits[first + i] = core.chip.readUint32(start + 4 * i);
+    else core.chip.writeUint32(start + 4 * i, bits[first + i]);
+  }
+  if (back) { if (rn === 13) regs.sp = end; else r[rn] = end; }
+  return 2;
+}
+`;
+//  An interrupt saves the bits of the registers, not their values as integers
+const CORE = [
+  ['regs.s[i] >>> 0);', 'new Uint32Array(regs.s.buffer)[i]);', 2],
+  ['regs.s[i] = this.chip', 'new Uint32Array(regs.s.buffer)[i] = this.chip', 1],
+];
+const PATCHES = {
+  'rp2350js/dist/cjs/cortex-m33/core.js': [CORE, ''],
+  'rp2350js/dist/cjs/cortex-m33/execute-thumb32.js': [M33, M33_MORE],
+  'rp2350js/dist/cjs/cortex-m33/execute-thumb16.js': [M33_16, M33_MORE],
+  'rp2350js/dist/cjs/cortex-m33/execute-fpu.js': [FPU, FPU_MORE],
+  'rp2040js/dist/cjs/cortex-m0-core.js': [[STM], ''],
+};
 const load = Module._extensions['.js'];
 Module._extensions['.js'] = (module, filename) => {
-  const corrections = filename.endsWith('rp2350js/dist/cjs/cortex-m33/execute-thumb32.js') ? M33
-    : filename.endsWith('rp2040js/dist/cjs/cortex-m0-core.js') ? [STM] : undefined;
+  const [corrections, more] = PATCHES[Object.keys(PATCHES).find((x) => filename.endsWith(x))] ?? [];
   if (!corrections) return load(module, filename);
   let text = fs.readFileSync(filename, 'utf8');
   for (const [wrong, right, count] of corrections) {
     if (text.split(wrong).length !== count + 1) throw Error(`another version of ${filename}: ${wrong}`);
     text = text.split(wrong).join(right);
   }
-  module._compile(text, filename);
+  module._compile(text + more, filename);
 };
 
 // --- The chip ---------------------------------------------------------------
@@ -288,6 +374,7 @@ for (const name of ['writeUint8', 'writeUint16']) {
       if (o === 0xe010 && v & 1 && !t.enable && t.counter === 0) t.set(p.coreState[c].systickReload);
       w(m(o), v, c);
     };
+    for (const state of p.coreState) state.fpccr = 0xc0000000;   // was 0 after a reset
     for (const c of cores) {
       const g = c.regs, bank = { msp: g.msp, psp: g.psp };
       const active = () => (g.activeSpIsPsp() ? 'psp' : 'msp');
@@ -361,11 +448,27 @@ function poll() {
   }
 }
 
+//  WFI with PRIMASK set: a pending interrupt ends it, and is taken when the mask
+//  is cleared. rp2350js would sleep for ever, rp2040js takes it at once.
+for (const c of cores.filter(Boolean)) {
+  const check = c.checkForInterrupts.bind(c);
+  c.checkForInterrupts = () => {
+    if (!c.waiting || !(is2350 ? c.regs.primask : c.PM)) return check();
+    const s = is2350 ? c.ppb() : c;
+    const irq = is2350
+      ? (s.nvicPending[0] & s.nvicEnabled[0]) | (s.nvicPending[1] & s.nvicEnabled[1])
+      : c.pendingInterrupts & c.enabledInterrupts;
+    if (irq || s.pendingNMI || s.pendingSystick || s.pendingPendSV) c.waiting = false;
+    return false;
+  };
+}
+
 const finished = new RegExp(end, 'm');
 let started = 0, stopped = '';
 try {
   for (let n = 1; clock.nanos < +seconds * 1e9; n++) {
     const c = cores[0];
+    if (c.waiting && is2350) c.checkForInterrupts();
     if (c.waiting && (!cores[1] || cores[1].waiting)) {
       const next = clock.nanosToNextAlarm;
       clock.tick(next > 0 ? next : 1000);

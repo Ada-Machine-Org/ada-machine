@@ -81,6 +81,12 @@ def gpr_list(items, indent):
     return '(' + ('\n' + ' ' * (indent + 1)).join(out)
 
 
+def split_variables(sub):
+    """A directory that depends on settings: "devices/{Device}/src" -> parts,
+    every second one the name of a variable"""
+    return re.split(r'\{(\w+)\}', sub)
+
+
 class Leaf:
     def __init__(self, family, profile):
         self.fam = family
@@ -111,6 +117,8 @@ class Leaf:
                 if name in defaults and by_profile(defaults[name], self.profile) is not None:
                     v['default'] = by_profile(defaults[name], self.profile)
                 assert v['default'] is not None, (self.crate, name)
+                if 'values' in v:
+                    v['values'] = by_profile(v['values'], self.profile)
                 out.setdefault(name, v)
         return out
 
@@ -140,7 +148,7 @@ class Leaf:
             add('rts_sources', ['machine_tasking'], 'gnarl')
         if full:
             add('rts_sources', ['machine_embedded'], 'gnat')
-        n = a['bits']
+        n = a.get('sources', a['bits'])
         gnat = ['embedded', 'embedded_only', f'word{n}_embedded'] if full else ['light']
         gnat += [] if light else ['tasking']
         gnat += ['light_only'] if light else [] if full else ['light_tasking_only']
@@ -153,12 +161,18 @@ class Leaf:
             gnarl = [src.get('kernel', src['tasking'].get('kernel')),
                      'embedded' if full else 'light_tasking', 'common']
             add('rts_sources', ['gnarl/' + g for g in gnarl], 'gnarl')
-        self.dirs = [x for x in d if os.path.isdir(os.path.join(ROOT, x[0], x[1]))]
+        self.dirs = [x for x in d if os.path.isdir(self.place(x[0], x[1]))]
         missing = [x for x in d if x not in self.dirs]
         optional = {'gnat/no_fma', 'gnat/fma', 'machine_embedded'}
         for x in missing:
             assert x[1] in optional, f'{self.crate}: no directory {x[0]}/{x[1]}'
         self.builtin_set = f.get('builtins', a['builtins'])
+
+    def place(self, crate, sub):
+        """The directory in this checkout; {Variable} stands for its default. The
+        directories of all values have to hold files of the same names."""
+        sub = re.sub(r'\{(\w+)\}', lambda m: self.variables[m[1]]['default'], sub)
+        return os.path.join(ROOT, crate, sub)
 
     #  Sources: the common units of the profile (rts_sources/lists), and every
     #  file of the directories of core, support and machine
@@ -174,7 +188,7 @@ class Leaf:
         wanted = set(listed) - drop
         for crate, sub, lib in self.dirs:
             own = not (crate == 'rts_sources' and sub.startswith(('gnat/', 'gnarl/')))
-            for f in sorted(os.listdir(os.path.join(ROOT, crate, sub))):
+            for f in sorted(os.listdir(self.place(crate, sub))):
                 if not f.endswith(('.ads', '.adb', '.c', '.S', '.cpp')):
                     continue
                 if own and f not in drop:
@@ -253,7 +267,7 @@ For GNAT-LLVM. See runtimes/README.md for its use and docs/STATUS.md for what
 has been tested on a board.
 """
 version = "{COMPILER['runtime_version']}"
-licenses = "GPL-3.0-or-later WITH GCC-exception-3.1 AND Apache-2.0 WITH LLVM-exception"
+licenses = "GPL-3.0-or-later WITH GCC-exception-3.1 AND Apache-2.0 WITH LLVM-exception{f.get("licenses", "")}"
 authors = ["AdaCore", "Free Software Foundation", "Ada-Machine contributors"]
 maintainers-logins = ["thymythos"]
 tags = ["embedded", "runtime", "{f['name'].replace('_', '-')}"]
@@ -359,8 +373,7 @@ command = ["sh", "gen-ada-source-path.sh", "pre-build"]
 
 pragma Restrictions (No_Elaboration_Code);
 
-with {self.cfg};
-
+{"".join(f"with {u};" + chr(10) for u in [self.cfg] + self.fam.get("config", {}).get("with", []))}
 package Rts_Config is
    pragma Pure;
 
@@ -371,7 +384,8 @@ package Rts_Config is
             if v['type'] == 'Enum' or v['type'] == 'String':
                 continue
             kind = 'Boolean ' if v['type'] == 'Boolean' else ''
-            t += f'   {n} : constant {kind}:=\n     Cfg.{n};\n'
+            value = self.fam.get('config', {}).get('values', {}).get(n, f'Cfg.{n}')
+            t += f'   {n} : constant {kind}:=\n     {value.strip()};\n'
         have = set(self.variables)
         for n, v in COMMON['fixed'].items():
             if n not in have:
@@ -428,7 +442,7 @@ abstract project Target_Options is
    Rts_Ada_Switches := Ada_Switches & Optimize & Checks
      & ("-gnatg", "-gnatyN", "-gnatws", "-nostdinc");
    Rts_C_Switches   := C_Switches & Optimize
-     & ("-fno-builtin", "-fomit-frame-pointer", "-std=c11",
+     & ({"".join(f'"{x}", ' for x in a.get("rts_c", []))}"-fno-builtin", "-fomit-frame-pointer", "-std=c11",
         "-fvisibility=hidden", "-DVISIBILITY_HIDDEN",
         "-DIN_RTS", "-Dinhibit_libc");
    Rts_Asm_Switches := Target_C & ("-g")
@@ -467,6 +481,8 @@ abstract project Target_Options is
         mcu = f.get('mcu')
         if mcu:      # {"variable": ..., "ada": "-mcpu=", "c": "-mmcu="}
             t += f'   Mcu := {self.cfg}.{mcu["variable"]};\n\n'
+        used = {v for _, s, _ in self.dirs for v in split_variables(s)[1::2]}
+        t += ''.join(f'   {v} := {self.cfg}.{v};\n' for v in sorted(used)) + ('\n' if used else '')
         t += f'   Target_Ada :=\n     {gpr_list([triple] + ada, 5)}'
         t += f'\n     & ("{mcu["ada"]}" & Mcu);\n' if mcu else ';\n'
         t += f'   Target_C :=\n     {gpr_list([triple] + c, 5)}'
@@ -492,7 +508,10 @@ abstract project Target_Options is
         return ''.join(f'with "{c}.gpr";\n' for c in sorted(crates))
 
     def dir_expr(self, crate, sub):
-        return f'{ada_name(crate)}.Dir & "{sub}"'
+        parts = split_variables(sub)
+        parts[1::2] = [f'" & Target_Options.{v} & "' for v in parts[1::2]]
+        text = f'{ada_name(crate)}.Dir & "{"".join(parts)}"'
+        return text.removesuffix(' & ""')
 
     def source_dirs(self, lib):
         d = [f'{self.dir_expr(c, s)}' for c, s, l in self.dirs if l == lib]
@@ -507,7 +526,7 @@ abstract project Target_Options is
         dirs = ['"gnat_config"', '"src"'] + self.source_dirs('gnat')
         inc = ['"-I" & ' + self.dir_expr('rts_builtins', s) for s in self.builtin_dirs]
         inc += ['"-I" & ' + self.dir_expr(c, s) for c, s, l in self.dirs
-                if any(x.endswith(('.h', '.inc')) for x in os.listdir(f'{ROOT}/{c}/{s}'))]
+                if any(x.endswith(('.h', '.inc')) for x in os.listdir(self.place(c, s)))]
         inc += ['"-I" & ' + self.dir_expr(c, s) for c, s in f.get('include', [])]
         t = self.head() + f'''--
 --  libgnat: the units without tasking, the compiler support routines and the

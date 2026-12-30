@@ -21,6 +21,7 @@ support = "rts_support_esp32"
 
 [asm.defines]
 RTS_CPENABLE = "1"           #  floating point
+RTS_NO_LOOP_BUFFER = "1"
 
 [linker]
 script = { from = "Run_From", table = { flash = "esp32-flash.ld", ram = "esp32-ram.ld" } }

@@ -3,6 +3,7 @@ with Ada.Unchecked_Deallocation;
 with Checks;                       use Checks;
 with Heap_Users;
 with Interfaces;                   use Interfaces;
+with System.Memory;
 with System.Pool_Global;           pragma Unreferenced (System.Pool_Global);
 with System.Storage_Elements;      use System.Storage_Elements;
 
@@ -32,6 +33,39 @@ procedure Heap_Test is
       return Natural (Shift_Right (Seed, 8) mod Unsigned_32 (Limit)) + 1;
    end Random;
 
+   ------------------
+   -- Test_Aligned --
+   ------------------
+
+   procedure Test_Aligned;
+   --  What the heap gives, and a type that needs more
+
+   procedure Test_Aligned is
+      type Line is array (1 .. 32) of Unsigned_8 with Alignment => 32;
+      type Line_Access is access Line;
+      procedure Free is new Ada.Unchecked_Deallocation (Line, Line_Access);
+      Lines : array (1 .. 5) of Line_Access;
+      Block : System.Address;
+      Good  : Boolean := True;
+   begin
+      for Size in System.Memory.size_t range 1 .. 40 loop
+         Block := System.Memory.Alloc (Size);
+         Good := Good
+           and then To_Integer (Block) mod Standard'Maximum_Alignment = 0;
+         System.Memory.Free (Block);
+      end loop;
+      Check (Good, "alignment");
+      Good := True;
+      for L of Lines loop
+         L := new Line'(others => 1);
+         Good := Good and then To_Integer (L.all'Address) mod 32 = 0;
+      end loop;
+      for L of Lines loop
+         Free (L);
+      end loop;
+      Check (Good, "alignment of the type");
+   end Test_Aligned;
+
    ---------------
    -- Test_Many --
    ---------------
@@ -42,7 +76,6 @@ procedure Heap_Test is
    procedure Test_Many is
       Items   : array (1 .. 20) of Bytes_Access;
       Intact  : Boolean := True;
-      Aligned : Boolean := True;
       Which   : Positive;
    begin
       for Round in 1 .. 3_000 loop
@@ -55,16 +88,12 @@ procedure Heap_Test is
          end if;
          if Random (3) > 1 then
             Items (Which) := new Bytes'(1 .. Random (200) => Unsigned_8 (Which));
-            Aligned := Aligned
-              and then To_Integer (Items (Which).all'Address)
-                         mod Integer'Alignment = 0;
          end if;
       end loop;
       for Item of Items loop
          Free (Item);
       end loop;
       Check (Intact, "blocks keep their contents");
-      Check (Aligned, "alignment");
       Check (Items (1) = null, "access value after freeing");
    end Test_Many;
 
@@ -188,6 +217,7 @@ procedure Heap_Test is
    end Test_Pool;
 
 begin
+   Test_Aligned;
    Test_Many;
    Test_Exhausted;
    Test_Twice;

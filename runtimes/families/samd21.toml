@@ -70,6 +70,7 @@ unit = "K"
 [simulator]
 kind = "renode"
 machine = "samd21"
+memory_start = 0x2000_0000
 only = { Device = ["samd21x18"], Crystal_32K = [false] }
 
 #  What tools/test_all.py builds

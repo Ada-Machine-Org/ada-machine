@@ -31,6 +31,13 @@ package System.BB.MCU_Parameters is
    PLL_USB_Base : constant := 16#4005_8000#;
    Timer_Base   : constant := 16#400B_0000#;
 
+   Watchdog_Base : constant := 16#400D_8000#;
+   PSM_Base      : constant := 16#4001_8000#;
+
+   --  What a reset by the watchdog covers: all but the two oscillators
+
+   Watchdog_Resets : constant := 16#01FF_FFF3#;
+
    --  Offsets in the clock unit
 
    Resus_Ctrl : constant := 16#84#;

@@ -53,7 +53,7 @@ help = "Clock of the processor; 0 = 150."
 [variables.Flash_KB]
 type = "Integer"
 first = 256
-last = 32768
+last = 16384
 default = 4096
 help = "Size of the flash: 4096 on the Pico 2."
 

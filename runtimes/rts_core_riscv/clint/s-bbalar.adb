@@ -11,6 +11,7 @@ pragma Restrictions (No_Elaboration_Code);
 with Interfaces;              use Interfaces;
 with System.BB.Board_Parameters;
 with System.BB.CPU_Specific;
+with System.Faults;
 with System.Storage_Elements; use System.Storage_Elements;
 
 package body System.BB.Alarm is
@@ -61,7 +62,7 @@ package body System.BB.Alarm is
          end if;
       end loop;
 
-      raise Program_Error with "mtime does not count";
+      System.Faults.Stop_With ("fault: mtime does not count");
    end Initialize;
 
    ------------

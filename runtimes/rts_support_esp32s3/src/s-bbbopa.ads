@@ -23,6 +23,10 @@ package System.BB.Board_Parameters is
 
    RTC_CNTL_OPTIONS0 : constant := 16#6000_8000#;
 
+   Clock_Survives_Reset : constant Boolean := False;
+   RTC_CNTL_CLK_CONF    : constant := 16#6000_8074#;
+   --  Not needed here: a reset selects the crystal
+
    Interrupt_Sources : constant := 99;
    Interrupt_Map     : constant := 16#600C_2000#;
    Interrupt_Status  : constant := 16#600C_218C#;

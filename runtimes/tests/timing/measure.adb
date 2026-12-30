@@ -1,6 +1,7 @@
 with Ada.Real_Time;                use Ada.Real_Time;
 with Ada.Synchronous_Task_Control; use Ada.Synchronous_Task_Control;
 with Ada.Text_IO;
+with Interfaces;    use Interfaces;
 with Checks;
 with System;
 
@@ -51,7 +52,7 @@ package body Measure is
       --  Not Span / Nanoseconds (1): that can be less than the clock resolves
    begin
       Ada.Text_IO.Put (Name);
-      Ada.Text_IO.Put (Natural'Image (Natural (Total / Long_Long_Integer (Count))));
+      Ada.Text_IO.Put (Integer_32'Image (Integer_32 (Total / Long_Long_Integer (Count))));
       Ada.Text_IO.Put_Line (" ns");
    end Show;
 

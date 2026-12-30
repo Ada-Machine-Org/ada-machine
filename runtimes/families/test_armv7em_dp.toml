@@ -32,3 +32,16 @@ task_at_interrupt_priority = false
 [simulator]
 binary = "qemu-system-arm"
 machine = "mps2-an500"
+
+#  QEMU ignores accesses to addresses without memory on this board, so only the
+#  guard of the embedded profile shows an overflow
+[[variants]]
+profile = "light"
+without = ["overflow"]
+
+[[variants]]
+profile = "light_tasking"
+without = ["overflow"]
+
+[[variants]]
+profile = "embedded"

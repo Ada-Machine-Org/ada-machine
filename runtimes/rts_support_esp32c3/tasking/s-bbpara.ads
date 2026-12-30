@@ -67,10 +67,6 @@ package System.BB.Parameters is
    Interrupt_Stack_Size : constant := Rts_Config.Interrupt_Stack_Size;
    --  Size of each of the interrupt stacks in bytes
 
-   Interrupt_Sec_Stack_Size : constant :=
-     Rts_Config.Interrupt_Secondary_Stack_Size;
-   --  Size of the secondary stack for interrupt handlers
-
    ----------
    -- CPUS --
    ----------

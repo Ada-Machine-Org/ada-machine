@@ -38,7 +38,7 @@ esptool --chip esp32s3 write-flash 0 blinky.bin
 
 The image contains everything from address 0 on, so it replaces what was there: boot loader, partition table and program of ESP-IDF or Arduino. Writing one of those again brings them back. The ROM cannot be damaged. If esptool finds no chip, hold BOOT, press RESET, release BOOT.
 
-The header asks for the slowest way to read the flash (DIO, 40 MHz), which works with every board. `esptool write-flash --flash-mode qio --flash-freq 80m 0 blinky.bin` changes that; not every board can do it, and it was not tried.
+The header asks for the slowest way to read the flash (DIO, 40 MHz), which works with every board. Do not let esptool change it (`--flash-mode qio`, `--flash-freq 80m`): four lines need the Quad Enable bit in the flash, and 80 MHz need a higher core voltage on the ESP32. The boot loader of ESP-IDF sets both, this runtime does not.
 
 With a debug probe or the USB port of the ESP32-S3, OpenOCD of Espressif writes the same file: `program_esp blinky.bin 0x0 verify reset exit`.
 

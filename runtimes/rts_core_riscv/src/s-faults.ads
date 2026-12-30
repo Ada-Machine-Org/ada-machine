@@ -16,4 +16,9 @@ package System.Faults is
    --  the return address. The highest bit of Cause is set for an interrupt.
    --  Value is the address of a wrong access, or the wrong instruction.
 
+   procedure Stop_With (Message : String)
+     with No_Return;
+   --  Writes Message and stops as well. For the start of the kernel, when an
+   --  exception could not be raised yet: that needs a running thread.
+
 end System.Faults;

@@ -36,6 +36,8 @@ pragma Restrictions (No_Elaboration_Code);
 --  For Ravenscar/full, this restriction is required because the Initialize
 --  procedure is called by s-init before the elaboration.
 
+with Rts_Config;
+with System.BB.Threads;
 with System.Task_Primitives.Operations;
 
 package body System.Tasking is
@@ -68,6 +70,15 @@ package body System.Tasking is
    --  tasking kernel is there: by the elaboration of a unit, or by a program
    --  that has no tasking at all, for which the binder does not start it.
 
+   Interrupt_Sec_Stack : aliased SS_Stack
+     (Rts_Config.Interrupt_Secondary_Stack_Size);
+   pragma Suppress_Initialization (Interrupt_Sec_Stack);
+   --  Initialize does it: there must be no elaboration code here
+
+   Interrupt_Sec_Stack_Size : Parameters.Size_Type
+     with Import, Address => Interrupt_Sec_Stack'Address;
+   --  The discriminant, which is the first component
+
    Has_Self : Boolean := False;
    --  Whether each thread has its own secondary stack
 
@@ -83,6 +94,10 @@ package body System.Tasking is
          end if;
 
          return Env_Sec_Stack;
+      end if;
+
+      if System.BB.Threads.Thread_Self.In_Interrupt then
+         return Interrupt_Data.Sec_Stack_Ptr;
       end if;
 
       return Self.Common.Compiler_Data.Sec_Stack_Ptr;
@@ -179,6 +194,10 @@ package body System.Tasking is
       end if;
 
       Environment_Task.Common.Compiler_Data.Sec_Stack_Ptr := Env_Sec_Stack;
+      Interrupt_Data.Sec_Stack_Ptr := Interrupt_Sec_Stack'Access;
+      Interrupt_Sec_Stack_Size := Rts_Config.Interrupt_Secondary_Stack_Size;
+      SS_Init (Interrupt_Data.Sec_Stack_Ptr,
+               Rts_Config.Interrupt_Secondary_Stack_Size);
       Has_Self := True;
 
       --  No fall back handler by default

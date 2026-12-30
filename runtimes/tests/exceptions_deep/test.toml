@@ -7,7 +7,3 @@ profiles = ["embedded"]
 expect = ['^DONE']
 refuse = ['FAILED']
 timeout = 60
-
-#  test_armv8m has the same processor and kernel
-[no_simulator]
-rp2350 = "rp2350js never sets CONTROL.FPCA, so a task switch loses the registers of the FPU"

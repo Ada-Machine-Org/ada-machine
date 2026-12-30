@@ -100,6 +100,7 @@ unit = "K"
 [simulator]
 kind = "renode"
 machine = "nrf52840"
+memory_start = 0x2000_0000
 only = { Device = ["nrf52840"] }
 
 #  What tools/test_all.py builds

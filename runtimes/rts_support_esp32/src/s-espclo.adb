@@ -16,7 +16,8 @@ package body System.Esp_Clocks
   with SPARK_Mode,
        Refined_State =>
          (Hardware => (RTC_OPTIONS0, RTC_CLK_CONF, RTC_REG, CPU_PER_CONF,
-                       EFUSE_RDATA3, ANA_CONFIG, ROM_Ticks_Per_Us))
+                       SYSCLK_CONF, EFUSE_RDATA3, ANA_CONFIG,
+                       ROM_Ticks_Per_Us))
 is
    use System.Clock_Status;
 
@@ -34,9 +35,17 @@ is
        Address => To_Address (16#3FF5_A00C#);
    ANA_CONFIG   : Reg with Volatile_Full_Access, Import,
        Address => To_Address (16#6000_E044#);
+   SYSCLK_CONF  : Reg with Volatile_Full_Access, Import,
+       Address => To_Address (16#3FF6_6000#);
    ROM_Ticks_Per_Us : Reg with Volatile_Full_Access, Import,
        Address => To_Address (16#3FFE_01E0#);
    --  g_ticks_per_us_pro in esp32.rom.ld, for ets_delay_us
+
+   --  RTC_CNTL_CLK_CONF_REG: SOC_CLK_SEL, 0 is the crystal
+   Clock_Select : constant := 3 * 2 ** 27;
+
+   --  SYSCON_SYSCLK_CONF_REG: divides the crystal for the processor
+   Pre_Divider : constant := 16#3FF#;
 
    --  RTC_CNTL_OPTIONS0_REG: each bit powers something down
    PLL_Power_Down : constant := 2 ** 6 + 2 ** 8 + 2 ** 10 + 2 ** 18;
@@ -134,6 +143,23 @@ is
          Result := Reduced;
       end if;
 
+      --  A reset by software or by a watchdog leaves the clock selection as it
+      --  was: the processor may run from the PLL that is set up below. Back to
+      --  the crystal first, as rtc_clk_cpu_freq_to_xtal of ESP-IDF.
+
+      T := RTC_CLK_CONF;
+      if (T and Clock_Select) /= 0 then
+         ROM_Ticks_Per_Us := Cfg.XTAL_MHz;
+         T := SYSCLK_CONF;
+         SYSCLK_CONF := T and not Pre_Divider;
+         T := RTC_CLK_CONF;
+         RTC_CLK_CONF := T and not Clock_Select;
+         Delay_Us (20);
+         T := RTC_OPTIONS0;
+         RTC_OPTIONS0 := T or PLL_Power_Down;
+         Delay_Us (20);
+      end if;
+
       --  Power and the bus to the PLL
 
       T := ANA_CONFIG;
@@ -154,7 +180,7 @@ is
 
       CPU_PER_CONF := MHz / 80 - 1;
       T := RTC_CLK_CONF;
-      RTC_CLK_CONF := (T and not (3 * 2 ** 27)) or 2 ** 27;   --  SOC_CLK_SEL
+      RTC_CLK_CONF := (T and not Clock_Select) or 2 ** 27;   --  SOC_CLK_SEL
 
       ROM_Ticks_Per_Us := MHz;
       Delay_Us (50);

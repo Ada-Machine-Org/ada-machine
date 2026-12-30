@@ -299,6 +299,11 @@ package System.Tasking is
    end record;
    pragma Suppress_Initialization (TSD);
 
+   Interrupt_Data : aliased TSD;
+   --  The same for interrupt handlers. They must not use the data of the task
+   --  they interrupt: the idle task has no secondary stack, and that of another
+   --  task may be nearly full. Handlers that interrupt each other share it.
+
    type Common_ATCB is record
       State : Task_States;
       pragma Atomic (State);

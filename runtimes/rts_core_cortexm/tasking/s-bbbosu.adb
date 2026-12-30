@@ -312,7 +312,20 @@ package body System.BB.Board_Support is
 
       procedure Power_Down is
       begin
-         Asm ("wfi", Volatile => True);
+         --  A pending interrupt ends WFI even if it is masked. The nRF52832
+         --  needs that: its memory is not ready in the first cycles after
+         --  sleep, and an interrupt would store registers there (anomaly 220).
+         --  The other chips lose nothing but these cycles.
+
+         Asm ("cpsid i"  & ASCII.LF &
+              "dsb"      & ASCII.LF &
+              "wfi"      & ASCII.LF &
+              ".rept 12" & ASCII.LF &
+              "nop"      & ASCII.LF &
+              ".endr"    & ASCII.LF &
+              "cpsie i"  & ASCII.LF &
+              "isb",
+              Volatile => True, Clobber => "memory");
       end Power_Down;
 
       --------------------------

@@ -75,6 +75,7 @@ unit = "K"
 [simulator]
 kind = "renode"
 machine = "samd51"
+memory_start = 0x2000_0000
 only = { SYSCLK_MHz = [120], Device = ["samd51x19"] }
 
 #  What tools/test_all.py builds

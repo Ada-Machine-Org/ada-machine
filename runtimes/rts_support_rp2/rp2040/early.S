@@ -25,6 +25,13 @@ __chip_early_init:
 	str	r1, [r0]
 	ldr	r0, =0xE000E280		/* NVIC ICPR */
 	str	r1, [r0]
+
+	/* The reset of a debugger or of AIRCR stops only the processors. A DMA
+	 * channel of the program before would go on writing to the memory. All
+	 * but USB, SYSCFG, the PLLs, and pads and pins of the flash. */
+	ldr	r0, =0x4000E000		/* RESETS, set bits */
+	ldr	r1, =(0x01FFFFFF & ~((1 << 6) | (1 << 9) | (1 << 12) | (1 << 13) | (1 << 18) | (1 << 24)))
+	str	r1, [r0]
 	bx	lr
 	.size	__chip_early_init, . - __chip_early_init
 	.pool

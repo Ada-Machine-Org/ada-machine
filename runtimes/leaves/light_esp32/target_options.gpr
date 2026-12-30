@@ -46,7 +46,8 @@ abstract project Target_Options is
         "-fvisibility=hidden", "-DVISIBILITY_HIDDEN",
         "-DIN_RTS", "-Dinhibit_libc");
    Rts_Asm_Switches := Target_C & ("-g")
-     & ("-DRTS_CPENABLE=1", "-DRTS_TASKING=0", "-DRTS_UNWIND=0");
+     & ("-DRTS_CPENABLE=1", "-DRTS_NO_LOOP_BUFFER=1", "-DRTS_TASKING=0",
+        "-DRTS_UNWIND=0");
 
    package Builder is
       for Global_Compilation_Switches ("Ada")     use Ada_Switches;

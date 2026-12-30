@@ -7,16 +7,19 @@ them and what the LED has to show.
 boards/<board>.toml:
 
     title, family, profiles
-    [settings]      configuration variables of the runtime
+    [settings]      configuration variables of the runtime;
+                    [settings_<profile>]: more for one profile
     [led]           init: register writes [address, mask, value] before the
                     first use; on, off: one write each. A write changes the
                     bits of the mask only; without one, use 0xFFFFFFFF.
                     width: bits of the registers (32), turns: loops of a wait
-                    in the light runtime for 0.1 s
+                    in the light runtime for 0.1 s, or a value for each profile
     [image]         format: hex, bin or uf2; uf2_family, not for the boot ROMs
                     of Raspberry Pi; esp: chip for tools/esp_image.py, for bin;
-                    elf: nothing but the ELF file, for a debugger
+                    elf: nothing but the ELF file, for a debugger;
+                    teensy: name for tools/teensy_hex.py, for hex
     flash           text: how to write the image {image} to the board
+    tests, without  the only tests for this board, or tests that do not fit (optional)
     note            text: more about the board (optional)
 """
 import argparse
@@ -54,12 +57,17 @@ package body Board_LED is
 
    procedure Write (Where : Integer_Address; Mask, Value : Reg) is
       Item : Reg with Volatile, Import, Address => To_Address (Where);
+      Last : Reg with Volatile, Unreferenced;
    begin
       if Mask = Reg'Last then
          Item := Value;
       else
          Item := (Item and not Mask) or Value;
       end if;
+
+      --  A peripheral whose clock was just switched on is ready after this
+
+      Last := Item;
    end Write;
 
    procedure Initialize is
@@ -144,6 +152,9 @@ def make_image(elf, image, target):
         subprocess.run([sys.executable, f'{HERE}/uf2.py', elf, target], check=True, stdout=subprocess.DEVNULL)
     elif kind == 'uf2':
         open(target, 'wb').write(uf2(elf, image['uf2_family']))
+    elif 'teensy' in image:
+        subprocess.run([sys.executable, f'{HERE}/teensy_hex.py', '--board', image['teensy'], elf, target],
+                       check=True, stdout=subprocess.DEVNULL)
     else:
         subprocess.run(['llvm-objcopy', '-O', {'hex': 'ihex', 'bin': 'binary'}[kind], elf, target], check=True)
 
@@ -188,23 +199,26 @@ def main():
     tests = sorted(t for t in os.listdir(f'{ROOT}/tests') if os.path.exists(f'{ROOT}/tests/{t}/test.toml'))
     for name in boards:
         board = gen_leaves.load(f'boards/{name}.toml')
-        led = f'{rts.OUT}/board_led/{name}'
-        led_sources(name, board['led'], led)
         target = f'{args.out}/{name}'
         os.makedirs(target, exist_ok=True)
-        settings = [f'{k}={v}' for k, v in board.get('settings', {}).items()]
+        shared = [f'{k}={v}' for k, v in board.get('settings', {}).items()]
         images, used = [], {}
         for profile in board['profiles']:
             leaf = f'{profile}_{board["family"]}'
+            led = f'{rts.OUT}/board_led/{name}-{profile}'
+            led_sources(name, {**board['led'], 'turns': gen_leaves.by_profile(board['led']['turns'], profile)}, led)
+            settings = shared + [f'{k}={v}' for k, v in board.get(f'settings_{profile}', {}).items()]
             for t in tests:
                 spec = gen_leaves.load(f'tests/{t}/test.toml')
                 if profile not in spec.get('profiles', gen_leaves.PROFILES) \
                         or board['family'] in spec.get('not_for', []) \
                         or board['family'] not in spec.get('families', [board['family']]) \
+                        or t not in board.get('tests', tests) or t in board.get('without', []) \
                         or not spec.get('common', True) or not spec.get('board', True):
                     continue
-                r = subprocess.run([sys.executable, f'{HERE}/rts.py', 'build', leaf, t, *settings,
-                                    '--name', f'board-{name}-{leaf}', '--signal', f'{ROOT}/tests/signal_led',
+                more = spec.get('settings', [])
+                r = subprocess.run([sys.executable, f'{HERE}/rts.py', 'build', leaf, t, *settings, *more,
+                                    '--name', f'board-{name}-{leaf}' + ''.join('-' + m.replace('=', '_') for m in more), '--signal', f'{ROOT}/tests/signal_led',
                                     '--extra', led], capture_output=True, text=True)
                 if r.returncode:
                     sys.exit(f'{name} {leaf} {t}\n{r.stdout}{r.stderr}')
@@ -218,7 +232,7 @@ def main():
         note = board.get('note', '').strip()
         open(f'{target}/README.md', 'w').write(SHEET.format(
             title=board['title'], note=note + '\n\n' if note else '', images=', '.join(f'`{i}`' for i in images),
-            settings=', '.join(f'`{s}`' for s in settings) or 'the defaults', flash=board['flash'].strip(),
+            settings=', '.join(f'`{s}`' for s in shared) or 'the defaults', flash=board['flash'].strip(),
             rows='\n'.join(f'| `{i}` | | |' for i in images), checks='\n'.join(check_list(t, x) for t, x in sorted(used.items()))))
         print(name, len(images), 'images', flush=True)
 

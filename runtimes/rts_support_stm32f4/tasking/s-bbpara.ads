@@ -118,10 +118,6 @@ package System.BB.Parameters is
    --  an interrupt stack per interrupt priority, the entire space is used as a
    --  single stack.
 
-   Interrupt_Sec_Stack_Size : constant :=
-     Rts_Config.Interrupt_Secondary_Stack_Size;
-   --  Size of the secondary stack for interrupt handlers
-
    ----------
    -- CPUs --
    ----------

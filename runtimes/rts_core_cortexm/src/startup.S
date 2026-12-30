@@ -21,11 +21,21 @@ _start_rom:
 	cmp	r0, #0
 	beq	1f
 	blx	r0
-1:	/* A boot loader or a debugger may have left other values here */
+1:	/* A boot loader, or a debugger that starts the program again without a
+	 * reset, may have left other values here: the stack of a task, its limit,
+	 * a raised priority */
+	movs	r1, #0
+#if __ARM_ARCH > 6
+	msr	basepri, r1
+#endif
+#if defined(__ARM_ARCH_8M_MAIN__)
+	msr	psplim, r1
+	msr	msplim, r1
+#endif
+	msr	control, r1
+	isb
 	ldr	r0, =__stack_end
 #if defined(__ARM_ARCH_8M_MAIN__)
-	movs	r1, #0
-	msr	msplim, r1
 	msr	msp, r0
 	ldr	r1, =__stack_start	/* an overflow becomes a fault */
 	msr	msplim, r1
@@ -92,7 +102,14 @@ _start_rom:
 	.type	__gnat_main_done, %function
 	.thumb_func
 __gnat_main_done:
+	cpsid	i			/* see Power_Down in s-bbbosu.adb */
+	dsb
 	wfi
+	.rept	12
+	nop
+	.endr
+	cpsie	i
+	isb
 	b	__gnat_main_done
 	.size	__gnat_main_done, . - __gnat_main_done
 #endif

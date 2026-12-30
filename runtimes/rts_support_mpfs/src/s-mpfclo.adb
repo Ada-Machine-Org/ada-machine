@@ -31,9 +31,11 @@ is
       if Board.Is_PolarFire and then Board.Owns_Chip then
          Now := RTC_CLOCK_CR;
 
-         --  If it counts already, a boot loader has set the divider
+         --  After a reset it is on, with 100 as the divider. The divider may
+         --  only change while it is off.
 
-         if (Now and Enabled) = 0 then
+         if (Now and (Enabled + 16#FFF#)) /= (Divider or Enabled) then
+            RTC_CLOCK_CR := Now and not Enabled;
             RTC_CLOCK_CR := Divider;
             RTC_CLOCK_CR := Divider or Enabled;
          end if;

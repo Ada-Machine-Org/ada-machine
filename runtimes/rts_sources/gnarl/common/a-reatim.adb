@@ -102,7 +102,7 @@ is
    -- Local subprograms --
    -----------------------
 
-   function Mul_Div (V : LLI; M : Natural; D : Positive) return LLI;
+   function Mul_Div (V, M, D : LLI) return LLI;
    --  Compute V * M / D where division rounds to the nearest integer, away
    --  from zero if exactly halfway between. If the result would overflow then
    --  Constraint_Error is raised.
@@ -125,7 +125,7 @@ is
    -- Local constants --
    ---------------------
 
-   Duration_Units : constant Positive := Positive (1.0 / Duration'Small);
+   Duration_Units : constant LLI := LLI (1.0 / Duration'Small);
    --  Number of units of Duration in one second. The result is correct (not
    --  rounded) as Duration'Small is 10.0**(-9).
 
@@ -362,7 +362,7 @@ is
    -- Mul_Div --
    -------------
 
-   function Mul_Div (V : LLI; M : Natural; D : Positive) return LLI is
+   function Mul_Div (V, M, D : LLI) return LLI is
 
       --  We first multiply V * M and then divide the result by D, while
       --  avoiding overflow in intermediate calculations and detecting it in

@@ -13,6 +13,16 @@ package body Unhandled_Task is
       Ada.Text_IO.Put_Line ("task is finalized");
    end Finalize;
 
+   protected body Object is
+      procedure Handler
+        (Event : in out Ada.Real_Time.Timing_Events.Timing_Event)
+      is
+         pragma Unreferenced (Event);
+      begin
+         Ada.Text_IO.Put_Line ("an interrupt is still alive");
+      end Handler;
+   end Object;
+
    procedure Work with No_Inline;
    procedure Work is
       G : Guard;

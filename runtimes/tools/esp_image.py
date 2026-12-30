@@ -183,8 +183,10 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--chip', required=True, choices=sorted(CHIPS))
     p.add_argument('--flash-size', help='1MB, 2MB ...')
-    p.add_argument('--flash-mode', default='dio', choices=sorted(Chip.modes))
-    p.add_argument('--flash-freq', default='40m', choices=sorted(Chip.clocks))
+    p.add_argument('--flash-mode', default='dio', choices=['dio', 'dout'],
+                   help='four lines need a bit in the flash that nobody sets here')
+    p.add_argument('--flash-freq', default='40m', choices=[x for x in sorted(Chip.clocks) if x != '80m'],
+                   help='80 MHz need a higher voltage on the ESP32')
     p.add_argument('--fill', action='store_true')
     p.add_argument('elf')
     p.add_argument('image')

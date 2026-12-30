@@ -107,7 +107,7 @@ The RP2350 has more memory: `0x82000` instead of `0x42000`. Without a probe, the
 npm ci --ignore-scripts --prefix tools/rp2sim
 ```
 
-That covers start-up from the boot ROM on, the order of the clock set-up and its result, the alarm, interrupts, task switches, atomic operations and the overflow of a task's stack. The processor cores also run in QEMU, as `test_armv6m` and `test_armv8m`. rp2350js does not keep the registers of the FPU over a task switch, so `exceptions_deep` is only built for the RP2350 and runs as `test_armv8m`.
+That covers start-up from the boot ROM on, the order of the clock set-up and its result, the alarm, interrupts, task switches, atomic operations and the overflow of a task's stack. The processor cores also run in QEMU, as `test_armv6m` and `test_armv8m`. `run.cjs` corrects the arithmetic and the FPU of rp2350js, which otherwise loses registers at a task switch.
 
 Only a board can show whether the crystal starts in time, the PLLs lock, the flash can be read at the chosen speed and the voltage suffices. `tools/board.py pico pico2` makes test images that show their result on the LED.
 

@@ -27,6 +27,10 @@ package System.BB.Board_Parameters is
 
    RTC_CNTL_OPTIONS0 : constant := 16#3FF4_8000#;
 
+   Clock_Survives_Reset : constant Boolean := True;
+   RTC_CNTL_CLK_CONF    : constant := 16#3FF4_8070#;
+   --  Selects the source of the processor's clock, bits 27 and 28
+
    Interrupt_Sources : constant := 69;
    Interrupt_Map     : constant := 16#3FF0_0104#;
    --  DPORT_PRO_MAC_INTR_MAP_REG

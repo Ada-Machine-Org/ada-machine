@@ -2,6 +2,7 @@
 
 with Interfaces;                 use Interfaces;
 with System.BB.Board_Parameters; use System.BB.Board_Parameters;
+with System.BB.MCU_Parameters;
 with System.Storage_Elements;    use System.Storage_Elements;
 
 package body System.NRF52_Low_Clock
@@ -11,6 +12,8 @@ package body System.NRF52_Low_Clock
                        EVENTS_HFCLKSTARTED, EVENTS_LFCLKSTARTED, LFCLKSTAT,
                        LFCLKSRC, SYST_CSR, SYST_RVR, SYST_CVR))
 is
+   package MCU renames System.BB.MCU_Parameters;
+
    subtype Reg is Unsigned_32;
 
    TASKS_HFCLKSTART    : Reg with Volatile, Import,
@@ -51,6 +54,29 @@ is
                                 LFCLKSTAT, SYST_CSR, LFCLKSRC,
                                 TASKS_HFCLKSTART, TASKS_LFCLKSTART),
                      Output => (TASKS_LFCLKSTOP, SYST_RVR, SYST_CVR));
+
+   procedure Pause
+     with Always_Terminates,
+          Global => (In_Out => SYST_CSR, Output => (SYST_RVR, SYST_CVR));
+   --  1/3 ms
+
+   -----------
+   -- Pause --
+   -----------
+
+   procedure Pause is
+      Value : Reg;
+   begin
+      SYST_CSR := 0;
+      SYST_RVR := Main_Clock_Frequency / 3_000 - 1;
+      SYST_CVR := 0;
+      SYST_CSR := 5;
+      for Turn in 1 .. Main_Clock_Frequency / 3_000 loop
+         Value := SYST_CSR;
+         exit when (Value and 2 ** 16) /= 0;
+      end loop;
+      SYST_CSR := 0;
+   end Pause;
 
    -----------
    -- Await --
@@ -102,6 +128,13 @@ is
 
       TASKS_LFCLKSTOP := 1;
       Await (LF_Stopped, 1, OK);
+
+      --  Anomaly 132 of the nRF52832: the clock may not start again within
+      --  about 0.3 ms after it was stopped, also if a reset stopped it
+
+      if MCU.Is_832 then
+         Pause;
+      end if;
 
       if Wanted = Synthesized then
          EVENTS_HFCLKSTARTED := 0;

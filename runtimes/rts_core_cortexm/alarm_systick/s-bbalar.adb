@@ -15,6 +15,7 @@ with System.BB.CPU_Primitives;
 with System.BB.Parameters;
 with System.BB.Threads.Queues;
 with System.Interrupt_Lock;
+with System.Machine_Code;     use System.Machine_Code;
 with System.Storage_Elements; use System.Storage_Elements;
 
 package body System.BB.Alarm is
@@ -50,6 +51,10 @@ package body System.BB.Alarm is
    --  When SysTick reaches zero next; the high digits of the time
 
    Alarm_Time : Timer_Interval := Max_Alarm_Interval with Volatile;
+
+   function Is_Top_Level return Boolean;
+   --  Whether the code that was interrupted runs at Interrupt_Priority'Last.
+   --  On Armv6-M it cannot be interrupted then.
 
    procedure Sys_Tick_Handler
      with Export, Convention => Asm, External_Name => "__gnat_sys_tick_trap";
@@ -137,6 +142,23 @@ package body System.BB.Alarm is
       ICSR := ICSR_Pend_ST_Clr;
    end Clear;
 
+   ------------------
+   -- Is_Top_Level --
+   ------------------
+
+   function Is_Top_Level return Boolean is
+      Level : Unsigned_32;
+   begin
+      if Parameters.Is_ARMv6m then
+         return False;
+      end if;
+
+      Asm ("mrs %0, BASEPRI",
+           Outputs  => Unsigned_32'Asm_Output ("=r", Level),
+           Volatile => True);
+      return Level = 2 ** (8 - Parameters.NVIC_Priority_Bits);
+   end Is_Top_Level;
+
    ----------------------
    -- Sys_Tick_Handler --
    ----------------------
@@ -148,6 +170,16 @@ package body System.BB.Alarm is
       Disable_Interrupts;
 
       Now := Read_Clock;
+
+      --  SysTick has the priority of the kernel, which BASEPRI does not mask,
+      --  so that it never misses a tick. The alarm has Interrupt_Priority'Last:
+      --  while that is the current priority, for example in a protected action
+      --  of an object with this ceiling, it has to wait for the next tick.
+
+      if Is_Top_Level then
+         Enable_Interrupts (Interrupt_Priority'Last);
+         return;
+      end if;
 
       if Alarm_Time - Now > Max_Alarm_Interval or else Alarm_Time = Now then
          Alarm_Time := Now + Max_Alarm_Interval;

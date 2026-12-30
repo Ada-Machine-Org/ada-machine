@@ -28,6 +28,7 @@ interrupt_levels = 15
 [defaults]
 Main_Stack_Size = { light = 4096, light_tasking = 4096, embedded = 8192 }
 Default_Task_Stack_Size = { light_tasking = 4096, embedded = 8192 }
+Interrupt_Stack_Size = { light_tasking = 2048, embedded = 8192 }
 
 [variables.Memory]
 type = "Enum"
@@ -62,6 +63,7 @@ args = ["-drive", "file={flash},if=mtd,format=raw"]
 
 [[variants]]
 Memory = "ram"
+without = ["containers"]
 
 [[variants]]
 Memory = "flash"

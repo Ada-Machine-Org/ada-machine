@@ -61,9 +61,7 @@ unit = "M"
 [simulator]
 binary = "qemu-system-xtensa"
 machine = "sim"
-#  Time passes with the instructions, so a test gives the same result on a slow
-#  and on a fast computer
-args = ["-cpu", "lx106", "-m", "128M", "-icount", "shift=4,align=off,sleep=off", "-device", "loader,file={elf},cpu-num=0"]
+args = ["-cpu", "lx106", "-m", "128M", "-device", "loader,file={elf},cpu-num=0"]
 
 #  What tools/test_all.py builds
 [[variants]]

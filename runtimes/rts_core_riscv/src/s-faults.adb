@@ -43,4 +43,21 @@ package body System.Faults is
       System.Machine_Reset.Stop;
    end Handle;
 
+   ---------------
+   -- Stop_With --
+   ---------------
+
+   procedure Stop_With (Message : String) is
+   begin
+      if System.Console.Has_Output then
+         for C of Message loop
+            System.Console.Put (C);
+         end loop;
+
+         System.Console.Put (ASCII.LF);
+      end if;
+
+      System.Machine_Reset.Stop;
+   end Stop_With;
+
 end System.Faults;

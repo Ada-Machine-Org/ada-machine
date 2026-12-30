@@ -25,7 +25,9 @@ is
 
    --  The memory is declared in System.Console_Block; these are views of it.
    --  A debug probe may change the read position of the output and the write
-   --  position of the input at any time.
+   --  position of the input at any time. A processor of 8 bits needs two
+   --  instructions for a position, so an interrupt that uses the console could
+   --  come between them: positions are read and written under the lock.
 
    Up_Write   : Word with Volatile, Async_Readers, Async_Writers,
      Effective_Writes, Import,
@@ -88,9 +90,13 @@ is
    -----------------
 
    function Input_Ready return Boolean is
-      Write : constant Word := Down_Write;
-      Read  : constant Word := Down_Read;
+      Before      : Interrupt_Lock.Previous;
+      Write, Read : Word;
    begin
+      Interrupt_Lock.Acquire (Before);
+      Write := Down_Write;
+      Read  := Down_Read;
+      Interrupt_Lock.Release (Before);
       return Has_Input
         and then To_Offset (Write, Down_Size) /= To_Offset (Read, Down_Size);
    end Input_Ready;
@@ -125,9 +131,13 @@ is
    ---------------
 
    function Available return Natural is
-      Write : constant Word := Up_Write;
-      Read  : constant Word := Up_Read;
+      Before      : Interrupt_Lock.Previous;
+      Write, Read : Word;
    begin
+      Interrupt_Lock.Acquire (Before);
+      Write := Up_Write;
+      Read  := Up_Read;
+      Interrupt_Lock.Release (Before);
       return (if Has_Output
               then Used (To_Offset (Write, Up_Size),
                          To_Offset (Read, Up_Size), Up_Size)
@@ -139,6 +149,7 @@ is
    ----------
 
    procedure Read (Into : out Byte_Array; Last : out Integer) is
+      Before      : Interrupt_Lock.Previous;
       Stop, Start : Word;
       Position    : Offset;
       Finish      : Offset;
@@ -146,8 +157,10 @@ is
    begin
       Last := Into'First - 1;
       if Has_Output then
+         Interrupt_Lock.Acquire (Before);
          Stop     := Up_Write;
          Start    := Up_Read;
+         Interrupt_Lock.Release (Before);
          Finish   := To_Offset (Stop, Up_Size);
          Position := To_Offset (Start, Up_Size);
          while Position /= Finish and then Last < Into'Last loop
@@ -166,7 +179,9 @@ is
             Position := Next (Position, Up_Size);
          end loop;
          --  Only now may the writer use the space again
+         Interrupt_Lock.Acquire (Before);
          Up_Read := Word (Position);
+         Interrupt_Lock.Release (Before);
       end if;
    end Read;
 
@@ -175,8 +190,12 @@ is
    -------------
 
    function Dropped return Interfaces.Unsigned_32 is
-      Count : constant Word := Lost;
+      Before : Interrupt_Lock.Previous;
+      Count  : Word;
    begin
+      Interrupt_Lock.Acquire (Before);
+      Count := Lost;
+      Interrupt_Lock.Release (Before);
       return (if Has_Output then Interfaces.Unsigned_32 (Count) else 0);
    end Dropped;
 

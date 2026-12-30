@@ -68,6 +68,7 @@ Only a leaf is compiled; the others are sources. A unit is taken from the first 
 | `tools/test_all.py [FAMILY...]` | the same for all crates and tests of a family; what CI runs |
 | `tools/board.py [BOARD...]` | builds the tests as images for real boards, with the result on the LED; see [boards/](boards/) |
 | `tools/uf2.py IMAGE` | makes the file to copy to an RP2040 or RP2350 board |
+| `tools/teensy_hex.py IMAGE` | checks a program for a Teensy board and makes the file for its loader |
 | `tools/prove.py` | runs GNATprove on the units of `proof/projects.toml`; `proof/unproved.txt` lists the checks that are still open |
 | `tools/check_closure.py ADALIB` | finds units and symbols that a runtime lacks |
 | `tools/esp_image.py --chip CHIP ELF IMAGE` | makes the flash image for a chip of Espressif |

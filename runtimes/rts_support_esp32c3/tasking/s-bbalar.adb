@@ -7,6 +7,7 @@
 pragma Restrictions (No_Elaboration_Code);
 
 with Interfaces;              use Interfaces;
+with System.Faults;
 with System.Interrupt_Lock;
 with System.Storage_Elements; use System.Storage_Elements;
 
@@ -69,7 +70,7 @@ package body System.BB.Alarm is
          end if;
       end loop;
 
-      raise Program_Error with "SYSTIMER does not count";
+      System.Faults.Stop_With ("fault: SYSTIMER does not count");
    end Initialize;
 
    ------------

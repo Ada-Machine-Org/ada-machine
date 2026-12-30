@@ -31,9 +31,11 @@ package Ada.Interrupts.Names is
    UHCI1_Interrupt                : constant Interrupt_ID := 16;
    GPIO_Interrupt                 : constant Interrupt_ID := 17;
    GPIO_NMI_Interrupt             : constant Interrupt_ID := 18;
-   SPI1_Interrupt                 : constant Interrupt_ID := 19;
-   SPI2_Interrupt                 : constant Interrupt_ID := 20;
-   SPI3_Interrupt                 : constant Interrupt_ID := 21;
+   GPIO_2_Interrupt               : constant Interrupt_ID := 19;
+   GPIO_NMI_2_Interrupt           : constant Interrupt_ID := 20;
+   SPI1_Interrupt                 : constant Interrupt_ID := 21;
+   SPI2_Interrupt                 : constant Interrupt_ID := 22;
+   SPI3_Interrupt                 : constant Interrupt_ID := 23;
    LCD_CAM_Interrupt              : constant Interrupt_ID := 25;
    I2S0_Interrupt                 : constant Interrupt_ID := 26;
    I2S1_Interrupt                 : constant Interrupt_ID := 27;

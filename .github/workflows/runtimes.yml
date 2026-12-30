@@ -136,6 +136,23 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  avr_chips:
+    needs: [checks, compiler]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/gnat-llvm
+          key: gnat-llvm-${{ hashFiles('runtimes/families/compiler.toml', 'runtimes/ci/build-compiler.sh') }}
+          fail-on-cache-miss: true
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends simavr
+          ci/fetch.sh "$FSF/$GPRBUILD" "$GPRBUILD_SHA" ~/gprbuild
+          PATH=~/gnat-llvm/bin:~/gprbuild/bin:$PATH tools/avr_all.py -j 4
+
   boards:
     needs: [checks, compiler]
     runs-on: ubuntu-24.04

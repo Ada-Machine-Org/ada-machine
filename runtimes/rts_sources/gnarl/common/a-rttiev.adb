@@ -63,7 +63,20 @@ package body Ada.Real_Time.Timing_Events is
    begin
       if Handler /= null then
          RT_Event.Real_Handler := null;
-         Handler.all (RT_Event);
+
+         --  An exception of the handler has no effect (ARM D.15), as in
+         --  System.Interrupts. Without propagation there is none to handle.
+
+         pragma Warnings (Off);
+
+         begin
+            Handler.all (RT_Event);
+         exception
+            when others =>
+               null;
+         end;
+
+         pragma Warnings (On);
       end if;
    end Handler_Wrapper;
 

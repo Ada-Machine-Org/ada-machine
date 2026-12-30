@@ -18,6 +18,8 @@
 #  board shadows core shadows shared, CONTRACT.md 3.4).
 #    a plain line      a directory inside THIS crate, written relative to it
 #    @crate@/subdir    a directory inside dependency <crate>
+#  {Name} in a line is the value of that configuration variable, for sources
+#  that depend on one, such as a directory for each chip.
 #  Blank lines and lines starting with '#' are dropped. The template MUST
 #  list exactly the leaf's Source_Dirs (plus its own gnat_config/ and src/);
 #  GNAT reads this file at bind time and for subunits at compile time
@@ -60,6 +62,17 @@ told=
 while IFS= read -r line || [ -n "$line" ]; do
   case $line in
     '' | '#'*) continue ;;
+    *'{'*'}'*)
+      name=${line#*'{'}
+      name=${name%%'}'*}
+      value=$(sed -n "s/^ *$name *\\(:[^=]*\\)\\{0,1\\}:= *\"\\(.*\\)\";.*/\\2/p" gnat_config/*_config.gpr 2>/dev/null | head -n 1)
+      if [ -z "$value" ]; then
+        [ "$mode" = post-fetch ] || echo "$me: no value for $name in gnat_config/ (from '$line')" >&2
+        bad=$((bad + 1)); continue
+      fi
+      line=${line%%'{'*}$value${line#*'}'} ;;
+  esac
+  case $line in
     @*@*)
       name=${line#@}
       name=${name%%@*}
