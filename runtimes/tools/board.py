@@ -15,7 +15,7 @@ boards/<board>.toml:
                     in the light runtime for 0.1 s
     [image]         format: hex, bin or uf2; uf2_family, not for the boot ROMs
                     of Raspberry Pi; esp: chip for tools/esp_image.py, for bin;
-                    elf: nothing but the ELF file, for a debugger
+                    elf: nothing but the ELF file, for a debugger;
                     teensy: name for tools/teensy_hex.py, for hex
     flash           text: how to write the image {image} to the board
     note            text: more about the board (optional)

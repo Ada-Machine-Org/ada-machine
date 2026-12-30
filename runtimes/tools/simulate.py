@@ -32,7 +32,6 @@ and only for Renode:
     commands  for the monitor, after the image has been loaded
     final     for the monitor, at the end: command = regular expression that
               the answer has to match; {NAME} stands for the value of a setting
-    machine   can depend on a setting: { from = NAME, table = { value = ... } }
 
 There may be several, as [[simulator]]: the first that knows the chip is taken,
 or the first of the kind in the environment variable RTS_SIMULATOR.
@@ -244,10 +243,7 @@ def run_renode(elf, simulator, settings, spec, timeout):
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
-    name = simulator['machine']
-    if isinstance(name, dict):
-        name = name['table'][settings[name['from']]]
-    machine = f'{os.path.dirname(os.path.abspath(__file__))}/renode/{name}.repl'
+    machine = f'{os.path.dirname(os.path.abspath(__file__))}/renode/{simulator["machine"]}.repl'
     cmd = [os.environ.get('RTS_RENODE', 'renode'), '--plain', '--disable-gui', '--port', str(port)]
     process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                stdin=subprocess.DEVNULL)
@@ -296,7 +292,7 @@ def run_renode(elf, simulator, settings, spec, timeout):
         errors = [x.strip() for x in f if 'MODEL ERROR' in x]
     if errors:
         text += '\nFAILED\n' + '\n'.join(errors[:20]) + '\n'
-    return {'console': text.replace('\r', ''), 'simulator': f'Renode {name}'}
+    return {'console': text.replace('\r', ''), 'simulator': f'Renode {simulator["machine"]}'}
 
 
 def run_qemu(elf, simulator, settings, spec, timeout):

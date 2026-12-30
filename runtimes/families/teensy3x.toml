@@ -68,8 +68,12 @@ value = "0xF9"
 
 [simulator]
 kind = "renode"
-machine = { from = "Device", table = { teensy35 = "teensy35", teensy36 = "teensy36" } }
 models = "kinetis.cs"
+by = "Device"
+[simulator.teensy35]
+machine = "teensy35"
+[simulator.teensy36]
+machine = "teensy36"
 [simulator.final]
 "mcg Summary" = "core {CPU_MHz} MHz, .*, PLL"
 "wdog Stopped" = "True"
