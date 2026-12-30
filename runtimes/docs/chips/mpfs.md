@@ -1,6 +1,6 @@
 # PolarFire SoC and FU540
 
-`light_mpfs` and `light_tasking_mpfs` run on one U54 hart in machine mode, without an operating system. The other harts sleep, or belong to somebody else. PolarFire SoC and SiFive's FU540 have the same harts, interrupt controller (PLIC) and timer (CLINT). The kernel uses the timer of the hart; `Ada.Real_Time` counts microseconds.
+`light_mpfs`, `light_tasking_mpfs` and `embedded_mpfs` run on one U54 hart in machine mode, without an operating system. The other harts sleep, or belong to somebody else. PolarFire SoC and SiFive's FU540 have the same harts, interrupt controller (PLIC) and timer (CLINT). The kernel uses the timer of the hart; `Ada.Real_Time` counts microseconds.
 
 No board has run these runtimes yet, see [STATUS.md](../STATUS.md).
 
@@ -13,9 +13,13 @@ No board has run these runtimes yet, see [STATUS.md](../STATUS.md).
 | `ddr` | DDR, 0x80000000 | DDR | a boot loader, normally the Hart Software Services (HSS) |
 | `envm_scratchpad`, `lim_scratchpad` | eNVM or LIM | scratchpad of the L2 cache, 0x0A000000 | a boot loader that has made a scratchpad |
 
-`lim` needs nothing but a debugger and is the place to begin. DDR hangs the hart before it is trained and there is no scratchpad after reset, so these need `Boot_Role = "secondary"`; other settings do not compile.
+`lim` needs a debugger only and is the place to begin. DDR hangs the hart before it is trained and there is no scratchpad after reset, so these need `Boot_Role = "secondary"`; other settings do not compile.
 
 `Boot_Role = "primary"` means that the program owns the chip: it sets up the whole PLIC and lets `mtime` count. With `"secondary"` it touches only what belongs to its hart.
+
+**`mtime` needs the PLL of the chip.** On an Icicle Kit in boot mode 0, `mtime` stood still whatever was written to its divider (measured in July 2026 with another runtime). It counts after the HSS has run. The runtime does not set up this PLL, so a program with tasks needs the HSS, or another boot loader that does the same; without one it stops with `fault: mtime does not count`. `light` does not need it. This holds for `envm` as well.
+
+**The HSS changes the size of the LIM.** After a reset it has 1920 KB. The HSS of the Icicle Kit turns twelve ways of 128 KB into a cache and leaves 512 KB: set `Memory_KB = 512`, also for the variables of an `envm` program.
 
 `Memory_KB`, `Memory_Offset_KB` and `Code_Offset_KB` give a program a part of a memory, for example if each hart runs its own.
 
@@ -25,6 +29,7 @@ No board has run these runtimes yet, see [STATUS.md](../STATUS.md).
 [configuration.values]
 light_tasking_mpfs.Hart = 1
 light_tasking_mpfs.Memory = "lim"
+light_tasking_mpfs.Memory_KB = 512
 light_tasking_mpfs.Reference_Clock_Hz = 125_000_000
 ```
 
@@ -72,7 +77,7 @@ A fault writes one line and stops, or resets the chip with `Restart_On_Fault = t
 fault 0000000000000007 pc 0000000008002228 value 0000000007ffffc0 ra 0000000008002256
 ```
 
-The numbers are `mcause`, `mepc`, `mtval` and the return address. The stacks are at the start of the memory, so an overflow of the main stack leaves the memory and ends like this.
+The numbers are `mcause`, `mepc`, `mtval` and the return address. The stacks are at the start of the memory, so without tasking an overflow of the main stack leaves the memory and ends like this. With tasking the stack of the interrupts lies below it: an overflow is only detected after that is used up as well.
 
 ## Interrupts
 

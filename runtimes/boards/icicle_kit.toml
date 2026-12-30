@@ -3,7 +3,7 @@ family = "mpfs"
 profiles = ["light", "light_tasking", "embedded"]
 note = "LED 1. It is connected through the FPGA, so the kit needs the reference design of Microchip, with which it is delivered. The images run in the L2-LIM and are loaded with a debugger; they are gone after a reset."
 flash = '''
-Stop the boot loader first: hold it in its console, or set boot mode 0. Then start the OpenOCD of Microchip's SoftConsole (the debug probe is on the kit) and load the ELF file in GDB on the hart `u54_1`:
+The images need a kit whose boot loader, the Hart Software Services (HSS), has run: it starts the clock of `mtime`, without which only the `light` images work. Hold the HSS in its console (press a key while it counts down). In boot mode 0 nothing starts that clock, and an image with tasks stops with `fault: mtime does not count`. Then start the OpenOCD of Microchip's SoftConsole (the debug probe is on the kit) and load the ELF file in GDB on the hart `u54_1`:
 
 ```
 target extended-remote :3333
@@ -12,11 +12,12 @@ set $pc = _start
 continue
 ```
 
-If the boot loader has already run, a part of the L2-LIM may be cache. Boot mode 0 avoids that.
+The HSS of this kit makes twelve of the sixteen ways of the L2 memory a cache, so 512 KB are left for the images.
 '''
 
 [settings]
 Memory = "lim"
+Memory_KB = 512
 Hart = 1
 
 [led]

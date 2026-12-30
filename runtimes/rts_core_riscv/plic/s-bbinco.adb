@@ -14,6 +14,7 @@ pragma Restrictions (No_Elaboration_Code);
 with Interfaces;              use Interfaces;
 with System.BB.Board_Parameters;
 with System.Faults;
+with System.Machine_Code;     use System.Machine_Code;
 with System.PLIC_Map;         use System.PLIC_Map;
 with System.Storage_Elements; use System.Storage_Elements;
 
@@ -118,9 +119,17 @@ package body System.BB.Interrupt_Controller is
    ----------------------------
 
    procedure Set_Priority_Threshold (Priority : Integer) is
+      Arrived : Unsigned_32 with Unreferenced;
    begin
       Control (Context) (Threshold) :=
         To_Level (Priority, Interrupt_Priority'First);
+
+      --  The caller opens the interrupts next, with an instruction that does
+      --  not wait for a store. The PLIC has the new threshold when it answers
+      --  a read, and the fence waits for the answer.
+
+      Arrived := Control (Context) (Threshold);
+      Asm ("fence iorw, iorw", Volatile => True, Clobber => "memory");
    end Set_Priority_Threshold;
 
    ------------
