@@ -1,6 +1,6 @@
 # What has been tested
 
-*Built*: the runtime and the test programs compile and link. *Simulator*: they pass in the named simulator. *Board*: they pass on the hardware. Only the last makes a runtime ready for production; [boards/](../boards/) has the images for it. Renode and QEMU have no clock controller for these chips, so no simulator tests the clock set-up.
+*Built*: the runtime and the test programs compile and link. *Simulator*: they pass in the named simulator. *Board*: they pass on the hardware. Only the last makes a runtime ready for production; [boards/](../boards/) has the images for it. Renode and QEMU have no clock controller for these chips, so the clock set-up is tested only where the table names a model of our own.
 
 | Runtime | Built | Simulator | Board |
 |---|---|---|---|
@@ -15,6 +15,10 @@
 | `light_esp32`, `light_tasking_esp32` | yes | QEMU `esp32` of Espressif, from the ROM on | no |
 | `light_esp32s3`, `light_tasking_esp32s3` | yes | QEMU `esp32s3` of Espressif, from the ROM on | no |
 | `light_esp8266`, `light_tasking_esp8266` | yes | no; the processor part only, as `test_lx106` in QEMU `sim` | no |
+| `light_teensylc`, `light_tasking_teensylc` | yes | Renode with our clock, watchdog and timer models | no |
+| `light_teensy32`, `light_tasking_teensy32`, `embedded_teensy32` | yes | Renode with our clock, watchdog and timer models | no |
+| `light_teensy3x`, `light_tasking_teensy3x`, `embedded_teensy3x` | yes | Renode with our clock, watchdog and timer models (Teensy 3.5, 3.6) | no |
+| `light_teensy4`, `light_tasking_teensy4`, `embedded_teensy4` | yes | Renode with our clock, voltage, memory and watchdog models | no |
 
 The families `test_*` are QEMU boards for our tests of a processor core. They are not runtimes for a product.
 
