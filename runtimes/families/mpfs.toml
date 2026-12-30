@@ -147,6 +147,7 @@ Hart = 2
 [[variants]]
 Memory = "envm_scratchpad"
 Boot_Role = "secondary"
+without = ["containers"]
 
 #  Settings that nothing implements: they must not compile
 [[refused]]

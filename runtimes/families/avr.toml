@@ -238,14 +238,16 @@ pointer = 2
 data = 0x800000
 only = { Device = ["atmega168"] }
 
+#  simavr also knows the ATmega16M1, but ends with a segmentation fault, and the
+#  ATmega128RFA1 and RFR2, on which Timer1 gives no interrupt
 [[simulator]]
 kind = "simavr"
 device = "Device"
 [simulator.only]
 Device = [
   "atmega128", "atmega1280", "atmega1281", "atmega1284", "atmega1284p",
-  "atmega128rfa1", "atmega128rfr2", "atmega16", "atmega164p", "atmega168p",
-  "atmega168pa", "atmega16m1", "atmega2560", "atmega32", "atmega324p",
+  "atmega16", "atmega164p", "atmega168p",
+  "atmega168pa", "atmega2560", "atmega32", "atmega324p",
   "atmega328", "atmega328p", "atmega32u4", "atmega48", "atmega644",
   "atmega644p", "atmega8", "atmega88", "attiny13", "attiny13a", "attiny2313",
   "attiny2313a", "attiny24", "attiny25", "attiny4313", "attiny44", "attiny45",

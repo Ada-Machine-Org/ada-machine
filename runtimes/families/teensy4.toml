@@ -115,6 +115,7 @@ Device = "teensy40"
 Code_Memory = "itcm"
 CPU_MHz = 528
 OCRAM_Cached = false
+without = ["containers"]
 
 [[variants]]
 Device = "teensy_micromod"

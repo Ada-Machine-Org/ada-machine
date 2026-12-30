@@ -63,6 +63,7 @@ args = ["-drive", "file={flash},if=mtd,format=raw"]
 
 [[variants]]
 Memory = "ram"
+without = ["containers"]
 
 [[variants]]
 Memory = "flash"
