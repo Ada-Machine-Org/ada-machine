@@ -1,0 +1,5 @@
+external:LIBRARY_TYPE=default
+external:RTS_UNWIND_LIBRARY_TYPE=default
+profile:rts_unwind=RELEASE
+switches:rts_unwind=-O3,-fdata-sections,-ffunction-sections,-gnatW8,-gnatn
+version:gnat_native=16.1.0

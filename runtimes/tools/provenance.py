@@ -31,7 +31,7 @@ def files():
             if any(s in sub for s in SKIP):
                 continue
             for n in names:
-                if n.endswith(('.ads', '.adb', '.c', '.h', '.S', '.ld', '.inc')):
+                if n.endswith(('.ads', '.adb', '.c', '.h', '.S', '.ld', '.inc', '.cpp', '.hpp')):
                     yield f'{sub}/{n}'
 
 
