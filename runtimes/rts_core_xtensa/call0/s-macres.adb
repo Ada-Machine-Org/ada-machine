@@ -26,7 +26,8 @@ package body System.Machine_Reset is
    CTL_Enable       : constant := 16#01#;
    CTL_Reset_Length : constant := 16#38#;
    --  All bits set: the longest reset pulse. The response mode, bits 1 and 2,
-   --  is 0: reset without an interrupt before.
+   --  is 0: an interrupt after WDT_OP, which is masked here, and the reset
+   --  after WDT_OP_ND.
    Feed_Value       : constant := 16#73#;
 
    ----------

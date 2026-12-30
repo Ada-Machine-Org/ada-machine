@@ -129,6 +129,25 @@ jobs:
       - name: Install the emulators of RP2040 and RP2350
         if: startsWith(matrix.family, 'rp2')
         run: npm ci --ignore-scripts --prefix tools/rp2sim
+      - uses: actions/cache/restore@v4
+        id: qemu
+        if: matrix.family == 'esp8266'
+        with:
+          path: ~/qemu-esp8266
+          key: qemu-esp8266-${{ hashFiles('runtimes/ci/build-qemu.sh', 'runtimes/ci/qemu-esp8266.patch') }}
+      - name: Build QEMU with a machine for the ESP8266
+        if: matrix.family == 'esp8266' && steps.qemu.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends ninja-build flex bison pkg-config \
+            python3-venv libglib2.0-dev libpixman-1-dev libgcrypt20-dev libslirp-dev
+          ci/build-qemu.sh ~/qemu-esp8266
+      - uses: actions/cache/save@v4
+        if: matrix.family == 'esp8266' && steps.qemu.outputs.cache-hit != 'true'
+        with:
+          path: ~/qemu-esp8266
+          key: ${{ steps.qemu.outputs.cache-primary-key }}
+      - if: matrix.family == 'esp8266'
+        run: echo "RTS_QEMU=$HOME/qemu-esp8266/bin/qemu-system-xtensa" >> "$GITHUB_ENV"
       - run: tools/test_all.py ${{ matrix.family }}
       - uses: actions/upload-artifact@v4
         if: always()

@@ -14,7 +14,7 @@
 | `light_esp32c3`, `light_tasking_esp32c3`, `embedded_esp32c3` | yes | Espressif's QEMU `esp32c3`, esp-develop-9.2.2-20260417 (`ram` and `flash`); it has no PLL | no |
 | `light_esp32`, `light_tasking_esp32`, `embedded_esp32` | yes | QEMU `esp32` of Espressif, from the ROM on | no |
 | `light_esp32s3`, `light_tasking_esp32s3`, `embedded_esp32s3` | yes | QEMU `esp32s3` of Espressif, from the ROM on | no |
-| `light_esp8266`, `light_tasking_esp8266`, `embedded_esp8266` | yes, but `containers` does not fit | no; the processor part only, as `test_lx106` in QEMU `sim` | no |
+| `light_esp8266`, `light_tasking_esp8266`, `embedded_esp8266` | yes, but `containers` does not fit | QEMU with [our machine `esp8266`](chips/esp8266.md#how-it-is-tested), from the boot ROM on | no |
 | `light_teensylc`, `light_tasking_teensylc` | yes | Renode with our clock, watchdog and timer models | no |
 | `light_teensy32`, `light_tasking_teensy32`, `embedded_teensy32` | yes | Renode with our clock, watchdog and timer models | no |
 | `light_teensy3x`, `light_tasking_teensy3x`, `embedded_teensy3x` | yes | Renode with our clock, watchdog and timer models (Teensy 3.5, 3.6) | no |

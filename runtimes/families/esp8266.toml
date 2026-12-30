@@ -56,6 +56,21 @@ help = "Where the code is. With ram all of it is copied from the flash at reset;
 variable = "Flash_MB"
 unit = "M"
 
+#  A machine of our own fork of QEMU; see docs/chips/esp8266.md
+[simulator]
+binary = "qemu-system-xtensa"
+machine = "esp8266"
+flash = ["esp_image.py", "--chip", "esp8266", "--fill", "{elf}", "{flash}"]
+args = ["-drive", "file={flash},if=mtd,format=raw", "-global", "esp8266-soc.watchdog=on",
+        "-d", "unimp,guest_errors", "-trace", "esp8266_cpu_clock", "-trace", "esp8266_watchdog"]
+linger = 0.3                  #  for the watchdog, if the start code left it on
+
+#  The machine says what a board would not forgive
+[simulator.log]
+refuse = ["^esp8266: ", "^esp8266_watchdog "]
+clock = "^esp8266_cpu_clock (\\d+) Hz"
+mhz = 160                     #  if CPU_MHz is 0
+
 #  What tools/test_all.py builds
 [[variants]]
 Run_From = "flash"

@@ -327,6 +327,23 @@ def run_renode(elf, simulator, settings, spec, timeout):
     return {'console': text.replace('\r', ''), 'simulator': f'Renode {simulator["machine"]}'}
 
 
+def log_problems(log, simulator, settings):
+    """What the simulator itself says about the program. "refuse" in "log" are
+    the lines that must not be there, "clock" finds the frequency of the
+    processor, of which the last one has to be the one of the runtime."""
+    rules = simulator.get('log')
+    if not rules:
+        return []
+    with open(log, errors='replace') as f:
+        lines = f.read().splitlines()
+    problems = [x for x in lines if any(re.search(r, x) for r in rules['refuse'])]
+    clocks = [int(m[1]) for x in lines if (m := re.search(rules['clock'], x))]
+    wanted = settings['CPU_MHz'] or rules['mhz']
+    if not clocks or clocks[-1] != wanted * 1_000_000:
+        problems.append(f'the clock is {clocks[-1:]} Hz, not {wanted} MHz')
+    return list(dict.fromkeys(problems))[:20]
+
+
 def run_qemu(elf, simulator, settings, spec, timeout):
     path = tempfile.mkdtemp(prefix='rts-') + '/monitor'
     words = {'{elf}': elf, '{entry}': entry(elf), '{flash}': f'{elf[:-4]}.flash.bin'}
@@ -357,7 +374,10 @@ def run_qemu(elf, simulator, settings, spec, timeout):
             console.poll()
             text = console.text.decode('latin-1')
             if over is None and re.search(spec.get('end', r'^(DONE|FAILED)'), text, re.M):
-                over = time.time() + spec.get('linger', 0)
+                over = time.time() + spec.get('linger', simulator.get('linger', 0))
+            #  A program in a loop of faults would fill the disk
+            if os.path.getsize(log.name) > 10_000_000:
+                break
             if over is not None and time.time() >= over:
                 break
             time.sleep(0.1)
@@ -370,6 +390,9 @@ def run_qemu(elf, simulator, settings, spec, timeout):
     finally:
         process.terminate()
         process.wait()
+        log.close()
+    problems = log_problems(log.name, simulator, settings)
+    text += ''.join(f'\nFAILED simulator: {x}' for x in problems) + '\n' * bool(problems)
     return {'console': text.replace('\r', ''), 'simulator': os.path.basename(cmd[0]) + ' ' + simulator['machine']}
 
 
