@@ -15,6 +15,9 @@
 #                believes about sizes and alignments (-gnateT)
 #    link        more switches for the linker
 #    tests       label for the status table
+#    rts_c       more switches for the C files of the runtime itself
+#    sources     bits of the machines whose units fit (gnat/word32, param32),
+#                if there are none for its own size
 
 [thumbv6m]
 triple = "thumbv6m-none-eabi"
@@ -144,3 +147,21 @@ unwind = "dwarf"
 builtins = "xtensa"
 target_properties = "xtensa.atp"
 link = ["--target=avr", "-Wno-avr-rtlib-linking-quirks", "-Qunused-arguments"]
+
+#  -mcpu/-mmcu come from the variable Device (key "mcu" of the family). double
+#  has 32 bits as Long_Float has; the C files of the runtime are the routines
+#  for the 64 bits of Long_Long_Float.
+[avr]
+triple = "avr"
+ada = []
+c = []
+rts_c = ["-mdouble=64"]
+link = ["-Qunused-arguments"]   #  clang has no start files for AVR to leave out
+bits = 16
+sources = 32
+sqrt_sp = "soft"
+sqrt_dp = "soft"
+fma = "no_fma"
+unwind = "none"
+builtins = "avr"
+atomic_primitives = false

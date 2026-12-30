@@ -79,6 +79,8 @@ Default_Task_Stack_Size = { light_tasking = 4096, embedded = 8192 }
 Default_Task_Stack_Size = 0
 Interrupt_Stack_Size = 0
 Interrupt_Secondary_Stack_Size = 0
+Minimum_Stack_Size = 512     #  of a task, whatever its Storage_Size says
+Idle_Stack_Size = 2048       #  of the task that runs when no other can
 
 [defsyms.__stack_size]
 variable = "Main_Stack_Size"

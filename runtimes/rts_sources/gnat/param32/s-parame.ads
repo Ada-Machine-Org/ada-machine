@@ -69,7 +69,8 @@ package System.Parameters is
      Rts_Config.Default_Task_Stack_Size;
    --  Default task stack size used if none is specified
 
-   Minimum_Stack_Size : constant Size_Type := 512;
+   Minimum_Stack_Size : constant Size_Type :=
+     Rts_Config.Minimum_Stack_Size;
    --  Minimum task stack size permitted
 
    function Adjust_Storage_Size (Size : Size_Type) return Size_Type;

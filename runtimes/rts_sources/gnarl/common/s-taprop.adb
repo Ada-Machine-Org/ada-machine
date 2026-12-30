@@ -35,6 +35,7 @@ pragma Restrictions (No_Elaboration_Code);
 
 with Ada.Unchecked_Conversion;
 
+with Rts_Config;
 with System.Storage_Elements;
 with System.Tasking.Debug;
 with System.Task_Info;
@@ -73,10 +74,11 @@ package body System.Task_Primitives.Operations is
    Idle_Stack_Size : constant System.Storage_Elements.Storage_Count :=
      (System.Storage_Elements.Storage_Count
        (Size_Type'Max
-          (Size_Type'Min (2048, Default_Stack_Size), Minimum_Stack_Size))
+          (Size_Type'Min (Rts_Config.Idle_Stack_Size, Default_Stack_Size),
+           Minimum_Stack_Size))
         / Standard'Maximum_Alignment)
      * Standard'Maximum_Alignment;
-   --  2 KB for each of the idle tasks, or less where the other tasks have less
+   --  Less where the other tasks have less
 
    type Idle_Stack_Space is
      new Storage_Elements.Storage_Array (1 .. Idle_Stack_Size);
