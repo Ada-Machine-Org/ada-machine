@@ -12,9 +12,9 @@
 | `light_rp2350`, `light_tasking_rp2350`, `embedded_rp2350` | yes | rp2350js with our clock and reset model; overflow of the main stack only as `test_armv8m` in QEMU | no |
 | `light_mpfs`, `light_tasking_mpfs`, `embedded_mpfs` | yes | QEMU `microchip-icicle-kit` (harts 1 to 4; `lim`, `envm`, `ddr`) and `sifive_u` (FU540); not the scratchpad settings | no |
 | `light_esp32c3`, `light_tasking_esp32c3`, `embedded_esp32c3` | yes | Espressif's QEMU `esp32c3`, esp-develop-9.2.2-20260417 (`ram` and `flash`); it has no PLL | no |
-| `light_esp32`, `light_tasking_esp32` | yes | QEMU `esp32` of Espressif, from the ROM on | no |
-| `light_esp32s3`, `light_tasking_esp32s3` | yes | QEMU `esp32s3` of Espressif, from the ROM on | no |
-| `light_esp8266`, `light_tasking_esp8266` | yes | no; the processor part only, as `test_lx106` in QEMU `sim` | no |
+| `light_esp32`, `light_tasking_esp32`, `embedded_esp32` | yes | QEMU `esp32` of Espressif, from the ROM on | no |
+| `light_esp32s3`, `light_tasking_esp32s3`, `embedded_esp32s3` | yes | QEMU `esp32s3` of Espressif, from the ROM on | no |
+| `light_esp8266`, `light_tasking_esp8266`, `embedded_esp8266` | yes, but `containers` does not fit | no; the processor part only, as `test_lx106` in QEMU `sim` | no |
 
 The families `test_*` are QEMU boards for our tests of a processor core. They are not runtimes for a product.
 
@@ -30,7 +30,7 @@ The parts that all chips share have passed `console`, `exceptions`, `finalizatio
 | Armv8-M | `mps2-an505` | EHABI |
 | rv64gc | `microchip-icicle-kit` | DWARF |
 | rv32imc | `sifive_u` with 32 bits | DWARF |
-| Xtensa, call0 ABI | `sim`; only the unwinder, with a C++ program | DWARF |
+| Xtensa, call0 ABI | `sim`; without `containers`, which does not fit the ESP8266 | DWARF |
 
 ## Size
 

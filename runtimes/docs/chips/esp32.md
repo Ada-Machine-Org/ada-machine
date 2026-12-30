@@ -6,8 +6,10 @@ Bare metal: no ESP-IDF, no FreeRTOS, no second-stage boot loader of Espressif. T
 |---|---|---|
 | `light_esp32` | ESP32 (WROOM, WROVER, PICO, all revisions) | no |
 | `light_tasking_esp32` | ESP32 | Jorvik |
+| `embedded_esp32` | ESP32 | Jorvik, with [exceptions and a heap](../embedded.md) |
 | `light_esp32s3` | ESP32-S3 | no |
 | `light_tasking_esp32s3` | ESP32-S3 | Jorvik |
+| `embedded_esp32s3` | ESP32-S3 | Jorvik, with exceptions and a heap |
 
 They do not fit the ESP32-S2 or the chips with a RISC-V processor (C3, C6, H2, P4). None of them has run on a board yet: see [STATUS.md](../STATUS.md).
 
@@ -70,6 +72,7 @@ A processor fault writes a line like `fault 00000009 cause 0000001c pc 4201004e 
 
 - **One core.** The second one stays without a clock. `Max_CPUs = 2` does not compile.
 - **Stack**: an interrupt stores all registers on the stack of the task it interrupts: more than 300 bytes, and more again when it leads to a task switch. Allow 600 for small tasks; this number is an estimate. A stack that overflows is not detected; it overwrites what is below.
+- **Local objects with `Alignment` above 32** can be wrong: the compiler does not always align them, and an interrupt at the start of the subprogram can destroy registers of its caller. Declare such objects in a package.
 - **Vector instructions of the ESP32-S3**: their registers (Q0 to Q7 and the special ones) are not saved. Use them in one task only and in no interrupt handler. The compiler does not generate them by itself.
 - **External memory** (PSRAM) is not set up.
 - **Long_Float** is computed by software; only `Float` uses the FPU. The square root of `Float` is software too.
@@ -87,7 +90,7 @@ RTS_QEMU=<directory>/bin/qemu-system-xtensa tools/test_all.py esp32 esp32s3
 
 The name is given that way because the QEMU of a Linux distribution has a program of the same name without these chips.
 
-`tests/preemption` lets tasks and nested interrupts interrupt recursions with `Float`, so that a register, a register window or a stack that is not kept shows up. QEMU does not simulate clocks, voltage, flash timing, caches or the time an access takes. On a board, let the first program run for more than a minute: a watchdog that is still on shows only then.
+`tests/exceptions_deep` raises in recursions with more frames than there are register windows, in tasks that interrupt each other while they look for a handler. `tests/preemption` lets tasks and nested interrupts interrupt recursions with `Float`, so that a register, a register window or a stack that is not kept shows up. QEMU does not simulate clocks, voltage, flash timing, caches or the time an access takes. On a board, let the first program run for more than a minute: a watchdog that is still on shows only then.
 
 ## A second core later
 

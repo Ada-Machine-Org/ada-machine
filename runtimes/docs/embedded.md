@@ -9,6 +9,7 @@ For chips with memory to spare: exceptions that propagate, controlled types, a h
 | Stack that one `raise` needs | Handler | Handler with `when E :` |
 |---|---|---|
 | Cortex-M | 1.5 KB | 2.0 KB |
+| Xtensa | 1.8 KB | 2.2 KB |
 | RISC-V, 32 bits | 4.4 KB | 4.8 KB |
 | RISC-V, 64 bits | 6.1 KB | 6.8 KB |
 

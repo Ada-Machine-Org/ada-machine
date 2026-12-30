@@ -78,6 +78,7 @@ Run_From = "flash"
 [[variants]]
 Run_From = "ram"
 CPU_MHz = 160
+without = ["containers"]      #  has 199 KB of code; there are 128 KB
 
 [[variants]]
 Run_From = "flash"

@@ -1,6 +1,6 @@
 title = "Seeed XIAO ESP32S3"
 family = "esp32s3"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 note = "The yellow LED beside the USB socket."
 flash = '''
 ```bash

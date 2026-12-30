@@ -1,6 +1,6 @@
 title = "ESP32 development boards with an LED at GPIO 2"
 family = "esp32"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 note = "DOIT DevKit V1, NodeMCU-32S and others. The DevKitC of Espressif has no such LED: connect one with a resistor of 330 ohms from GPIO 2 to GND. The red LED on many boards only shows the supply."
 flash = '''
 ```bash
