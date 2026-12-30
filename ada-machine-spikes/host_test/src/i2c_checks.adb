@@ -85,6 +85,19 @@ is
       Reset;
       Read ("command only, nothing to read", Device_Address, 0, Ok);
 
+      --  No command: the transaction starts with the read.
+      Reset;
+      declare
+         Response : Byte_Array (1 .. 6);
+         Status   : Transaction_Status := Ok;
+      begin
+         Bus.Write_Read (Device_Address, (1 .. 0 => 0), Response, 100, Status);
+         Check ("read 6 bytes without a command", Status, Ok,
+                Response = (1, 2, 3, 4, 5, 6) and then Bytes_Written = 0);
+         Bus.Write_Read (Absent, (1 .. 0 => 0), Response, 100, Status);
+         Check ("the same, no device", Status, Nack_Address);
+      end;
+
       --  No device: the whole write fits into the FIFO, so the error comes
       --  after the last push.
       Reset;

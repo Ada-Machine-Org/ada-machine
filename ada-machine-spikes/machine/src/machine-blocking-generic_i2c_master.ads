@@ -13,7 +13,8 @@ generic
                               Response   : out Byte_Array;
                               Timeout_Ms : Milliseconds;
                               Status     : in out Machine.I2C.Transaction_Status);
-                              --  write, repeated start, read -- one transaction
+                              --  write, repeated start, read -- one transaction;
+                              --  with no Command only the read
 package Machine.Blocking.Generic_I2C_Master
   with Pure, SPARK_Mode
 is end Machine.Blocking.Generic_I2C_Master;

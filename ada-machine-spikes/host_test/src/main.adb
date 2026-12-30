@@ -31,6 +31,7 @@ with Interface_Checks;
 with Async_Claim_Checks;
 with Radio_Wiring_Checks;
 with Rx_Checks;
+with Bitbang_I2C_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -310,6 +311,16 @@ begin
       Put_Line ((if Rx_Ok then "PASS" else "FAIL")
                 & "  CC2500 over software SPI, MISO tied to MOSI");
       if not Rx_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  Software I2C.
+   declare
+      Envy_Ok : Boolean;
+   begin
+      Bitbang_I2C_Checks.Run (Envy_Ok);
+      if not Envy_Ok then
          Failed := True;
       end if;
    end;
