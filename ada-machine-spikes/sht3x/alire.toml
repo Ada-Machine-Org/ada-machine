@@ -1,0 +1,19 @@
+name = "sht3x"
+version = "0.1.0-dev"
+description = "Portable driver for the Sensirion SHT30/31/35 humidity sensors"
+long-description = "Portable driver for the Sensirion SHT30, SHT31 and SHT35 temperature and humidity sensors over the Ada Machine I2C and delay contracts"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "sensor", "sht30", "sht31", "sht35"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+[[depends-on]]
+machine = "*"
+
+[[pins]]
+machine = { path = "../machine" }

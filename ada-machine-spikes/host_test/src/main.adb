@@ -32,6 +32,7 @@ with Async_Claim_Checks;
 with Radio_Wiring_Checks;
 with Rx_Checks;
 with Bitbang_I2C_Checks;
+with SHT3x_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -315,11 +316,15 @@ begin
       end if;
    end;
 
-   --  Software I2C.
+   --  Spike 6: software I2C, SHT30.
    declare
       Envy_Ok : Boolean;
    begin
       Bitbang_I2C_Checks.Run (Envy_Ok);
+      if not Envy_Ok then
+         Failed := True;
+      end if;
+      SHT3x_Checks.Run (Envy_Ok);
       if not Envy_Ok then
          Failed := True;
       end if;
