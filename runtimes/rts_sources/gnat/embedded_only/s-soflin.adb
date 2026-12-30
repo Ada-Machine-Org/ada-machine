@@ -138,25 +138,24 @@ package body System.Soft_Links is
 
    procedure Task_Lock_Soft is
       Self_Id : constant System.Tasking.Task_Id := Self;
+      Prio    : constant System.Any_Priority := Get_Priority (Self_Id);
 
    begin
+      --  Increase priority. This comes before the count: an interrupt between
+      --  the two would find a count above 0, take it for its own lock, and not
+      --  raise its priority.
+
+      Set_Priority (Self_Id, System.Any_Priority'Last);
+
       Self_Id.Common.Global_Task_Lock_Nesting :=
         Self_Id.Common.Global_Task_Lock_Nesting + 1;
 
       if Self_Id.Common.Global_Task_Lock_Nesting = 1 then
-         declare
-            Prio : constant System.Any_Priority := Get_Priority (Self_Id);
 
-         begin
-            --  Increase priority
+         --  Store caller's active priority so that it can be later restored
+         --  when releasing the global lock.
 
-            Set_Priority (Self_Id, System.Any_Priority'Last);
-
-            --  Store caller's active priority so that it can be later restored
-            --  when releasing the global lock.
-
-            Caller_Priority := Prio;
-         end;
+         Caller_Priority := Prio;
       end if;
    end Task_Lock_Soft;
 

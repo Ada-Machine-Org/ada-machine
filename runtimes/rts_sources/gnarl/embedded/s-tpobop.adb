@@ -42,6 +42,7 @@
 --  This package contains all primitives related to Protected_Objects.
 --  Note: the compiler generates direct calls to this interface, via Rtsfind.
 
+with System.Soft_Links;
 with System.Task_Primitives.Operations;
 with System.Tasking.Queuing;
 with System.Restrictions;
@@ -111,7 +112,6 @@ package body System.Tasking.Protected_Objects.Operations is
       --  Import a private declaration from Ada.Exceptions
 
       Entry_Call : constant Entry_Call_Link := Object.Call_In_Progress;
-      Self_Id    : Task_Id;
 
    begin
       pragma Assert (Entry_Call /= null);
@@ -124,11 +124,12 @@ package body System.Tasking.Protected_Objects.Operations is
          --  before propagating, otherwise the task will stay with deferral
          --  enabled for its remaining life.
 
-         Self_Id := STPO.Self;
+         --  The occurrence belongs to the current task, or to the interrupt
+         --  that made the barrier true.
 
          Transfer_Occurrence
            (Entry_Call.Self.Common.Compiler_Data.Current_Excep'Access,
-            Self_Id.Common.Compiler_Data.Current_Excep);
+            System.Soft_Links.Get_Current_Excep.all.all);
       end if;
    end Exceptional_Complete_Entry_Body;
 

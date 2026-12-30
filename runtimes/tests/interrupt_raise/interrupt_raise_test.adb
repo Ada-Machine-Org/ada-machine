@@ -1,15 +1,10 @@
+with Ada.Exceptions;
 with Ada.Real_Time;               use Ada.Real_Time;
 with Ada.Real_Time.Timing_Events; use Ada.Real_Time.Timing_Events;
-with Ada.Text_IO;
+with Checks;                      use Checks;
 with Raisers;
 
 procedure Interrupt_Raise_Test is
-
-   procedure Check (Passed : Boolean; Name : String) is
-   begin
-      Ada.Text_IO.Put_Line ((if Passed then "ok     " else "FAILED ") & Name);
-   end Check;
-
 begin
    Set_Handler (Raisers.Event, Clock + Milliseconds (5),
                 Raisers.Object.Handles'Access);
@@ -23,5 +18,23 @@ begin
    end loop;
    Check (Raisers.Object.Entered, "raised without a handler");
    Check (not Raisers.Object.Went_On, "nothing behind it is executed");
-   Ada.Text_IO.Put_Line ("DONE 3 checks");
+
+   begin
+      raise Program_Error with "an older one";
+   exception
+      when Program_Error =>
+         null;
+   end;
+
+   Set_Handler (Raisers.Event, Clock + Milliseconds (5),
+                Raisers.Object.Opens'Access);
+   begin
+      Raisers.Object.Fails;
+      Check (False, "raised in an entry, executed by an interrupt");
+   exception
+      when E : Raisers.Lost =>
+         Check (Ada.Exceptions.Exception_Message (E) = "from the entry",
+                "raised in an entry, executed by an interrupt");
+   end;
+   Finish;
 end Interrupt_Raise_Test;
