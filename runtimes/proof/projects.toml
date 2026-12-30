@@ -105,3 +105,25 @@ variants = [
   { Reference_Clock_Hz = 125_000_000 },
   { Reference_Clock_Hz = 50_000_000, Hart = 4 },
 ]
+
+[esp32s3]
+leaf = "light_esp32s3"
+units = ["s-espclo.adb", "s-espvol.adb", "s-closta.ads"]
+level = 1
+variants = [ {}, { CPU_MHz = 80 } ]
+
+[esp32]
+leaf = "light_esp32"
+units = ["s-espclo.adb", "s-closta.ads"]
+level = 1
+variants = [
+  {},
+  { CPU_MHz = 80, XTAL_MHz = 26 },
+  { CPU_MHz = 160 },
+]
+
+[esp8266]
+leaf = "light_esp8266"
+units = ["s-espclo.adb", "s-closta.ads"]
+level = 1
+variants = [ {}, { CPU_MHz = 80 } ]
