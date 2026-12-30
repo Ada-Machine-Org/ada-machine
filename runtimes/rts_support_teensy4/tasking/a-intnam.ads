@@ -55,7 +55,7 @@ package Ada.Interrupts.Names is
    FLEXRAM_Interrupt              : constant Interrupt_ID := 38;
    KPP_Interrupt                  : constant Interrupt_ID := 39;
    TSC_DIG_Interrupt              : constant Interrupt_ID := 40;
-   GPR_IRQ_Interrupt              : constant Interrupt_ID := 41;
+   GPR_Interrupt                  : constant Interrupt_ID := 41;
    LCDIF_Interrupt                : constant Interrupt_ID := 42;
    CSI_Interrupt                  : constant Interrupt_ID := 43;
    PXP_Interrupt                  : constant Interrupt_ID := 44;
@@ -66,7 +66,6 @@ package Ada.Interrupts.Names is
    CSU_Interrupt                  : constant Interrupt_ID := 49;
    DCP_Interrupt                  : constant Interrupt_ID := 50;
    DCP_VMI_Interrupt              : constant Interrupt_ID := 51;
-   Reserved68_Interrupt           : constant Interrupt_ID := 52;
    TRNG_Interrupt                 : constant Interrupt_ID := 53;
    SJC_Interrupt                  : constant Interrupt_ID := 54;
    BEE_Interrupt                  : constant Interrupt_ID := 55;
@@ -76,7 +75,6 @@ package Ada.Interrupts.Names is
    SAI3_TX_Interrupt              : constant Interrupt_ID := 59;
    SPDIF_Interrupt                : constant Interrupt_ID := 60;
    PMU_EVENT_Interrupt            : constant Interrupt_ID := 61;
-   Reserved78_Interrupt           : constant Interrupt_ID := 62;
    TEMP_LOW_HIGH_Interrupt        : constant Interrupt_ID := 63;
    TEMP_PANIC_Interrupt           : constant Interrupt_ID := 64;
    USB_PHY1_Interrupt             : constant Interrupt_ID := 65;
@@ -84,7 +82,6 @@ package Ada.Interrupts.Names is
    ADC1_Interrupt                 : constant Interrupt_ID := 67;
    ADC2_Interrupt                 : constant Interrupt_ID := 68;
    DCDC_Interrupt                 : constant Interrupt_ID := 69;
-   Reserved86_Interrupt           : constant Interrupt_ID := 70;
    GPIO10_Combined_0_31_Interrupt : constant Interrupt_ID := 71;
    GPIO1_INT0_Interrupt           : constant Interrupt_ID := 72;
    GPIO1_INT1_Interrupt           : constant Interrupt_ID := 73;
@@ -113,7 +110,6 @@ package Ada.Interrupts.Names is
    CCM_2_Interrupt                : constant Interrupt_ID := 96;
    GPC_Interrupt                  : constant Interrupt_ID := 97;
    SRC_Interrupt                  : constant Interrupt_ID := 98;
-   Reserved115_Interrupt          : constant Interrupt_ID := 99;
    GPT1_Interrupt                 : constant Interrupt_ID := 100;
    GPT2_Interrupt                 : constant Interrupt_ID := 101;
    PWM1_0_Interrupt               : constant Interrupt_ID := 102;
@@ -135,14 +131,12 @@ package Ada.Interrupts.Names is
    ADC_ETC_IRQ0_Interrupt         : constant Interrupt_ID := 118;
    ADC_ETC_IRQ1_Interrupt         : constant Interrupt_ID := 119;
    ADC_ETC_IRQ2_Interrupt         : constant Interrupt_ID := 120;
-   ADC_ETC_ERROR_IRQ_Interrupt    : constant Interrupt_ID := 121;
+   ADC_ETC_ERROR_Interrupt        : constant Interrupt_ID := 121;
    PIT_Interrupt                  : constant Interrupt_ID := 122;
    ACMP1_Interrupt                : constant Interrupt_ID := 123;
    ACMP2_Interrupt                : constant Interrupt_ID := 124;
    ACMP3_Interrupt                : constant Interrupt_ID := 125;
    ACMP4_Interrupt                : constant Interrupt_ID := 126;
-   Reserved143_Interrupt          : constant Interrupt_ID := 127;
-   Reserved144_Interrupt          : constant Interrupt_ID := 128;
    ENC1_Interrupt                 : constant Interrupt_ID := 129;
    ENC2_Interrupt                 : constant Interrupt_ID := 130;
    ENC3_Interrupt                 : constant Interrupt_ID := 131;
@@ -169,7 +163,6 @@ package Ada.Interrupts.Names is
    ENET2_Interrupt                : constant Interrupt_ID := 152;
    ENET2_1588_Timer_Interrupt     : constant Interrupt_ID := 153;
    CAN3_Interrupt                 : constant Interrupt_ID := 154;
-   Reserved171_Interrupt          : constant Interrupt_ID := 155;
    FLEXIO3_Interrupt              : constant Interrupt_ID := 156;
    GPIO6_7_8_9_Interrupt          : constant Interrupt_ID := 157;
 

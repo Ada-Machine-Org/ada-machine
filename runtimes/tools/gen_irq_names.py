@@ -40,7 +40,7 @@ for path in args.headers:
     device = os.path.basename(path)[:-2].upper()
     for m in re.finditer(r'^\s*(\w+?)_IRQn\s*=\s*(-?\d+)', text, re.M):
         number = int(m[2])
-        if number < 0 or m[1] == 'PERIPH_COUNT':
+        if number < 0 or m[1] == 'PERIPH_COUNT' or re.fullmatch(r'Reserved\d+', m[1]):
             continue
         name = re.sub('_IRQ$', '', m[1])      # Raspberry Pi: SPI0_IRQ_IRQn
         entry = names.setdefault(name, [number, []])
