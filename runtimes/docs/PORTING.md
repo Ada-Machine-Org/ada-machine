@@ -49,4 +49,4 @@ tools/check_closure.py out/light_tasking_stm32f4/runtime/adalib
 tools/rts.py run light_tasking_stm32f4 tasking
 ```
 
-All tests that `tools/test_all.py` finds for a runtime have to pass ([PROFILES.md](PROFILES.md) says what they check); a directory `tests/<test>/<family>` or `<core>` holds what differs. The result goes into [STATUS.md](STATUS.md): built, passed in a simulator, passed on a board.
+All tests that `tools/test_all.py` finds for a runtime have to pass ([PROFILES.md](PROFILES.md) says what they check); a directory `tests/<test>/<family>` or `<core>` holds what differs. A test for some families only names them in its `test.toml` (`families`). The result goes into [STATUS.md](STATUS.md): built, passed in a simulator, passed on a board. A page `docs/chips/<family>.md` tells users about boards, settings, flashing and limits.
