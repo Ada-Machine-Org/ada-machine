@@ -11,6 +11,9 @@ one of tests/. The tool does what Alire does before a build (it writes
 gnat_config/ and ada_source_path), but in a copy of the crate, so that the
 checkout stays clean and several builds can run at the same time.
 
+The table "no_simulator" of a test names families whose simulator cannot run it,
+with the reason. The test is then only built; a board has to pass it.
+
 The compiler (llvm-gnat1, clang, lld) and gprbuild are taken from PATH.
 """
 import argparse
@@ -261,6 +264,9 @@ def main():
     check_hooks(elf, f'{work}/adalib')
     if args.command == 'build':
         print(elf)
+        return
+    if family in spec.get('no_simulator', {}):
+        print(f'SKIP {tag} {test}: {spec["no_simulator"][family]}')
         return
     with open(f'{ROOT}/families/{family}.toml', 'rb') as f:
         simulator = tomllib.load(f).get('simulator')

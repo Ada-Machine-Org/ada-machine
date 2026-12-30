@@ -13,12 +13,13 @@ package body Climbers is
    Interrupted  : Natural := 0;
    Slow_Done, Fast_Done : Suspension_Object;
 
+   Stack : constant := 16 * 1024 * System.Word_Size / 32;
    --  Every fourth call has room for an occurrence, about half a KB
 
    task Slow with
-     Priority => System.Default_Priority + 1, Storage_Size => 16 * 1024;
+     Priority => System.Default_Priority + 1, Storage_Size => Stack;
    task Fast with
-     Priority => System.Default_Priority + 2, Storage_Size => 16 * 1024;
+     Priority => System.Default_Priority + 2, Storage_Size => Stack;
 
    ----------
    -- Slow --
