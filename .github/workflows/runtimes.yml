@@ -149,7 +149,7 @@ jobs:
           fail-on-cache-miss: true
       - run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends simavr
+          sudo apt-get install -y --no-install-recommends simavr qemu-system-misc
           ci/fetch.sh "$FSF/$GPRBUILD" "$GPRBUILD_SHA" ~/gprbuild
           PATH=~/gnat-llvm/bin:~/gprbuild/bin:$PATH tools/avr_all.py -j 4
 
