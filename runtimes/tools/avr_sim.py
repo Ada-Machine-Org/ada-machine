@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A simulator of the AVR processors, for all devices of devices.json.
 
-    avr_sim.py --device MCU ELF [--seconds N] [--mhz N] [--trace]
+    avr_sim.py --device MCU ELF [--seconds N] [--mhz N]
 
 runs the image and prints what it wrote to the console. QEMU and simavr have
 only some of the ATmega and ATtiny, and none with a processor of the types

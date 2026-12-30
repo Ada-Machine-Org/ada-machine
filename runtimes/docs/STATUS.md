@@ -19,6 +19,8 @@
 | `light_teensy32`, `light_tasking_teensy32`, `embedded_teensy32` | yes | Renode with our clock, watchdog and timer models | no |
 | `light_teensy3x`, `light_tasking_teensy3x`, `embedded_teensy3x` | yes | Renode with our clock, watchdog and timer models (Teensy 3.5, 3.6) | no |
 | `light_teensy4`, `light_tasking_teensy4`, `embedded_teensy4` | yes | Renode with our clock, voltage, memory and watchdog models | no |
+| `light_avr` | all 203 chips | `tools/avr_sim.py`, all chips. QEMU: ATmega168, 328P, 1280, 2560. simavr: 34 more or the same | no |
+| `light_tasking_avr` | all 42 chips | `tools/avr_sim.py`, all chips. QEMU: ATmega1280, 2560. simavr: ATmega128, 1284P | no |
 
 The families `test_*` are QEMU boards for our tests of a processor core. They are not runtimes for a product.
 

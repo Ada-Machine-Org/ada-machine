@@ -149,9 +149,10 @@ _start_rom:
 #if RTS_TASKING
 	ldi	r24, AVR_SLEEP_ENABLE		/* for the idle task; mode 0 */
 	store	AVR_SLEEP, r24
-#else
-	sei
 #endif
+	/* No interrupt can come before the program asks for one. The kernel does
+	 * the same, but a program without tasks has no kernel. */
+	sei
 	XCALL	main
 	XJMP	__gnat_main_done
 	.size	_start_rom, . - _start_rom
