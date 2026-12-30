@@ -123,3 +123,8 @@ Code_Memory = "ocram"
 ITCM_KB = 160
 Alarm_Timer = "gpt2"
 CPU_MHz = 396
+
+#  A divider of 3: the only change of ARM_PODF after the boot ROM
+[[variants]]
+Device = "teensy41"
+CPU_MHz = 300

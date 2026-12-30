@@ -55,7 +55,7 @@ value = "0x1FFFF800"
 value = "8K"
 
 [defsyms.__flash_option]
-value = "0xFB"
+value = "0xF9"
 
 [simulator]
 kind = "renode"

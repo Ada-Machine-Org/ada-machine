@@ -85,7 +85,7 @@ abstract project Target_Options is
         "-Wl,--defsym=__flash_size=" & "62K",
         "-Wl,--defsym=__ram_origin=" & "0x1FFFF800",
         "-Wl,--defsym=__ram_size=" & "8K",
-        "-Wl,--defsym=__flash_option=" & "0xFB");
+        "-Wl,--defsym=__flash_option=" & "0xF9");
 
    package Linker is
       for Default_Switches ("Ada") use Linker_Switches;

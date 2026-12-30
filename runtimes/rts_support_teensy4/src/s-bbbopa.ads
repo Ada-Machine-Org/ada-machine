@@ -64,8 +64,12 @@ package System.BB.Board_Parameters is
      (IPG_Div not in 1 .. 4, "no divider for the peripheral clock");
 
    Core_Voltage_Code : constant :=
-     (if Main_Clock_Frequency > MCU.Max_CPU_Hz_At_1V15 then 18 else 14);
-   --  0.8 V + 25 mV for each: 1.25 V or 1.15 V
+     (if Main_Clock_Frequency > MCU.Max_CPU_Hz_At_1V15 then 18
+      elsif Main_Clock_Frequency >= 460_000_000 then 15
+      else 14);
+   --  0.8 V + 25 mV for each: 1.25 V, 1.175 V or 1.15 V. The data sheet asks
+   --  for 1.15 V up to 528 MHz. PJRC gives more from 460 MHz, because that was
+   --  not enough for some chips.
 
    Timer_Clock_Frequency : constant := MCU.Crystal_Hz;
    --  Of GPT and PIT

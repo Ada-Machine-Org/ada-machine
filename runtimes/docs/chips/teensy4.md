@@ -20,7 +20,7 @@ Neither has run on a board yet: see [STATUS.md](../STATUS.md).
 
 | Variable | Meaning |
 |---|---|
-| `CPU_MHz` | 600, 528, 480, 450, 396 or another number that the PLL can give; the compiler refuses the rest. Up to 528 the core gets 1.15 V instead of 1.25 V and stays cooler |
+| `CPU_MHz` | 600, 528, 480, 450, 396 or another number that the PLL can give; the compiler refuses the rest. Up to 528 the core gets 1.175 V, below 460 1.15 V, instead of 1.25 V, and stays cooler |
 | `Code_Memory` | Where the program runs. `flash`: in the flash, through the cache. `itcm` and `ocram`: the start-up code copies it there. In ITCM each instruction takes the same time, always |
 | `ITCM_KB` | Part of the 512 KB of tightly coupled memory for code, a multiple of 32. The rest is main memory, with stacks and variables |
 | `OCRAM_Cached` | `false` if DMA uses the OCRAM and you do not want to clean and invalidate the cache |
@@ -76,7 +76,7 @@ Samples : array (1 .. 100_000) of Interfaces.Unsigned_16
 
 A cache line has 32 bytes. With `OCRAM_Cached = true` align a DMA buffer there to 32 and let nothing else share its last line; clean the cache before the DMA reads, invalidate it before the program reads what the DMA wrote.
 
-The memory protection unit allows only what exists. A null pointer, a write to the flash and code in a data section stop the program with a fault. The 8 MB or 16 MB of PSRAM that can be soldered to a Teensy 4.1 are not set up; a program that does so has to describe them in one of the regions 8 to 15.
+The memory protection unit allows only what exists. A null pointer, a write to the flash and code in a data section stop the program with a fault. The 8 MB or 16 MB of PSRAM that can be soldered to a Teensy 4.1 are not set up; a program that does so has to describe them in one of the regions 9 to 15.
 
 ## What the runtime uses, and what it leaves
 

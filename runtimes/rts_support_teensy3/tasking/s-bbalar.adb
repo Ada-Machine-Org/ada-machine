@@ -52,9 +52,14 @@ package body System.BB.Alarm is
    ----------------
 
    procedure Initialize is
+      Unused : Unsigned_32;
    begin
       SIM_SCGC6 := SIM_SCGC6 or PIT_Gate;
       Asm ("dsb", Volatile => True);
+
+      Unused := MCR;
+      --  A write to MCR is lost in the first two cycles of the bus clock after
+      --  the gate was opened (erratum e7914). A read takes that long.
 
       MCR    := FRZ;       --  MDIS = 0: the timers have a clock
       TCTRL0 := 0;

@@ -168,10 +168,18 @@ is
       --  5. The dividers, then the switch to the PLL
 
       CACRR := CPU_Div - 1;
+      Await_Switch (OK);
+      if not OK then
+         return;
+      end if;
       T := CBCDR;
       T := (T and not (AHB_PODF_Mask or IPG_PODF_Mask or SEMC_PODF_Mask))
         or (IPG_Div - 1) * IPG_PODF or (SEMC_Div - 1) * SEMC_PODF;
       CBCDR := T;
+      Await_Switch (OK);
+      if not OK then
+         return;
+      end if;
       T := CBCMR;
       CBCMR := T or PRE_SEL_ARM_PLL;
       Await_Switch (OK);

@@ -32,7 +32,7 @@ SECTIONS
 }
 
 ASSERT(__flash_config == 0x400 && __flash_config_size == 16, "the flash configuration field must be the 16 bytes at 0x400")
-ASSERT(__flash_option == 0xF9 || __flash_option == 0xFB, "wrong FOPT")
+ASSERT(__flash_option == 0xF9, "wrong FOPT")
 ASSERT(ADDR(.vectors) == 0 && SIZEOF(.vectors) >= 64 && SIZEOF(.vectors) <= 0x400, "the vector table must be at 0")
 ASSERT(ADDR(.text) >= 0x410, "code in the flash configuration field")
 
