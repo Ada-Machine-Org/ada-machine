@@ -27,3 +27,19 @@ variants = [
   { Device = "stm32f446", SYSCLK_MHz = 180, HSE_Bypass = true },
   { Device = "stm32f407", HSE_Hz = 0 },
 ]
+
+[nrf52]
+leaf = "light_nrf52"
+units = ["s-nrfset.adb", "s-nrlocl.adb"]
+level = 1
+variants = [
+  { Device = "nrf52832", NFC_Pins_As_GPIO = true, HFXO = true },
+  { Device = "nrf52833" },
+  { Device = "nrf52840", Reset_Pin = false },
+]
+
+[nrf52_clock]
+leaf = "light_tasking_nrf52"
+units = ["s-nrrtco.ads"]
+level = 2
+variants = [ {} ]

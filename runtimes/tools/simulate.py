@@ -6,9 +6,9 @@ board, so the image is the one that goes to the board.
 
 The table [simulator] of families/<family>.toml says how to run an image:
 
-    kind      which run_<kind> below; default "qemu"
+    kind      "qemu" (default) or "renode"
     binary    the program; the environment variable RTS_<KIND> replaces it
-    machine   argument of -M
+    machine   argument of -M; for Renode a file of tools/renode/, without .repl
     args      more arguments; {elf} is the image. Default: -kernel {elf}
     pointer   bytes of an address, default 4
     only      settings for which the simulator is true to the chip, for example
@@ -107,6 +107,80 @@ def run(elf, simulator, settings, spec, timeout):
         return {'skip': 'the image has no console'}
     kind = simulator.get('kind', 'qemu')
     return globals()[f'run_{kind}'](elf, simulator, settings, spec, timeout)
+
+
+class Renode:
+    """The monitor of Renode on a socket. Time passes only in "step", so a test
+    gives the same result on a slow and on a fast computer."""
+
+    def __init__(self, port):
+        for _ in range(300):
+            try:
+                self.sock = socket.create_connection(('127.0.0.1', port), timeout=120)
+                break
+            except OSError:
+                time.sleep(0.1)
+        self.count = 0
+        self.command('')
+
+    def command(self, text):
+        self.count += 1
+        end = f'@{self.count}@'
+        self.sock.sendall(f'{text}\necho "{end}"\n'.encode())
+        data = b''
+        #  The monitor repeats what it gets; there the mark is in quotes
+        while f'\n{end}'.encode() not in data.replace(b'\r', b''):
+            part = self.sock.recv(65536)
+            if not part:
+                raise EOFError
+            data += part
+        answer = data.decode(errors='replace').replace('\r', '')
+        if 'There was an error executing' in answer:
+            raise RuntimeError(answer)
+        return answer
+
+    def step(self, seconds):
+        self.command(f'emulation RunFor "{seconds}"')
+
+    def memory(self, address, size):
+        #  "sysbus ReadBytes" once more in the echo, with other brackets
+        text = self.command(f'sysbus ReadBytes {address:#x} {size}')
+        text = text[text.index('['):text.rindex(']')]
+        return bytes(int(x, 16) for x in re.findall(r'0x([0-9A-Fa-f]{2})\b', text))
+
+
+def run_renode(elf, simulator, settings, spec, timeout):
+    """timeout is in seconds of the simulated chip"""
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    machine = f'{os.path.dirname(os.path.abspath(__file__))}/renode/{simulator["machine"]}.repl'
+    cmd = [os.environ.get('RTS_RENODE', 'renode'), '--plain', '--disable-gui', '--port', str(port)]
+    log = open(f'{elf[:-4]}.simulator.log', 'w')
+    process = subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
+    text = ''
+    try:
+        renode = Renode(port)
+        for c in ('mach create "chip"', f'machine LoadPlatformDescription @{machine}',
+                  f'sysbus LoadELF @{elf}', *simulator.get('commands', [])):
+            renode.command(c)
+        console = Console(renode.memory, symbol(elf, '_SEGGER_RTT'))
+        passed = 0
+        while passed < timeout:
+            renode.step(0.1)
+            passed += 0.1
+            console.poll()
+            text = console.text.decode('latin-1')
+            if re.search(spec.get('end', r'^(DONE|FAILED)'), text, re.M):
+                break
+        if 'DONE' not in text:
+            text += '\n[pc at the end] ' + renode.command('cpu PC').split('\n')[-3] + '\n'
+    except (EOFError, OSError, RuntimeError, ValueError) as e:
+        text += f'\n[the simulator stopped] {e}\n'
+    finally:
+        process.terminate()
+        process.wait()
+    return {'console': text.replace('\r', ''), 'simulator': f'Renode {simulator["machine"]}'}
 
 
 def run_qemu(elf, simulator, settings, spec, timeout):

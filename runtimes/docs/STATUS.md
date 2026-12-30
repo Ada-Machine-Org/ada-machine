@@ -5,3 +5,4 @@
 | Runtime | Built | Simulator | Board |
 |---|---|---|---|
 | `light_stm32f4`, `light_tasking_stm32f4` | yes | QEMU `netduinoplus2` (F405, F407) | no |
+| `light_nrf52`, `light_tasking_nrf52` | yes | Renode (nRF52840) | no |
