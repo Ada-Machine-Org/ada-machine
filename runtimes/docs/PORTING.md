@@ -20,6 +20,8 @@
 | `System.BB.Parameters` | support | `Clock_Frequency`, `Ticks_Per_Second`, interrupt range, stack sizes from `Rts_Config` |
 | `System.BB.Alarm` (body) | core or support | the one timer of the kernel; the spec is that of the core |
 | `System.BB.Board_Support` (body) | core | interrupt controller |
+| `System.Chip_Reset` (body) | support, RISC-V only | how to restart the chip; the architecture has no way |
+| `System.BB.Interrupt_Controller` (body) | support, or a directory of `rts_core_riscv`; RISC-V only | the architecture leaves the controller to the chip |
 | `Ada.Interrupts.Names` | support | generated from the vendor's description where one exists |
 
 `Rts_Config` has all settings under the same names for every crate; `Rts_Config.Cfg.<Literal>` are the literals of its enumerations.
@@ -33,6 +35,18 @@ It needs what `light_tasking` needs, and `embedded` in `profiles` of the family 
 - elsewhere: `.eh_frame_hdr`, `.eh_frame` and `.gcc_except_table`, in memory that is read like any other. The symbols around them come from `rts_unwind/ld`. Do not write `KEEP` around them, or nothing can be left out of the image.
 
 Default stacks, for the main program and for each task: 8 KB on Cortex-M and 32-bit RISC-V, 16 KB on 64-bit RISC-V, because one `raise` takes 1.5 to 6 KB. An Xtensa chip needs the call0 ABI. Assembler needs no tables: the search for a handler ends there, and the last chance handler follows.
+
+## Two kinds of timer
+
+`kernel` in the family file chooses between two versions of the kernel's clock. With a counter of few bits, the kernel counts periods of the timer and sets alarms relative to now. `timer64` is for a counter that never wraps: `System.BB.Alarm.Read_Clock` returns all of it and `Set` takes an absolute time, also one that has passed already, which has to interrupt at once.
+
+## RISC-V
+
+- `rts_core_riscv` has the start-up code, the trap handler and the context switch for RV32 and RV64. `core` in the family file adds directories: `plic` and `clint` for chips with these, `atomics` for a processor without atomic instructions.
+- `__chip_early_init` and `__gnat_clock_init` are not weak here: each support crate has both.
+- The number of an interrupt (`Interrupt_ID`) is never 0: the kernel hands it on as a `Positive`.
+- A linker script defines the regions `CODE`, `CONST`, `DATA` and `LOAD` (where the initial values of the variables are stored) and includes the parts from `rts_core_riscv/ld`. `riscv-unwind.ld` exists twice, in `unwind` for profiles that propagate exceptions and in `no_unwind`; the generator puts the right directory on the path.
+- Outside of the first 2 GB of a 64-bit address space the compiler's unwind tables must have addresses near the code even if nobody reads them: `riscv-tables.ld`.
 
 ## Rules
 
@@ -59,4 +73,4 @@ tools/check_closure.py out/light_tasking_stm32f4/runtime/adalib
 tools/rts.py run light_tasking_stm32f4 tasking
 ```
 
-All tests that `tools/test_all.py` finds for a runtime have to pass ([PROFILES.md](PROFILES.md) says what they check); a directory `tests/<test>/<family>` or `<core>` holds what differs. A test for some families only names them in its `test.toml` (`families`). The result goes into [STATUS.md](STATUS.md): built, passed in a simulator, passed on a board. A page `docs/chips/<family>.md` tells users about boards, settings, flashing and limits.
+All tests that `tools/test_all.py` finds for a runtime have to pass ([PROFILES.md](PROFILES.md) says what they check); a directory `tests/<test>/<family>` or `<core>` holds what differs. A test for some families only names them in its `test.toml` (`families`). The result goes into [STATUS.md](STATUS.md): built, passed in a simulator, passed on a board. A page `docs/chips/<family>.md` tells users about boards, settings, flashing and limits. With `RTS_BUILD=checked` the runtime itself is compiled with checks and assertions; it finds mistakes in a new port that the tests do not show. The table `[simulator]` of the family file says how to start the simulator; the comment in [tools/simulate.py](../tools/simulate.py) explains its keys.

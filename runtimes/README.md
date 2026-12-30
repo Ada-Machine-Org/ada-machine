@@ -70,6 +70,7 @@ Only a leaf is compiled; the others are sources. A unit is taken from the first 
 | `tools/uf2.py IMAGE` | makes the file to copy to an RP2040 or RP2350 board |
 | `tools/prove.py` | runs GNATprove on the units of `proof/projects.toml`; `proof/unproved.txt` lists the checks that are still open |
 | `tools/check_closure.py ADALIB` | finds units and symbols that a runtime lacks |
+| `tools/esp_image.py --chip CHIP ELF IMAGE` | makes the flash image for a chip of Espressif |
 | `tools/provenance.py` | checks `provenance.csv`, which names the origin of each file that others wrote |
 
 ## Licence

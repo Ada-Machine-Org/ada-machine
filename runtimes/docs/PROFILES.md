@@ -14,7 +14,7 @@ The three profiles, so that there is something to test a runtime against. Where 
 | Stack of the main program | `Main_Stack_Size` bytes at the start of the memory, so an overflow leaves the memory where the chip has nothing below, and does not change data. With Armv8-M the processor checks the limit. | `overflow_main` |
 | Secondary stack | `Secondary_Stack_Size` bytes for each task, static. Too small a one raises `Storage_Error`. | `console` |
 | Heap | What is left of the memory. `Heap_Reserve` bytes must be left, else the program does not link. In `light` and `light_tasking`, `Unchecked_Deallocation` frees nothing. | `console` (alloc.), `heap` and `heap_error` (`embedded`) |
-| Atomic objects | `System.Atomic_Operations` and `Atomic` up to the size of a word. | `atomics` |
+| Atomic objects | `System.Atomic_Operations` and `Atomic` up to the size of a word. | `atomics`, `atomics_c` |
 
 ## Exceptions and finalization
 
