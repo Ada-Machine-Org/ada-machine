@@ -1,5 +1,5 @@
-#  Float'Value and Long_Float'Value. Some strings are just above the middle of
-#  two numbers, so that the result depends on all digits.
+#  Float'Value. The strings are just above the middle of two numbers, so that
+#  the result depends on all digits.
 main = "float_value_test"
 board = false
 expect = ['^DONE']
