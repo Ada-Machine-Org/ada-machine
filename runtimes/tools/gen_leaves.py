@@ -471,8 +471,10 @@ abstract project Target_Options is
 
     def ld_dirs(self):
         """Where linker scripts are: pairs of crate and directory"""
-        dirs = [(c, 'ld') for c in dict.fromkeys(self.fam['crates'].values())
-                if os.path.isdir(f'{ROOT}/{c}/ld')]
+        #  ld/unwind and ld/no_unwind hold what differs if exceptions propagate
+        dirs = [(c, d) for c in dict.fromkeys(self.fam['crates'].values())
+                for d in ('ld', 'ld/unwind' if self.unwind else 'ld/no_unwind')
+                if os.path.isdir(f'{ROOT}/{c}/{d}')]
         if self.unwind and self.arch['unwind'] == 'dwarf':
             dirs.append(('rts_unwind', 'ld'))
         return dirs
@@ -647,7 +649,9 @@ end Runtime_Build;
                 syms.append((sym, f'{cfg}.{d["variable"]}{unit}'))
             else:
                 syms.append((sym, f'"{by_profile(d["value"], self.profile)}"'))
-        script = by_profile(f['linker']['script'], self.profile)
+        script = f['linker']['script']
+        if not (isinstance(script, dict) and 'from' in script):
+            script = by_profile(script, self.profile)
         ld = self.ld_dirs()
         extra = list(by_profile(f['linker'].get('switches', []), self.profile) or [])
         extra += ARCHES[f['arch']].get('link', [])

@@ -14,7 +14,8 @@ import sys
 
 #  Supplied by the linker script, by the binder, or by the application
 ALLOWED = re.compile(r'^(main|__\w*(start|end|load|size|reserve)|_end|__data_load|'
-                     r'__vectors|__gnat_ada_main_program_name|adainit|adafinal)$')
+                     r'__vectors|__global_pointer\$|__boot_hart|'
+                     r'__gnat_ada_main_program_name|adainit|adafinal)$')
 
 lib = sys.argv[1]
 have = {os.path.basename(a)[:-4] for a in glob.glob(f'{lib}/*.ali')}

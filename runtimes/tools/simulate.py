@@ -9,11 +9,14 @@ The table [simulator] of families/<family>.toml says how to run an image:
     kind      "qemu" (default) or "renode"
     binary    the program; the environment variable RTS_<KIND> replaces it
     machine   argument of -M; for Renode a file of tools/renode/, without .repl
-    args      more arguments; {elf} is the image. Default: -kernel {elf}
+    args      more arguments; {elf} is the image, {entry} the address where it
+              starts. Default: -kernel {elf}
     pointer   bytes of an address, default 4
     chip, mhz for run_rp2: "rp2040" or "rp2350", and clk_sys without a setting
     only      settings for which the simulator is true to the chip, for example
               { Device = ["stm32f405", "stm32f407"] }; else the test is skipped
+    by        a setting that chooses between simulators: for by = "Device" and
+              Device = x, the keys of the table [simulator.x] count as well
 """
 import json
 import os
@@ -25,6 +28,7 @@ import subprocess
 import tempfile
 import time
 
+
 def symbol(elf, name):
     out = subprocess.run(['llvm-nm', elf], capture_output=True, text=True, check=True).stdout
     for line in out.splitlines():
@@ -32,6 +36,11 @@ def symbol(elf, name):
         if len(part) == 3 and part[2] == name:
             return int(part[0], 16)
     return None
+
+
+def entry(elf):
+    out = subprocess.run(['llvm-readelf', '-h', elf], capture_output=True, text=True, check=True).stdout
+    return re.search(r'Entry point address:\s+(0x[0-9a-f]+)', out)[1]
 
 
 class Monitor:
@@ -103,6 +112,8 @@ def run(elf, simulator, settings, spec, timeout):
     """-> {"console": text, "simulator": name} or {"skip": reason}"""
     if not simulator:
         return {'skip': 'no simulator for this chip'}
+    if 'by' in simulator:
+        simulator = {**simulator, **simulator.get(str(settings[simulator['by']]), {})}
     for name, values in simulator.get('only', {}).items():
         if settings[name] not in values:
             return {'skip': f'no simulator for {name}={settings[name]}'}
@@ -188,7 +199,8 @@ def run_renode(elf, simulator, settings, spec, timeout):
 
 def run_qemu(elf, simulator, settings, spec, timeout):
     path = tempfile.mkdtemp(prefix='rts-') + '/monitor'
-    args = [a.replace('{elf}', elf) for a in simulator.get('args', ['-kernel', '{elf}'])]
+    args = [a.replace('{elf}', elf).replace('{entry}', entry(elf))
+            for a in simulator.get('args', ['-kernel', '{elf}'])]
     cmd = [os.environ.get('RTS_QEMU', simulator['binary']), '-M', simulator['machine'],
            '-display', 'none', '-serial', 'none', '-monitor', f'unix:{path},server,nowait'] + args
     log = open(f'{elf[:-4]}.simulator.log', 'w')
