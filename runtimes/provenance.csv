@@ -86,7 +86,7 @@ rts_core_cortexm/tasking/s-bbcppr.adb,modified,AdaCore/bb-runtimes,854b50e,src/s
 rts_core_cortexm/tasking/s-bbcppr.ads,modified,AdaCore/bb-runtimes,854b50e,src/s-bbcppr__old.ads,c4593ad473f9f8c9e82bddf36465bc721c33ad3d,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bbcpsp.ads,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bbcpsp__cortexm.ads,ae8fbe93e3ea33c857f334915995df8de6c382a6,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bbsumu.adb,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bbsumu__generic.adb,450bdf0f06c9c49fd0df7fdb825cb379f8744f63,GPL-3.0-or-later WITH GCC-exception-3.1,
-rts_core_cortexm/tasking/s-bcpcst.adb,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bcpcst__pendsv.adb,d57a67f4899c7eb05d91cc0f44d0f3edf0da7f7b,GPL-3.0-or-later WITH GCC-exception-3.1,
+rts_core_cortexm/tasking/s-bcpcst.adb,modified,AdaCore/bb-runtimes,854b50e,src/s-bcpcst__pendsv.adb,d57a67f4899c7eb05d91cc0f44d0f3edf0da7f7b,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_cortexm/tasking/s-bcpcst.ads,verbatim,AdaCore/bb-runtimes,854b50e,src/s-bcpcst__armvXm.ads,0e60765622f5bf0b48ec310efb06666df62e8fd2,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_riscv/tasking/context_switch.S,modified,AdaCore/bb-runtimes,854b50e,riscv/src/context_switch.S,5002d6d4a5b50136ee75226c8be3eaf6622ccfb5,GPL-3.0-or-later WITH GCC-exception-3.1,
 rts_core_riscv/tasking/riscv_def.h,verbatim,AdaCore/bb-runtimes,854b50e,riscv/src/riscv_def.h,c7f7f5a8ac10380e8af17c9f1bd79d6a6ce1b5d0,GPL-3.0-or-later WITH GCC-exception-3.1,

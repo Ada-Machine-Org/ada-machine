@@ -95,6 +95,12 @@ package body System.BB.CPU_Primitives.Context_Switch_Trigger is
       --  enabled. Note the invariant that at all times the active context is
       --  in the ("__gnat_running_thread_table"). Only this handler may update
       --  that variable.
+      --
+      --  The exception is the moment between reading First_Thread and writing
+      --  Running_Thread. An interrupt there may wake up the thread that is
+      --  being left. It is still the running one then, so no context switch is
+      --  requested, and the other thread runs until something else asks for
+      --  one: with the idle thread, until the next alarm.
 
       Asm
         (Template =>
@@ -131,8 +137,10 @@ package body System.BB.CPU_Primitives.Context_Switch_Trigger is
               "stm  r3, {r4-r12}"     & NL) & -- Save context
 
          "ldr  r3,=first_thread_table" & NL &
+         "cpsid i"        & NL & -- See above
          "ldr  r3, [r3]"  & NL & -- Load address of new context
          "str  r3, [r2]"  & NL & -- Update value of __gnat_running_thread_table
+         "cpsie i"        & NL &
 
          --  Load R4-R11 and PSP (stored in R12) from the new context buffer
          (if Is_ARMv6m then
