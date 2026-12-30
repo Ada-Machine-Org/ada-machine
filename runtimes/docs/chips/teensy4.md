@@ -58,7 +58,7 @@ A program can ask for the same as a short press with the instruction `bkpt #251`
 Console_FIFO.Read (Buffer, Last);
 ```
 
-That also means that the message of an unhandled exception or of a processor fault stays in memory. For a product, define a last chance handler of your own that brings the board into a safe state. For a first test, `tools/board.py teensy41` makes images that show their result on the orange LED.
+That also means that the message of an unhandled exception or of a processor fault stays in memory. For a product, define [handlers of your own](../PROFILES.md#a-handler-of-the-application) for both that bring the board into a safe state. For a first test, `tools/board.py teensy41` makes images that show their result on the orange LED.
 
 ## Memory
 

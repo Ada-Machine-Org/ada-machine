@@ -243,7 +243,9 @@ def main():
         if os.path.isdir(f'{folder}/{d}'):
             dirs.append(f'{folder}/{d}')
     if spec.get('common', True) and os.path.isdir(f'{ROOT}/tests/common'):
-        dirs += [f'{ROOT}/tests/common', args.signal]
+        nowhere = f'{ROOT}/tests/nowhere/{family}'
+        dirs += [f'{ROOT}/tests/common', args.signal,
+                 nowhere if os.path.isdir(nowhere) else f'{ROOT}/tests/nowhere/default']
         choice = f'{args.signal}/{"tasking" if tasking else "no_tasking"}'
         if os.path.isdir(choice):
             dirs.append(choice)

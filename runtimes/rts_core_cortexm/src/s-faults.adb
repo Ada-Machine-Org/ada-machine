@@ -1,13 +1,24 @@
 --  SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
 with System.Console;
-with System.Machine_Reset;
+with System.Fault_Handling;
 with System.Storage_Elements; use System.Storage_Elements;
 
 package body System.Faults is
 
+   use type System.Fault_Reports.Word;
+
    CFSR : Word
      with Volatile, Import, Address => To_Address (16#E000_ED28#);
    --  Configurable Fault Status Register; reads as zero on Armv6-M
+
+   MMFAR : Word
+     with Volatile, Import, Address => To_Address (16#E000_ED34#);
+   BFAR  : Word
+     with Volatile, Import, Address => To_Address (16#E000_ED38#);
+   --  The data address of a memory management fault and of a bus fault
+
+   MMFAR_Valid : constant := 2 ** 7;
+   BFAR_Valid  : constant := 2 ** 15;
 
    Stack_Overflow : constant := 2 ** 20;
    --  A stack limit register was hit; Armv8-M only, reserved before
@@ -38,14 +49,24 @@ package body System.Faults is
    ------------
 
    procedure Handle (Exception_Number, PC, LR : Word) is
+      Status : constant Word := CFSR;
+      Data   : Word := 0;
    begin
+      System.Fault_Handling.Start;
+
+      if (Status / BFAR_Valid) mod 2 = 1 then
+         Data := BFAR;
+      elsif (Status / MMFAR_Valid) mod 2 = 1 then
+         Data := MMFAR;
+      end if;
+
       if System.Console.Has_Output then
          Put (ASCII.LF & "fault ", Exception_Number);
          Put (" pc ", PC);
          Put (" lr ", LR);
-         Put (" status ", CFSR);
+         Put (" status ", Status);
 
-         if (CFSR / Stack_Overflow) mod 2 = 1 then
+         if (Status / Stack_Overflow) mod 2 = 1 then
             for C of String'(" stack overflow") loop
                System.Console.Put (C);
             end loop;
@@ -54,7 +75,12 @@ package body System.Faults is
          System.Console.Put (ASCII.LF);
       end if;
 
-      System.Machine_Reset.Stop;
+      System.Fault_Handling.Finish
+        ((Number       => Exception_Number,
+          Status       => Status,
+          PC           => To_Address (Integer_Address (PC)),
+          Caller       => To_Address (Integer_Address (LR)),
+          Data_Address => To_Address (Integer_Address (Data))));
    end Handle;
 
 end System.Faults;

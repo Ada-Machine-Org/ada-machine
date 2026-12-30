@@ -67,7 +67,8 @@ linger = 0.3                  #  for the watchdog, if the start code left it on
 
 #  The machine says what a board would not forgive
 [simulator.log]
-refuse = ["^esp8266: ", "^esp8266_watchdog "]
+refuse = ["^esp8266: "]
+restart = ["^esp8266_watchdog "]
 clock = "^esp8266_cpu_clock (\\d+) Hz"
 mhz = 160                     #  if CPU_MHz is 0
 

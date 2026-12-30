@@ -13,6 +13,7 @@
 | Unit or symbol | From | Meaning |
 |---|---|---|
 | `System.Interrupt_Lock` (body) | core | masks interrupts for a few instructions; used by the console |
+| `System.Faults` | core | Called by the trap entry: `System.Fault_Handling.Start`, one line on the console, then `Finish` with a report for the handler of the application. The entry has to disable interrupts, take the stack of the main program from its start on, and leave the processor so that another fault is taken |
 | `System.Machine_Reset` (body) | core | `Stop`: restart if `Rts_Config.Restart_On_Fault`, else halt with the console readable |
 | `__gnat_clock_init` (weak) | support | clocks; called after `.data` and `.bss` are ready and before `main` |
 | `__chip_early_init` (weak) | support | assembler before memory is ready: watchdog, boot loader state |

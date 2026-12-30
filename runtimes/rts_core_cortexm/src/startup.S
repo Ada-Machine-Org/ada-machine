@@ -39,12 +39,17 @@ _start_rom:
 	msr	msp, r0
 	ldr	r1, =__stack_start	/* an overflow becomes a fault */
 	msr	msplim, r1
-	ldr	r0, =0xE000ED24		/* SHCSR: its own exception, so that it is */
-	ldr	r1, [r0]		/* entered even without room for a frame */
-	orr	r1, r1, #(1 << 18)
-	str	r1, [r0]
 #else
 	msr	msp, r0
+#endif
+#if __ARM_ARCH > 6
+	/* Memory, bus and usage faults have their own exceptions: the number says
+	 * more, and a stack overflow on Armv8-M is taken even without room for a
+	 * frame */
+	ldr	r0, =0xE000ED24		/* SHCSR */
+	ldr	r1, [r0]
+	orr	r1, r1, #(7 << 16)
+	str	r1, [r0]
 #endif
 	ldr	r0, =__vectors
 	ldr	r1, =0xE000ED08		/* VTOR; reads as zero where missing */

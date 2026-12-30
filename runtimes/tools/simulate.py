@@ -327,16 +327,18 @@ def run_renode(elf, simulator, settings, spec, timeout):
     return {'console': text.replace('\r', ''), 'simulator': f'Renode {simulator["machine"]}'}
 
 
-def log_problems(log, simulator, settings):
+def log_problems(log, simulator, settings, spec):
     """What the simulator itself says about the program. "refuse" in "log" are
-    the lines that must not be there, "clock" finds the frequency of the
+    the lines that must not be there, "restart" those that only a test with
+    "restarts" may have. "clock" finds the frequency of the
     processor, of which the last one has to be the one of the runtime."""
     rules = simulator.get('log')
     if not rules:
         return []
+    refuse = rules['refuse'] + ([] if spec.get('restarts') else rules.get('restart', []))
     with open(log, errors='replace') as f:
         lines = f.read().splitlines()
-    problems = [x for x in lines if any(re.search(r, x) for r in rules['refuse'])]
+    problems = [x for x in lines if any(re.search(r, x) for r in refuse)]
     clocks = [int(m[1]) for x in lines if (m := re.search(rules['clock'], x))]
     wanted = settings['CPU_MHz'] or rules['mhz']
     if not clocks or clocks[-1] != wanted * 1_000_000:
@@ -391,7 +393,7 @@ def run_qemu(elf, simulator, settings, spec, timeout):
         process.terminate()
         process.wait()
         log.close()
-    problems = log_problems(log.name, simulator, settings)
+    problems = log_problems(log.name, simulator, settings, spec)
     text += ''.join(f'\nFAILED simulator: {x}' for x in problems) + '\n' * bool(problems)
     return {'console': text.replace('\r', ''), 'simulator': os.path.basename(cmd[0]) + ' ' + simulator['machine']}
 

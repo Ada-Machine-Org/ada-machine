@@ -62,6 +62,7 @@ epilogue.S
 exp.S
 extendsfdf2.c
 fabs.S
+fault_reports.ads
 fixdfdi.c
 fixdfsi.c
 fixsfdi.S
@@ -218,8 +219,13 @@ s-fatgen.adb
 s-fatgen.ads
 s-fatlfl.ads
 s-fatllf.ads
+s-faudef.adb
+s-faudef.ads
+s-fauhan.adb
+s-fauhan.ads
 s-faults.adb
 s-faults.ads
+s-faurep.ads
 s-flocon.adb
 s-flocon.ads
 s-gcmain.adb

@@ -10,7 +10,7 @@ The three profiles, so that there is something to test a runtime against. Where 
 | End of the main program | `light`: the processor stops, as after a fault. With tasking: the other tasks go on. | `tasking` |
 | Console | `Ada.Text_IO` writes to a buffer in memory (`Console_FIFO`), never to a peripheral, and never waits. What does not fit is counted in `Dropped`. With `Console_Size = 0` nothing of it is in the program. | `console` |
 | Last chance handler | Writes name or place of the exception and the message to the console, disables interrupts, then stops the processor; or restarts it with `Restart_On_Fault = true`. An application can put [its own](#a-handler-of-the-application) in its place. | `last_chance`, `own_last_chance`, `own_handler`, `own_handler_light` |
-| Processor fault | One line on the console with the number, the program counter and the status registers, then the processor stops or restarts. A handler of the application is not called. | `overflow_main` (Armv8-M) |
+| Processor fault | One line on the console with the number, the program counter and the status registers, then the processor stops or restarts. In between, an application can have [a handler of its own](#a-handler-for-faults-of-the-processor). An AVR has no faults; there it is about interrupts without a handler. | `overflow`, `overflow_main`, `faults`, `own_fault_handler*` |
 | Stack of the main program | `Main_Stack_Size` bytes at the start of the memory, so an overflow leaves the memory where the chip has nothing below, and does not change data. On the ESP32 the first 8 KB below are variables of the ROM, and an overflow into them is not noticed. With tasking the stack of the interrupts lies in between: a longer overflow is detected, a short one spoils an interrupt that comes at that time. With Armv8-M the processor checks the limit. | `overflow_main` |
 | Secondary stack | `Secondary_Stack_Size` bytes for each task, static. Too small a one raises `Storage_Error`. | `console` |
 | Heap | What is left of the memory. `Heap_Reserve` bytes must be left, else the program does not link. In `light` and `light_tasking`, `Unchecked_Deallocation` frees nothing. | `console` (alloc.), `heap` and `heap_error` (`embedded`) |
@@ -53,6 +53,49 @@ Put it into a package that the main program names in a `with` clause. The handle
 - An endless loop with `delay until Ada.Real_Time.Time_Last` stops only this task. The others go on, without what the task was there for.
 
 [`tests/own_handler`](../tests/own_handler/) and [`tests/own_handler_light`](../tests/own_handler_light/) do both.
+
+## A handler for faults of the processor
+
+A wrong address, an illegal instruction or a stack overflow that the processor notices is not an exception, and the handler above is not called. For these an application can define a second one, in every profile:
+
+```ada
+with Fault_Reports;
+
+package Safe_State is
+
+   procedure Handle (Report : Fault_Reports.Report)
+     with Export, Convention => C,
+          External_Name => "__gnat_fault_handler";
+
+end Safe_State;
+```
+
+The main program names the package in a `with` clause. Before the handler, the runtime writes its line to the console. The report has the same numbers, on every processor under the same names:
+
+| Component | Cortex-M | RISC-V | Xtensa |
+|---|---|---|---|
+| `Number` | number of the exception: 3 HardFault, 4 memory, 5 bus, 6 usage | `mcause` | vector: 8 or 9 a fault, 10 one inside another |
+| `Status` | `CFSR`; 0 on Armv6-M | `mtval` | `EXCCAUSE` |
+| `PC` | the instruction. After a write it can be a later one | the instruction | the instruction |
+| `Caller` | `LR` | `ra` | `a0` |
+| `Data_Address` | if the processor knows it; never on Armv6-M | of a wrong access | of a wrong load or store |
+
+What is not known is `Null_Address`. With tasking, `Ada.Task_Identification.Current_Task` tells which task it was; if an interrupt handler failed, the task that it interrupted.
+
+The program is over when the handler begins:
+
+- Interrupts are disabled, and no task goes on. So no `delay`, no protected objects, and nothing that waits for an interrupt. `Clock` goes on for a while, but do not rely on it.
+- It runs on the stack of the main program, from its start on, as the old one may be the reason for the fault. `Main_Stack_Size` has to be enough for it.
+- Variables may be wrong. The handler should use as few as possible, and it can come before the program is elaborated.
+- An exception must not leave it. That would call the last chance handler.
+
+So it is the place to switch outputs off, to keep the report in a variable in the section `.noinit`, which a restart does not clear, or to send it over a UART by polling. When the handler returns, the runtime stops the program, or restarts it with `Restart_On_Fault = true`.
+
+A fault in the handler does the same: the console gets `fault in the fault handler`, and the handler is not called again. There is one exception. On Armv6-M (RP2040, SAMD21, Teensy LC), a second fault after one in an interrupt handler locks the processor up, and then only a watchdog can restart it.
+
+In `light`, an interrupt without a handler counts as a fault too: `Number` is 16 or more on Cortex-M, has its highest bit set on RISC-V, and is below 8 on Xtensa. With tasking, it raises `Program_Error` in the kernel, which is for the last chance handler. An AVR has no faults, so this is all the handler is for there, and the report is empty.
+
+[`tests/own_fault_handler`](../tests/own_fault_handler/) and the tests with longer names next to it check this.
 
 ## Tasking: `light_tasking` and `embedded`
 

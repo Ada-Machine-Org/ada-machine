@@ -74,6 +74,7 @@ divmodsi4.S
 divsf3.c
 divsi3.S
 extendsfdf2.c
+fault_reports.ads
 ffsdi2.c
 ffssi2.c
 fixdfdi.c
@@ -207,8 +208,13 @@ s-fatgen.adb
 s-fatgen.ads
 s-fatlfl.ads
 s-fatllf.ads
+s-faudef.adb
+s-faudef.ads
+s-fauhan.adb
+s-fauhan.ads
 s-faults.adb
 s-faults.ads
+s-faurep.ads
 s-flocon.adb
 s-flocon.ads
 s-gcmain.adb

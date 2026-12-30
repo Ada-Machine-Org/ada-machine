@@ -57,7 +57,7 @@ A Teensy 3.x can also be asked for its loader by the program, with the instructi
 Console_FIFO.Read (Buffer, Last);
 ```
 
-That also means that the message of an unhandled exception or of a processor fault stays in memory. For a product, define a last chance handler of your own that brings the board into a safe state. For a first test, `tools/board.py teensy32` makes images that show their result on the orange LED.
+That also means that the message of an unhandled exception or of a processor fault stays in memory. For a product, define [handlers of your own](../PROFILES.md#a-handler-of-the-application) for both that bring the board into a safe state. For a first test, `tools/board.py teensy32` makes images that show their result on the orange LED.
 
 ## What the runtime uses, and what it leaves
 

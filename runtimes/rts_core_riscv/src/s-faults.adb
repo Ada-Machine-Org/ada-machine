@@ -1,8 +1,12 @@
 --  SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
 with System.Console;
+with System.Fault_Handling;
 with System.Machine_Reset;
+with System.Storage_Elements; use System.Storage_Elements;
 
 package body System.Faults is
+
+   use type System.Fault_Reports.Word;
 
    procedure Put (Text : String; Value : Word);
    --  Writes Text and Value in hexadecimal
@@ -31,7 +35,12 @@ package body System.Faults is
    ------------
 
    procedure Handle (Cause, PC, Value, RA : Word) is
+      Is_Access : constant Boolean :=
+        Cause in 0 .. 1 | 4 .. 7 | 12 .. 13 | 15;
+      --  Misaligned, not allowed, or not in the page table
    begin
+      System.Fault_Handling.Start;
+
       if System.Console.Has_Output then
          Put (ASCII.LF & "fault ", Cause);
          Put (" pc ", PC);
@@ -40,7 +49,14 @@ package body System.Faults is
          System.Console.Put (ASCII.LF);
       end if;
 
-      System.Machine_Reset.Stop;
+      System.Fault_Handling.Finish
+        ((Number       => Cause,
+          Status       => Value,
+          PC           => To_Address (Integer_Address (PC)),
+          Caller       => To_Address (Integer_Address (RA)),
+          Data_Address =>
+            (if Is_Access then To_Address (Integer_Address (Value))
+             else Null_Address)));
    end Handle;
 
    ---------------

@@ -104,8 +104,54 @@ __gnat_fault_entry:
 	msr	msplim, r4
 #endif
 	msr	msp, r3
+#if defined(__ARM_FP)
+	/* The registers of the floating-point unit are not to be stored any more
+	 * in the frame that was reserved for them: it may be outside of the
+	 * stack */
+	ldr	r3, =0xE000EF34		/* FPCCR, LSPACT */
+	ldr	r4, [r3]
+	bic	r4, r4, #1
+	str	r4, [r3]
+#endif
+	/* A fault in the handler of a HardFault would lock the processor up, and
+	 * it could not even restart. So go back to Thread mode, with a frame that
+	 * leads to __gnat_fault. PRIMASK stays set. If the fault came from an
+	 * interrupt handler, Armv6-M cannot do that. */
+	mov	r4, lr
+	movs	r5, #8			/* EXC_RETURN: to Thread mode */
+#if __ARM_ARCH > 6
+	ldr	r3, =0xE000ED14		/* CCR, NONBASETHRDENA: with other */
+	ldr	r6, [r3]		/* exceptions still active */
+	orr	r6, r6, #1
+	str	r6, [r3]
+	dsb
+	isb
+	orrs	r4, r4, r5
+#else
+	tst	r4, r5
+	beq	4f
+#endif
+	sub	sp, #32
+	str	r0, [sp, #0]
+	str	r1, [sp, #4]
+	str	r2, [sp, #8]
+	movs	r3, #0
+	str	r3, [sp, #20]		/* LR */
 	ldr	r3, =__gnat_fault
+	movs	r5, #1
+	bics	r3, r3, r5		/* the frame has the address without T */
+	str	r3, [sp, #24]
+	ldr	r3, =0x01000000		/* xPSR: T */
+	str	r3, [sp, #28]
+	movs	r5, #0x10		/* a frame without floating point */
+	orrs	r4, r4, r5
+	movs	r5, #4			/* on the main stack */
+	bics	r4, r4, r5
+	bx	r4
+#if __ARM_ARCH == 6
+4:	ldr	r3, =__gnat_fault
 	bx	r3
+#endif
 	.size	__gnat_fault_entry, . - __gnat_fault_entry
 	.pool
 

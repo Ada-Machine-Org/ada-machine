@@ -1,13 +1,16 @@
 --  SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
 --
 --  System.Faults: what happens after an exception of the processor or an
---  interrupt without a handler. The console gets one line; then the program
---  stops (System.Machine_Reset).
+--  interrupt without a handler. The console gets one line. Then the handler of
+--  the application comes, if it has one (System.Fault_Reports), and the program
+--  stops.
+
+with System.Fault_Reports;
 
 package System.Faults is
    pragma Preelaborate;
 
-   type Word is mod 2 ** System.Word_Size;
+   subtype Word is System.Fault_Reports.Word;
 
    procedure Handle (Cause, PC, Value, RA : Word)
      with Export, Convention => C, External_Name => "__gnat_fault",
