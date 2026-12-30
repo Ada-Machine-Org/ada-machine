@@ -10,7 +10,9 @@ The table [simulator] of families/<family>.toml says how to run an image:
     binary    the program; the environment variable RTS_<KIND> replaces it
     machine   argument of -M; for Renode a file of tools/renode/, without .repl
     args      more arguments; {elf} is the image, {entry} the address where it
-              starts. Default: -kernel {elf}
+              starts, {flash} the file of the next key. Default: -kernel {elf}
+    flash     a program of this directory with its arguments, which makes the
+              contents of the flash, {flash}, from {elf}
     pointer   bytes of an address, default 4
     chip, mhz for run_rp2: "rp2040" or "rp2350", and clk_sys without a setting
     only      settings for which the simulator is true to the chip, for example
@@ -25,8 +27,11 @@ import shutil
 import socket
 import struct
 import subprocess
+import sys
 import tempfile
 import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def symbol(elf, name):
@@ -199,8 +204,15 @@ def run_renode(elf, simulator, settings, spec, timeout):
 
 def run_qemu(elf, simulator, settings, spec, timeout):
     path = tempfile.mkdtemp(prefix='rts-') + '/monitor'
-    args = [a.replace('{elf}', elf).replace('{entry}', entry(elf))
-            for a in simulator.get('args', ['-kernel', '{elf}'])]
+    words = {'{elf}': elf, '{entry}': entry(elf), '{flash}': f'{elf[:-4]}.flash.bin'}
+
+    def expand(args):
+        return [re.sub(r'\{\w+\}', lambda m: words[m[0]], a) for a in args]
+
+    if 'flash' in simulator:
+        tool = expand(simulator['flash'])
+        subprocess.run([sys.executable, f'{HERE}/{tool[0]}'] + tool[1:], check=True)
+    args = expand(simulator.get('args', ['-kernel', '{elf}']))
     cmd = [os.environ.get('RTS_QEMU', simulator['binary']), '-M', simulator['machine'],
            '-display', 'none', '-serial', 'none', '-monitor', f'unix:{path},server,nowait'] + args
     log = open(f'{elf[:-4]}.simulator.log', 'w')

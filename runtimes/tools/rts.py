@@ -254,8 +254,10 @@ def main():
         langs=', '.join(f'"{x}"' for x in spec.get('languages', ['Ada'])),
         bind=', '.join(f'"{x}"' for x in spec.get('binder', [])) or '',
         link=''.join(f', "{x}"' for x in spec.get('linker', []))))
-    gprbuild(f'{app}/test_app.gpr', env, args.jobs, args.verbose)
     elf = f'{app}/{spec["main"]}.elf'
+    if os.path.exists(elf):
+        os.remove(elf)          # gprbuild does not see a change of a linker script
+    gprbuild(f'{app}/test_app.gpr', env, args.jobs, args.verbose)
     check_hooks(elf, f'{work}/adalib')
     if args.command == 'build':
         print(elf)

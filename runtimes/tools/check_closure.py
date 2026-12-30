@@ -14,10 +14,23 @@ import sys
 
 #  Supplied by the linker script, by the binder, or by the application
 ALLOWED = re.compile(r'^(main|__\w*(start|end|load|size|reserve)|_end|__data_load|'
-                     r'__vectors|__global_pointer\$|__boot_hart|'
-                     r'__gnat_ada_main_program_name|adainit|adafinal)$')
+                     r'__vectors|__gnat_ada_main_program_name|adainit|adafinal)$')
 
 lib = sys.argv[1]
+
+
+def linker_symbols():
+    """What the linker scripts of the runtime define, and its --defsym"""
+    options = open(f'{lib}/../target_options.gpr').read()
+    names = set(re.findall(r'--defsym=([\w$]+)', options))
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for crate, folder in re.findall(r'(\w+)\.Dir & "(ld[^"]*)"', options):
+        for script in glob.glob(f'{root}/{crate.lower()}/{folder}/*.ld'):
+            names |= set(re.findall(r'^\s*(?:PROVIDE\()?([\w$]+)\s*=', open(script).read(), re.M))
+    return names
+
+
+from_linker = linker_symbols()
 have = {os.path.basename(a)[:-4] for a in glob.glob(f'{lib}/*.ali')}
 lost = collections.defaultdict(set)
 for ali in glob.glob(f'{lib}/*.ali'):
@@ -45,7 +58,7 @@ for u, by in sorted(lost.items()):
     bad += 1
     print(f'unit {u} is missing, needed by {" ".join(sorted(by))}')
 for s, by in sorted(undefined.items()):
-    if s not in defined and not ALLOWED.match(s):
+    if s not in defined | from_linker and not ALLOWED.match(s):
         bad += 1
         print(f'symbol {s} is undefined, needed by {" ".join(sorted(by)[:6])}')
 print(f'{len(have)} units, {len(defined)} symbols' + (f', {bad} missing' if bad else ', complete'))
