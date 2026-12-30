@@ -170,6 +170,28 @@ def gprbuild(project, env, jobs, verbose):
         sys.exit(f'gprbuild failed: {project}')
 
 
+def check_hooks(elf, adalib):
+    """A weak reference takes no object out of a library. Whoever calls an
+    optional routine that way, as the start-up code calls the clock set-up, must
+    also ask the linker for it; else the image lacks it without any message."""
+    def symbols(path):
+        r = subprocess.run(['llvm-nm', path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           text=True, check=True)
+        return [line.split() for line in r.stdout.splitlines() if line and not line.endswith(':')]
+    weak, defined = set(), set()
+    for lib in os.listdir(adalib):
+        if lib.endswith('.a'):
+            for s in symbols(f'{adalib}/{lib}'):
+                if len(s) == 2 and s[0] in 'wv':
+                    weak.add(s[1])
+                elif len(s) == 3 and s[1] in 'TDBR':
+                    defined.add(s[2])
+    there = {s[2] for s in symbols(elf) if len(s) == 3 and int(s[0], 16)}
+    lost = sorted((weak & defined) - there)
+    if lost:
+        sys.exit(f'{elf}: the runtime has {", ".join(lost)}, but the image does not')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -234,6 +256,7 @@ def main():
         link=''.join(f', "{x}"' for x in spec.get('linker', []))))
     gprbuild(f'{app}/test_app.gpr', env, args.jobs, args.verbose)
     elf = f'{app}/{spec["main"]}.elf'
+    check_hooks(elf, f'{work}/adalib')
     if args.command == 'build':
         print(elf)
         return
