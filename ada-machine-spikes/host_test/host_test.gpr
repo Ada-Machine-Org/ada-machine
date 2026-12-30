@@ -10,6 +10,8 @@ with "../frsky_d8/frsky_d8.gpr";
 with "config/host_test_config.gpr";
 
 project Host_Test is
+   GPR_Tool := external ("GPR_TOOL", "gprbuild");
+
    --  test_support/ is the spikes' shared test-mode runner (verdict line,
    --  halt stub); dump_log_stream drives it over mocks to produce real
    --  UART bytes for tools/test_decode_log.py.
@@ -28,6 +30,21 @@ project Host_Test is
       --  crate name ("host_test").
       for Executable ("main.adb") use "host_test";
       for Executable ("dump_log_stream.adb") use "dump_log_stream";
+
+      --  Ada guarantees Integer only 16 bits (RM 3.5.4(21)), and on AVR
+      --  that is all it has. GNATprove therefore analyzes the portable
+      --  code here with a host description whose Integer has 16 bits and
+      --  Long_Integer 32 (tools/target/host_int16.atp), so code that
+      --  silently relies on a wider Integer fails its proof on every
+      --  host run. The real host build keeps the host's own sizes.
+      case GPR_Tool is
+         when "gnatprove" =>
+            for Global_Compilation_Switches ("Ada") use
+              ("-gnateT=" & Project'Project_Dir
+               & "../tools/target/host_int16.atp");
+         when others =>
+            null;
+      end case;
    end Builder;
 
    package Compiler is

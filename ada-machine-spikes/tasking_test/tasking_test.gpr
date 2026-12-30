@@ -6,6 +6,8 @@ with "../machine_tasking/machine_tasking.gpr";
 with "config/tasking_test_config.gpr";
 
 project Tasking_Test is
+   GPR_Tool := external ("GPR_TOOL", "gprbuild");
+
    for Source_Dirs use ("src", "config");
    for Object_Dir use "obj";
    for Main use ("main.adb");
@@ -16,6 +18,16 @@ project Tasking_Test is
       --  The tasking constructs are SPARK only under a declared profile
       --  (SPARK RM 9(2)); see spike3_esp.gpr.
       for Global_Configuration_Pragmas use "ravenscar.adc";
+
+      --  GNATprove analyzes with a 16-bit Integer, as in host_test.gpr.
+      case GPR_Tool is
+         when "gnatprove" =>
+            for Global_Compilation_Switches ("Ada") use
+              ("-gnateT=" & Project'Project_Dir
+               & "../tools/target/host_int16.atp");
+         when others =>
+            null;
+      end case;
    end Builder;
 
    package Compiler is

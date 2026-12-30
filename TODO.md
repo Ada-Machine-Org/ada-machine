@@ -1290,6 +1290,36 @@ check is a check nobody makes. Spike 5 has none left. In spike 2's closure these
       calibration data.
 - [ ] `spike2_avr/src/main.adb` has a `pragma Assume` that USART0 is off at start.
 
+### 19. Integer widths: own types instead of the target's `Integer` (ARCHITECTURE §6.6)
+On AVR `Integer` has 16 bits. BME280 turned its pressure count into `Hectopascal` with
+`One_Pa * Integer (P_Pa)`, and `P_Pa` reaches 110 000: wrong pressures on AVR, unnoticed
+because `-gnatp` suppresses the check. GNATprove did report it in spike 2's closure, as one
+range check among ~40 accepted Bosch-arithmetic residuals.
+- [x] Rule in ARCHITECTURE §6.6: portable code declares its own range or fixed-point
+      types for what it computes; no `Integer`/`Natural`/`Positive`/`Long_Integer` for
+      such values.
+- [x] Detection without an AVR build: `host_test` and `tasking_test` are proved with
+      `tools/target/host_int16.atp` (the host, but `Integer` 16 bits, `Long_Integer`
+      32), passed to GNATprove only (`-gnateT=`, `GPR_TOOL = gnatprove`). Compared with
+      the host's own sizes, that run found exactly the `Integer (P_Pa)` check, nothing
+      else in host_test's closure; tasking_test has no new residual.
+- [x] `bme280.adb`: the counts become results through an own type `Count_Value`
+      (`delta 0.01`, ±200 000, Small 0.01) and an exact `/ 100`, in three small
+      functions with preconditions (`To_Celsius`, `To_Hectopascal`, `To_Percent_RH`), so
+      each proof sees only its own bounds. `Poll` has its own type `Poll_Count`.
+      Checked: host_test passes (25.08 degC / 1006.53 hPa / 20.78 %RH); the range check
+      is gone from spike 2's proof (SPI and I2C), no new residual; `make sim-avr` passes
+      its 5 cases, which judge the verdict only, not the pressure value.
+- [ ] The contract in `machine` still uses the target's types for quantities: `Timeout_Ms
+      : Natural` (32.7 s on AVR), `Delay_Us (Us : Natural)` (32 ms on AVR),
+      `Generic_Clock.Ticks_Per_Second : Positive` (no rate above 32 767 Hz, see #16),
+      `Milliseconds is Natural`. Own types (`Machine.Milliseconds`, `Microseconds`,
+      `Hertz`) change every HAL and adapter that implements them (about 80 files).
+- [ ] Remaining uses in portable crates: buffer lengths and indices (`Byte_Array`'s
+      `Positive` index, `Last : Natural`) are bounded by memory and harmless, but still
+      platform types; `cc2500`/`frsky_d8` convert through `Integer`; the spikes' mains log
+      `Integer (M.Temperature / Celsius'(0.01))`.
+
 ---
 
 ## Not in scope here

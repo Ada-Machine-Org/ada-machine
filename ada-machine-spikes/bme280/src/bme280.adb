@@ -111,14 +111,29 @@ is
      with Pre  => Lo <= Hi,
           Post => Clamp'Result in Lo .. Hi;
 
-   --  §6.6: 'Fixed_Value is not yet supported by GNATprove, so the raw
-   --  hundredths/Pa counts are turned into fixed-point values through the
-   --  ordinary Ada fixed * integer multiply instead (exact, no float).
-   --  'Base, not the subtype: Hectopascal's own range (300.00 .. 1100.00)
-   --  does not include the 0.01 unit value itself.
-   One_Cent : constant Celsius'Base     := 0.01;
-   One_Pa   : constant Hectopascal'Base := 0.01;
-   One_RH   : constant Percent_RH'Base  := 0.01;
+   --  The compensation yields counts: hundredths of a degC or %RH, and
+   --  pascals (hundredths of a hPa). Count_Value is an own type that holds
+   --  such a count as a value with two decimals. The conversion from the
+   --  count is exact, the division by 100 is exact too (the representation
+   --  is a multiple of 100), and so is the conversion to the result type,
+   --  which has the same Small. Not the predefined "fixed * Integer":
+   --  Integer has only 16 bits on AVR, and 110_000 Pa does not fit in it.
+   --  Not 'Fixed_Value either, which GNATprove does not support yet (§6.6).
+   type Count_Value is delta 0.01 range -200_000.00 .. 200_000.00
+     with Small => 0.01;
+
+   --  One small function each, so each proof sees only its own bounds.
+   function To_Celsius (Cents : Integer_64) return Celsius is
+     (Celsius (Count_Value (Cents) / 100))
+     with Pre => Cents in -4_000 .. 8_500;
+
+   function To_Hectopascal (Pa : Integer_64) return Hectopascal is
+     (Hectopascal (Count_Value (Pa) / 100))
+     with Pre => Pa in 30_000 .. 110_000;
+
+   function To_Percent_RH (Cents : Integer_64) return Percent_RH is
+     (Percent_RH (Count_Value (Cents) / 100))
+     with Pre => Cents in 0 .. 10_000;
 
    --  Operations -----------------------------------------------------
 
@@ -209,13 +224,17 @@ is
       if A /= Regmap.Ok then Fail (Status, A); end if;
    end Configure;
 
+   --  Status reads while a conversion runs: 60 is well past the longest
+   --  conversion time (datasheet 9.1), one more means "gave up".
+   type Poll_Count is range 0 .. 61;
+
    procedure Measure (Result : out Measurement;
                       Status : in out Device_Status)
    is
       A    : Regmap.Access_Status := Regmap.Ok;
       St   : Byte_Array (1 .. 1);
       D    : Byte_Array (1 .. 8);              --  0xF7 .. 0xFE
-      Poll : Natural := 0;
+      Poll : Poll_Count := 0;
 
       Adc_P, Adc_T, Adc_H : Integer_64;
 
@@ -324,9 +343,9 @@ is
       P_Pa    := Clamp (P_Pa, 30_000, 110_000);
       H_Cent  := Clamp ((ASR (VH, 12) * 100 + 512) / 1_024, 0, 10_000);
 
-      Result.Temperature := Celsius     (One_Cent * Integer (T_Cents));
-      Result.Pressure    := Hectopascal (One_Pa   * Integer (P_Pa));
-      Result.Humidity    := Percent_RH  (One_RH   * Integer (H_Cent));
+      Result.Temperature := To_Celsius (T_Cents);
+      Result.Pressure    := To_Hectopascal (P_Pa);
+      Result.Humidity    := To_Percent_RH (H_Cent);
    end Measure;
 
 end BME280;
