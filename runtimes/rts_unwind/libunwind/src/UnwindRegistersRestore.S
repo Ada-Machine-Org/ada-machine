@@ -1221,6 +1221,35 @@ DEFINE_LIBUNWIND_FUNCTION(_ZN9libunwind15Registers_s390x6jumptoEv)
   // Return to PSWA (was loaded into %r1 above)
   br %r1
 
+#elif defined(__xtensa__) && defined(__XTENSA_WINDOWED_ABI__)
+
+// void libunwind::Registers_xtensa::jumpto(), this in a2.  It pretends to be
+// the callee of the frame with the landing pad and returns: the window of that
+// frame is in the stack, so "retw" makes the processor load it from there, and
+// a2 and a3 are what was put into their places.  An interrupt may come at any
+// time: it leaves the 16 bytes below the stack pointer alone, and "this" is not
+// needed any more when the stack pointer changes.
+  .p2align 2
+DEFINE_LIBUNWIND_FUNCTION(_ZN9libunwind16Registers_xtensa6jumptoEv)
+  entry a1, 48
+  movi a14, 4
+  call12 __unw_xtensa_spill_windows
+  l32i a5, a2, 20               // stack pointer of the callee
+  addi a6, a5, -16
+  l32i a7, a2, 8
+  s32i a7, a6, 8                // a2 and a3 of the landing pad
+  l32i a7, a2, 12
+  s32i a7, a6, 12
+  l32i a0, a2, 16
+  extui a0, a0, 30, 2           // size of the window, as the call had it
+  slli a0, a0, 30
+  l32i a7, a2, 24
+  slli a7, a7, 2
+  srli a7, a7, 2                // the address without its two highest bits
+  or a0, a0, a7
+  mov a1, a5
+  retw
+
 #elif defined(__xtensa__)
 
 // void libunwind::Registers_xtensa::jumpto(), this in a2.  a0 and a4 .. a11

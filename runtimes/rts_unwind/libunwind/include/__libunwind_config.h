@@ -186,8 +186,13 @@
   _LIBUNWIND_HIGHEST_DWARF_REGISTER_LOONGARCH
 #elif defined(__xtensa__)
 #define _LIBUNWIND_TARGET_XTENSA 1
+#if defined(__XTENSA_WINDOWED_ABI__)
+#define _LIBUNWIND_CONTEXT_SIZE 4
+#define _LIBUNWIND_CURSOR_SIZE 10
+#else
 #define _LIBUNWIND_CONTEXT_SIZE 9
 #define _LIBUNWIND_CURSOR_SIZE 15
+#endif
 #define _LIBUNWIND_HIGHEST_DWARF_REGISTER                                      \
   _LIBUNWIND_HIGHEST_DWARF_REGISTER_XTENSA
 #elif defined(__wasm__)

@@ -5333,8 +5333,77 @@ inline void Registers_loongarch::setVectorRegister(int, v128) {
 
 #if defined(_LIBUNWIND_TARGET_XTENSA)
 #if defined(__XTENSA_WINDOWED_ABI__)
-#error "Only the call0 ABI: the tables do not describe register windows."
-#endif
+extern "C" int __unw_getcontext(unw_context_t *);
+
+/// The state of a thread with register windows. The DWARF tables say nothing
+/// about the registers of a caller, and they need not: __unw_getcontext makes
+/// the processor store the windows of all callers in the stack, where a0 .. a3
+/// of a frame are in the 16 bytes below the stack pointer of its callee.  a4 ..
+/// a11 are in the frame itself, and only the processor needs to find them.
+class _LIBUNWIND_HIDDEN Registers_xtensa {
+public:
+  Registers_xtensa() { memset(&_registers, 0, sizeof(_registers)); }
+  Registers_xtensa(const void *registers) {
+    static_assert((check_fit<Registers_xtensa, unw_context_t>::does_fit),
+                  "xtensa registers do not fit into unw_context_t");
+    memcpy(&_registers, registers, sizeof(_registers));
+    _registers.__pc = codeAddress(_registers.__link);
+  }
+  /// The registers after the return from this frame.
+  void stepToCaller() {
+    _registers.__link = _registers.__r[0];
+    _registers.__pc = codeAddress(_registers.__link);
+    _registers.__callee_sp = _registers.__r[1];
+    memcpy(_registers.__r,
+           reinterpret_cast<const void *>(_registers.__callee_sp - 16),
+           sizeof(_registers.__r));
+  }
+  bool validRegister(int n) const {
+    return n == UNW_REG_IP || n == UNW_REG_SP || (n >= 0 && n <= 3);
+  }
+  uint32_t getRegister(int n) const {
+    if (n >= 0 && n <= 3) return _registers.__r[n];
+    if (n == UNW_REG_IP) return _registers.__pc;
+    if (n == UNW_REG_SP) return _registers.__r[1];
+    _LIBUNWIND_ABORT("unsupported xtensa register");
+  }
+  /// jumpto() takes over the pc and what a landing pad gets in a2 and a3.
+  void setRegister(int n, uint32_t v) {
+    if (n == 2 || n == 3) _registers.__r[n] = v;
+    else if (n == UNW_REG_IP) _registers.__pc = v;
+    else _LIBUNWIND_ABORT("unsupported xtensa register");
+  }
+  bool validFloatRegister(int) const { return false; }
+  double getFloatRegister(int) const { _LIBUNWIND_ABORT("xtensa float"); }
+  void setFloatRegister(int, double) { _LIBUNWIND_ABORT("xtensa float"); }
+  bool validVectorRegister(int) const { return false; }
+  v128 getVectorRegister(int) const { _LIBUNWIND_ABORT("xtensa vector"); }
+  void setVectorRegister(int, v128) { _LIBUNWIND_ABORT("xtensa vector"); }
+  static const char *getRegisterName(int) { return "a?"; }
+  void jumpto();
+  static constexpr int lastDwarfRegNum() {
+    return _LIBUNWIND_HIGHEST_DWARF_REGISTER_XTENSA;
+  }
+  static int getArch() { return REGISTERS_XTENSA; }
+  uint32_t getSP() const { return _registers.__r[1]; }
+  uint32_t getIP() const { return _registers.__pc; }
+private:
+  /// A return address has the size of the caller's window in its two highest
+  /// bits; code is in the same 1 GB as this. 0 marks the outermost frame.
+  static uint32_t codeAddress(uint32_t link) {
+    if (link == 0) return 0;
+    return (link & 0x3fffffff) |
+           (reinterpret_cast<uint32_t>(&__unw_getcontext) & 0xc0000000);
+  }
+  struct xtensa_thread_state_t {
+    uint32_t __r[4];
+    uint32_t __link;      ///< return address of the callee, as in its a0
+    uint32_t __callee_sp;
+    uint32_t __pc;
+  };
+  xtensa_thread_state_t _registers;
+};
+#else
 /// Registers_xtensa holds a0 .. a15 and the pc of a thread, call0 ABI.
 class _LIBUNWIND_HIDDEN Registers_xtensa {
 public:
@@ -5379,6 +5448,7 @@ private:
   struct xtensa_thread_state_t { uint32_t __r[16]; uint32_t __pc; };
   xtensa_thread_state_t _registers;
 };
+#endif // __XTENSA_WINDOWED_ABI__
 #endif // _LIBUNWIND_TARGET_XTENSA
 } // namespace libunwind
 

@@ -1197,6 +1197,39 @@ DEFINE_LIBUNWIND_FUNCTION(__unw_getcontext)
   lghi %r2, 0
   br %r14
 
+#elif defined(__xtensa__) && defined(__XTENSA_WINDOWED_ABI__)
+
+// Makes the processor store the register windows of all callers in the stack.
+// Each call moves the window by 12 registers, and the access to a12 saves what
+// callers still have in a4 .. a15 of the new window; a2 = 4 calls visit all 64
+// registers. Interrupts may stay on.
+  .p2align 2
+DEFINE_LIBUNWIND_FUNCTION(__unw_xtensa_spill_windows)
+  entry a1, 48
+  mov a12, a12
+  addi a14, a2, -1
+  beqz a14, 1f
+  call12 __unw_xtensa_spill_windows
+1:
+  retw
+
+// Registers_xtensa has the layout. The caller's a0 .. a3 are below the stack
+// pointer of this function.
+  .p2align 2
+DEFINE_LIBUNWIND_FUNCTION(__unw_getcontext)
+  entry a1, 48
+  movi a14, 4
+  call12 __unw_xtensa_spill_windows
+  addi a4, a1, -16
+  .irp i,0,4,8,12
+    l32i a5, a4, \i
+    s32i a5, a2, \i
+  .endr
+  s32i a0, a2, 16
+  s32i a1, a2, 20
+  movi a2, 0
+  retw
+
 #elif defined(__xtensa__)
 
   .p2align 2

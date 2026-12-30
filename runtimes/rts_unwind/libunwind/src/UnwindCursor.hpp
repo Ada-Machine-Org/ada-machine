@@ -1050,9 +1050,15 @@ private:
   bool getInfoFromDwarfSection(pint_t pc, const UnwindInfoSections &sects,
                                             uint32_t fdeSectionOffsetHint=0);
   int stepWithDwarfFDE(bool stage2) {
+#if defined(_LIBUNWIND_TARGET_XTENSA) && defined(__XTENSA_WINDOWED_ABI__)
+    (void)stage2;
+    _registers.stepToCaller();
+    return UNW_STEP_SUCCESS;
+#else
     return DwarfInstructions<A, R>::stepWithDwarf(
         _addressSpace, (pint_t)this->getReg(UNW_REG_IP),
         (pint_t)_info.unwind_info, _registers, _isSignalFrame, stage2);
+#endif
   }
 #endif
 
