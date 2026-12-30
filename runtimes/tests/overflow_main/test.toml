@@ -1,0 +1,8 @@
+#  The main program leaves its stack: a processor with stack limits stops at
+#  once and says why
+main = "overflow_main"
+families = ["rp2350", "test_armv8m"]
+expect = ['^start', '^fault 00000006 .* stack overflow$']
+refuse = ['still running']
+end = 'stack overflow|still running'
+timeout = 10

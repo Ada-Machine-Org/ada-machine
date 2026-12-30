@@ -1,0 +1,8 @@
+#  Atomic operations of 1, 2 and 4 bytes: what they return, what they store, and
+#  that they leave the interrupt mask alone
+main = "atomics_test"
+languages = ["Ada", "C"]
+families = ["rp2040", "rp2350", "test_armv6m", "test_armv8m"]
+expect = ['^DONE']
+refuse = ['FAILED']
+timeout = 20
