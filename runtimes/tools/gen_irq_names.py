@@ -25,7 +25,7 @@ for path in args.headers:
     device = os.path.basename(path)[:-2].upper()
     for m in re.finditer(r'^\s*(\w+?)_IRQn\s*=\s*(-?\d+)', text, re.M):
         number = int(m[2])
-        if number < 0:
+        if number < 0 or m[1] == 'PERIPH_COUNT':
             continue
         entry = names.setdefault(m[1], [number, []])
         if entry[0] != number:

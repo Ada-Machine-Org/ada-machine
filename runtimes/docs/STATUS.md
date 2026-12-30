@@ -6,3 +6,4 @@
 |---|---|---|---|
 | `light_stm32f4`, `light_tasking_stm32f4` | yes | QEMU `netduinoplus2` (F405, F407) | no |
 | `light_nrf52`, `light_tasking_nrf52` | yes | Renode (nRF52840) | no |
+| `light_samd51`, `light_tasking_samd51` | yes | Renode, processor and SysTick only | no |

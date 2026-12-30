@@ -43,3 +43,12 @@ leaf = "light_tasking_nrf52"
 units = ["s-nrrtco.ads"]
 level = 2
 variants = [ {} ]
+
+[samd51]
+leaf = "light_samd51"
+units = ["s-samclo.adb", "s-closta.ads"]
+level = 1
+variants = [
+  { Crystal_32K = true },
+  { Crystal_32K = false, SYSCLK_MHz = 50 },
+]
