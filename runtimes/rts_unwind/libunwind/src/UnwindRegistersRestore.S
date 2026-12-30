@@ -1221,6 +1221,22 @@ DEFINE_LIBUNWIND_FUNCTION(_ZN9libunwind15Registers_s390x6jumptoEv)
   // Return to PSWA (was loaded into %r1 above)
   br %r1
 
+#elif defined(__xtensa__)
+
+// void libunwind::Registers_xtensa::jumpto(), this in a2.  a0 and a4 .. a11
+// are dead at a landing pad.  The stack pointer changes last: the state lies
+// below the new stack pointer, where an interrupt may overwrite it.
+  .p2align 2
+DEFINE_LIBUNWIND_FUNCTION(_ZN9libunwind16Registers_xtensa6jumptoEv)
+  l32i a0, a2, 64
+  .irp i,3,12,13,14,15
+    l32i a\i, a2, (4 * \i)
+  .endr
+  l32i a4, a2, 4
+  l32i a2, a2, 8
+  mov a1, a4
+  jx a0
+
 #elif defined(__loongarch__) && __loongarch_grlen == 64
 
 //

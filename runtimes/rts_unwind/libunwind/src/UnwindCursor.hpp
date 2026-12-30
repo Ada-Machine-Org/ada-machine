@@ -1284,6 +1284,12 @@ private:
   }
 #endif
 
+#if defined(_LIBUNWIND_TARGET_XTENSA)
+  compact_unwind_encoding_t dwarfEncoding(Registers_xtensa &) const {
+    return 0;
+  }
+#endif
+
 #if defined(_LIBUNWIND_TARGET_LOONGARCH)
   compact_unwind_encoding_t dwarfEncoding(Registers_loongarch &) const {
     return 0;

@@ -1197,6 +1197,17 @@ DEFINE_LIBUNWIND_FUNCTION(__unw_getcontext)
   lghi %r2, 0
   br %r14
 
+#elif defined(__xtensa__)
+
+  .p2align 2
+DEFINE_LIBUNWIND_FUNCTION(__unw_getcontext)
+  .irp i,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+    s32i a\i, a2, (4 * \i)
+  .endr
+  s32i a0, a2, 64
+  movi a2, 0
+  ret
+
 #elif defined(__loongarch__) && __loongarch_grlen == 64
 
 #

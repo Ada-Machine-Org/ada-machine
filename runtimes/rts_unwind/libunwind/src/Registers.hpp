@@ -41,6 +41,7 @@ enum {
   REGISTERS_VE,
   REGISTERS_S390X,
   REGISTERS_LOONGARCH,
+  REGISTERS_XTENSA,
 };
 
 #if defined(_LIBUNWIND_TARGET_I386)
@@ -5330,6 +5331,55 @@ inline void Registers_loongarch::setVectorRegister(int, v128) {
 }
 #endif //_LIBUNWIND_TARGET_LOONGARCH
 
+#if defined(_LIBUNWIND_TARGET_XTENSA)
+#if defined(__XTENSA_WINDOWED_ABI__)
+#error "Only the call0 ABI: the tables do not describe register windows."
+#endif
+/// Registers_xtensa holds a0 .. a15 and the pc of a thread, call0 ABI.
+class _LIBUNWIND_HIDDEN Registers_xtensa {
+public:
+  Registers_xtensa() { memset(&_registers, 0, sizeof(_registers)); }
+  Registers_xtensa(const void *registers) {
+    static_assert((check_fit<Registers_xtensa, unw_context_t>::does_fit),
+                  "xtensa registers do not fit into unw_context_t");
+    memcpy(&_registers, registers, sizeof(_registers));
+  }
+  bool validRegister(int n) const {
+    return n == UNW_REG_IP || n == UNW_REG_SP || (n >= 0 && n <= 15);
+  }
+  uint32_t getRegister(int n) const {
+    if (n >= 0 && n <= 15) return _registers.__r[n];
+    if (n == UNW_REG_IP) return _registers.__pc;
+    if (n == UNW_REG_SP) return _registers.__r[1];
+    _LIBUNWIND_ABORT("unsupported xtensa register");
+  }
+  void setRegister(int n, uint32_t v) {
+    if (n >= 0 && n <= 15) _registers.__r[n] = v;
+    else if (n == UNW_REG_IP) _registers.__pc = v;
+    else if (n == UNW_REG_SP) _registers.__r[1] = v;
+    else _LIBUNWIND_ABORT("unsupported xtensa register");
+  }
+  bool validFloatRegister(int) const { return false; }
+  double getFloatRegister(int) const { _LIBUNWIND_ABORT("xtensa float"); }
+  void setFloatRegister(int, double) { _LIBUNWIND_ABORT("xtensa float"); }
+  bool validVectorRegister(int) const { return false; }
+  v128 getVectorRegister(int) const { _LIBUNWIND_ABORT("xtensa vector"); }
+  void setVectorRegister(int, v128) { _LIBUNWIND_ABORT("xtensa vector"); }
+  static const char *getRegisterName(int) { return "a?"; }
+  void jumpto();
+  static constexpr int lastDwarfRegNum() {
+    return _LIBUNWIND_HIGHEST_DWARF_REGISTER_XTENSA;
+  }
+  static int getArch() { return REGISTERS_XTENSA; }
+  uint32_t getSP() const { return _registers.__r[1]; }
+  void setSP(uint32_t v) { _registers.__r[1] = v; }
+  uint32_t getIP() const { return _registers.__pc; }
+  void setIP(uint32_t v) { _registers.__pc = v; }
+private:
+  struct xtensa_thread_state_t { uint32_t __r[16]; uint32_t __pc; };
+  xtensa_thread_state_t _registers;
+};
+#endif // _LIBUNWIND_TARGET_XTENSA
 } // namespace libunwind
 
 #endif // __REGISTERS_HPP__
