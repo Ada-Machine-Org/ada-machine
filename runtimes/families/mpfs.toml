@@ -5,7 +5,7 @@ name = "mpfs"
 title = "PolarFire SoC"
 description = "the U54 harts of PolarFire SoC and FU540"
 arch = "rv64gc"
-profiles = ["light", "light_tasking"]
+profiles = ["light", "light_tasking", "embedded"]
 
 [sources]
 support = ["src"]
@@ -126,3 +126,21 @@ args = ["-smp", "5", "-m", "2G", "-bios", "none", "-device", "loader,file={elf},
 [simulator.fu540]
 machine = "sifive_u"
 args = ["-smp", "5", "-m", "256M", "-bios", "none", "-device", "loader,file={elf},cpu-num=0", "-device", "loader,addr={entry},cpu-num=1", "-device", "loader,addr={entry},cpu-num=2", "-device", "loader,addr={entry},cpu-num=3", "-device", "loader,addr={entry},cpu-num=4"]
+
+[[variants]]
+Memory = "lim"
+
+[[variants]]
+Memory = "envm"
+Hart = 3
+
+[[variants]]
+Memory = "ddr"
+Boot_Role = "secondary"
+
+[[variants]]
+Device = "fu540"
+Hart = 2
+
+[[variants]]
+Memory = "envm_scratchpad"

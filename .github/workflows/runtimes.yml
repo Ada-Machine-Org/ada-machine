@@ -31,9 +31,9 @@ env:
   GNATPROVE_SHA: 82528bef29857e239373fcc36732837d743f5a00805d502c70455422ffc97191
   RENODE: https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.linux-portable.tar.gz
   RENODE_SHA: ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c
-  ESP_QEMU: https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817
-  ESP_QEMU_RISCV_SHA: 373b37a68bae3ef441ead24a7bfc950fcbfc274cbdd2b628fc6915f179eb1d8e
-  ESP_QEMU_XTENSA_SHA: 588bfaccd0f929650655d10a580f020c6ba9c131712d8fa519280081b8d126eb
+  ESP_QEMU: https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20260417
+  ESP_QEMU_RISCV_SHA: 547f03e04701a92cbb699f7f7d015adc1f5b5ef93cbb94c0dd9b7107e2d84e77
+  ESP_QEMU_XTENSA_SHA: 0eecb2a34a5586c0e59110f77b9343b7b336e82fdb0e1a30e1dc1bab8a547e35
 
 defaults:
   run:
@@ -113,7 +113,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             qemu-system-arm qemu-system-misc simavr libsdl2-2.0-0 libslirp0
           ci/fetch.sh "$FSF/$GPRBUILD" "$GPRBUILD_SHA" ~/gprbuild
-          v=softmmu-esp_develop_9.2.2_20250817-x86_64-linux-gnu.tar.xz
+          v=softmmu-esp_develop_9.2.2_20260417-x86_64-linux-gnu.tar.xz
           ci/fetch.sh "$ESP_QEMU/qemu-riscv32-$v" "$ESP_QEMU_RISCV_SHA" ~/qemu-esp-riscv
           ci/fetch.sh "$ESP_QEMU/qemu-xtensa-$v" "$ESP_QEMU_XTENSA_SHA" ~/qemu-esp-xtensa
           if grep -q '^kind = "renode"' families/${{ matrix.family }}.toml; then

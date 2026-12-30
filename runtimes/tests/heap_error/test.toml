@@ -5,4 +5,3 @@ profiles = ["embedded"]
 expect = ['^DONE']
 refuse = ['FAILED', 'unhandled']
 timeout = 10
-compiler_fault = "GNAT-LLVM 16.1.7 declares __gnat_malloc and __gnat_free as functions that never raise"

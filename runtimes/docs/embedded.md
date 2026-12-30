@@ -42,14 +42,6 @@ The heap is all memory behind the variables, up to the end of the RAM. `Heap_Res
 
 ## Limits
 
-- **GNAT-LLVM 16.1.7 does not find a handler around `new`** in the same subprogram, or in one that is inlined into it: the exception goes to the last chance handler, because the compiler believes that `new` never raises. Until that is corrected, use the pool explicitly where `Storage_Error` has to be handled. The heap is the same:
-
-  ```ada
-  with System.Pool_Global;
-  ...
-  pragma Default_Storage_Pool (System.Pool_Global.Global_Pool_Object);
-  ```
-
 - Containers of a class-wide type (`Indefinite_Vectors` of `Shape'Class`) do not compile, since `System.Strings.Stream_Ops` is not there. GNAT's own embedded runtimes have this limit too. Containers of access values do.
 - One processor core.
 - Tasking is that of the Jorvik profile: no `abort`, no `select`, no tasks that are created at run time.
