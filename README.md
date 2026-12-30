@@ -2,10 +2,11 @@
 
 <img src="assets/ada-machine.jpg" alt="Ada Machine" style="width: 100%; max-width: 1408px;">
 
-> **This branch holds the runtime experiments.** The production implementation and the design documents are on [`main`](https://github.com/Ada-Machine-Org/ada-machine/tree/main).
+> **This branch holds the runtimes.** The production implementation and the design documents are on [`main`](https://github.com/Ada-Machine-Org/ada-machine/tree/main).
 >
-> - Here: the runtime crates in [`rts-spikes/`](rts-spikes/) and the logs of bringing them up, [RTS-PRODUCTION.md](RTS-PRODUCTION.md) and [RTS-POLARFIRE.md](RTS-POLARFIRE.md).
-> - This branch takes corrections to that code, and nothing new ([#13](https://github.com/Ada-Machine-Org/ada-machine/issues/13), [CONTRIBUTING.md](https://github.com/Ada-Machine-Org/ada-machine/blob/main/CONTRIBUTING.md)).
+> - [`runtimes/`](runtimes/): the runtimes for [gnat-llvm](https://github.com/Ada-Machine-Org/gnat-llvm), with their tests, proofs and [status](runtimes/docs/STATUS.md).
+> - The experiments before them: the runtime crates in [`rts-spikes/`](rts-spikes/) and the logs of bringing them up, [RTS-PRODUCTION.md](RTS-PRODUCTION.md) and [RTS-POLARFIRE.md](RTS-POLARFIRE.md).
+> - Apart from `runtimes/`, this branch takes corrections, and nothing new ([#13](https://github.com/Ada-Machine-Org/ada-machine/issues/13), [CONTRIBUTING.md](https://github.com/Ada-Machine-Org/ada-machine/blob/main/CONTRIBUTING.md)).
 > - [RTS.md](RTS.md) and [RTS-GUIDE.md](RTS-GUIDE.md) are maintained on `main` since 2026-12-27; the copies here are of that day.
 > - The concept document below, `TODO.md` and `ada-machine-spikes/` are as they were when this branch left `main` on 2026-10-05. The current concept document is on `main`, the current spikes are on [`spikes`](https://github.com/Ada-Machine-Org/ada-machine/tree/spikes).
 
