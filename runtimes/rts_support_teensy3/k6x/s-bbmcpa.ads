@@ -23,8 +23,9 @@ package System.BB.MCU_Parameters is
    Has_FPU            : constant Boolean := True;
    NVIC_Priority_Bits : constant := 4;
 
-   Last_Interrupt  : constant := (if Is_K64 then 85 else 99);
-   --  RTS_IRQ_COUNT in the family file is one more than the larger number
+   Last_Interrupt  : constant := 99;
+   --  That of the K66. The K64 ends at 85, but Ada.Interrupts.Names is the same
+   --  for both. RTS_IRQ_COUNT in the family file is one more.
    Alarm_Interrupt : constant := 49;
    --  Of channel 1 of the PIT
 
