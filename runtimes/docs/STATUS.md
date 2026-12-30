@@ -8,7 +8,7 @@
 | `light_nrf52`, `light_tasking_nrf52`, `embedded_nrf52` | yes | Renode (nRF52840) | no |
 | `light_samd51`, `light_tasking_samd51`, `embedded_samd51` | yes | Renode, processor and SysTick only | no |
 | `light_samd21`, `light_tasking_samd21` | yes | Renode, processor and SysTick only | no |
-| `light_rp2040`, `light_tasking_rp2040`, `embedded_rp2040` | yes | rp2040js with our clock and reset model | no |
+| `light_rp2040`, `light_tasking_rp2040`, `embedded_rp2040` | yes | rp2040js with our clock and reset model | [Pico](#on-boards) |
 | `light_rp2350`, `light_tasking_rp2350`, `embedded_rp2350` | yes | rp2350js with our clock and reset model; overflow of the main stack only as `test_armv8m` in QEMU | no |
 | `light_mpfs`, `light_tasking_mpfs`, `embedded_mpfs` | yes | QEMU `microchip-icicle-kit` (harts 1 to 4; `lim`, `envm`, `ddr`) and `sifive_u` (FU540); not the scratchpad settings | no |
 | `light_esp32c3`, `light_tasking_esp32c3`, `embedded_esp32c3` | yes | Espressif's QEMU `esp32c3`, esp-develop-9.2.2-20260417 (`ram` and `flash`); it has no PLL | no |
@@ -16,11 +16,25 @@
 | `light_esp32s3`, `light_tasking_esp32s3`, `embedded_esp32s3` | yes | QEMU `esp32s3` of Espressif, from the ROM on | no |
 | `light_esp8266`, `light_tasking_esp8266`, `embedded_esp8266` | yes, but `containers` does not fit | QEMU with [our machine `esp8266`](chips/esp8266.md#how-it-is-tested), from the boot ROM on | no |
 | `light_teensylc`, `light_tasking_teensylc` | yes | Renode with our clock, watchdog and timer models | no |
-| `light_teensy32`, `light_tasking_teensy32`, `embedded_teensy32` | yes | Renode with our clock, watchdog and timer models | no |
+| `light_teensy32`, `light_tasking_teensy32`, `embedded_teensy32` | yes | Renode with our clock, watchdog and timer models | [Teensy 3.2](#on-boards) |
 | `light_teensy3x`, `light_tasking_teensy3x`, `embedded_teensy3x` | yes | Renode with our clock, watchdog and timer models (Teensy 3.5, 3.6) | no |
 | `light_teensy4`, `light_tasking_teensy4`, `embedded_teensy4` | yes | Renode with our clock, voltage, memory and watchdog models | no |
-| `light_avr` | all 203 chips | `tools/avr_sim.py`, all chips. QEMU: ATmega168, 328P, 1280, 2560. simavr: 33 more or the same | no |
+| `light_avr` | all 203 chips | `tools/avr_sim.py`, all chips. QEMU: ATmega168, 328P, 1280, 2560. simavr: 33 more or the same | [Uno](#on-boards), ATmega328P only |
 | `light_tasking_avr` | all 40 chips | `tools/avr_sim.py`, all chips. QEMU: ATmega1280, 2560. simavr: ATmega128, 1284P | no |
+
+## On boards
+
+All images of [boards/](../boards/) for these boards have passed, on 2026-12-30. One board of each kind was used, with the default settings of its file in `boards/`; other settings, clocks and memory sizes have not run.
+
+| Board | Images | Built from | How the result was read |
+|---|---|---|---|
+| Raspberry Pi Pico | 31: `light`, `light_tasking`, `embedded` | `adbf57d` | Text of the test, read from the memory after a reset into the boot loader |
+| Arduino Uno | 4: `light` | `adbf57d` | LED |
+| Teensy 3.2 | 30: `light` 4, `light_tasking` 9, `embedded` 17 | `e024eb7` | `light-console` by the LED. All of them with three instructions changed, so that a pass, and only that, brings the boot loader back |
+
+- **Counter-checks**: on the Uno an image with a wrong initial value makes the LED show check 1. On the Teensy a crash instead of the pass does not bring the boot loader back.
+- **Pico, not in the images**: `wake_up`, `own_fault_handler` and its variants `_event`, `_instruction`, `_line`, `_raise` and `_task`, 15 runs in the three profiles, built outside of CI from an earlier state of the fault handler, before its last corrections. With the old context switch a wake-up was late until the next alarm, up to 2 s.
+- **Not run on any board**: the other fault handler tests, and any test for longer than a minute or so.
 
 The families `test_*` are QEMU boards for our tests of a processor core. They are not runtimes for a product.
 

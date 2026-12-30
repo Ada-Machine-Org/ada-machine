@@ -9,7 +9,7 @@ The chips of the Raspberry Pi Pico and Pico 2 and of many other boards. The RP23
 | `light_rp2350` | RP2350A, RP2350B, RP2354 | no |
 | `light_tasking_rp2350` | RP2350A, RP2350B, RP2354 | Jorvik |
 
-None of them has run on a board yet: see [STATUS.md](../STATUS.md).
+Those for the RP2040 have passed the tests on a Raspberry Pi Pico, those for the RP2350 have not run on a board yet: see [STATUS.md](../STATUS.md#on-boards).
 
 ## Settings for a board
 

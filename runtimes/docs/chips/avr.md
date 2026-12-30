@@ -7,7 +7,7 @@ Two crates serve all chips; the variable `Device` names the chip, for example `a
 | `light_avr` | 203 ATmega and ATtiny, from the ATtiny4 with 512 bytes of flash and 32 bytes of memory | no |
 | `light_tasking_avr` | the 40 ATmega with at least 4 KB of memory and a 16-bit timer: ATmega64, 128, 640 to 649, 1280, 1281, 1284, 2560, 2561, 6450, 6490, 3208, 3209, 4808, 4809 and their variants, except the ATmega103, 64HVE and 64HVE2 | Jorvik |
 
-None of them has run on a chip yet: see [STATUS.md](../STATUS.md). There is nothing for ATtiny11, 12, 15 and 28, which have no memory for a stack, nor for ATxmega and the newer AVR Dx and Ex.
+`light_avr` has passed the tests on an Arduino Uno (ATmega328P). No other chip has run them yet: see [STATUS.md](../STATUS.md#on-boards). There is nothing for ATtiny11, 12, 15 and 28, which have no memory for a stack, nor for ATxmega and the newer AVR Dx and Ex.
 
 A change of `Device` needs a clean build: the objects of the old chip do not fit the new one.
 
