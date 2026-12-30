@@ -5,6 +5,7 @@
 | Runtime | Built | Simulator | Board |
 |---|---|---|---|
 | `light_stm32f4`, `light_tasking_stm32f4` | yes | QEMU `netduinoplus2` (F405, F407) | no |
+| `embedded_stm32f4` | yes | QEMU `netduinoplus2` (F405, F407) | no |
 | `light_nrf52`, `light_tasking_nrf52` | yes | Renode (nRF52840) | no |
 | `light_samd51`, `light_tasking_samd51` | yes | Renode, processor and SysTick only | no |
 | `light_samd21`, `light_tasking_samd21` | yes | Renode, processor and SysTick only | no |
@@ -12,3 +13,29 @@
 | `light_rp2350`, `light_tasking_rp2350` | yes | rp2350js with our clock and reset model; overflow of the main stack only as `test_armv8m` in QEMU | no |
 
 The families `test_*` are QEMU boards for our tests of a processor core. They are not runtimes for a product.
+
+## The embedded profile on other processors
+
+The parts that all chips share have passed `console`, `exceptions`, `finalization`, `heap`, `containers` and `unhandled` in QEMU, and `tasking` except on Armv6-M, for these instruction sets as well. There are no crates for them yet.
+
+| Instruction set | QEMU machine | Tables |
+|---|---|---|
+| Armv6-M (Thumb-1 code on a Cortex-M4) | `mps2-an386` | EHABI |
+| Armv7E-M without FPU | `mps2-an386` | EHABI |
+| Armv7E-M, FPU with double precision | `mps2-an500` | EHABI |
+| Armv8-M | `mps2-an505` | EHABI |
+| rv64gc | `microchip-icicle-kit` | DWARF |
+| rv32imc | `sifive_u` with 32 bits | DWARF |
+| Xtensa, call0 ABI | `sim`; only the unwinder, with a C++ program | DWARF |
+
+`tests/heap_error` fails everywhere, because of the compiler: see [embedded.md](embedded.md#limits).
+
+## Size
+
+`tests/console` for the STM32F407 with the default settings, in bytes. The stacks are for the main program and, in `embedded`, 2 KB for interrupts.
+
+| Runtime | Code and constants (text) | data | bss | Stacks |
+|---|---|---|---|---|
+| `light_stm32f4` | 7 176 | 12 | 2 208 | 4 096 |
+| `light_tasking_stm32f4` | 8 924 | 36 | 2 688 | 4 096 |
+| `embedded_stm32f4` | 29 312 | 880 | 8 828 | 10 240 |

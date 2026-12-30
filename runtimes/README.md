@@ -12,6 +12,8 @@ A project depends on one runtime crate, named `<profile>_<chip>`:
 | `light_tasking` | Jorvik | as in `light` | no |
 | `embedded` | Jorvik | propagated | yes |
 
+[docs/embedded.md](docs/embedded.md) describes the third profile, and [docs/chips/](docs/chips/) the settings for common boards, how to write a program to them and how to read its output.
+
 ```toml
 [[depends-on]]
 light_tasking_stm32f4 = "*"
@@ -53,6 +55,7 @@ rts_support_<family>        clocks, timer, interrupts, linker script of a chip f
 rts_core_<processor>        vectors, start-up, context switch of a processor family
 rts_sources                 the Ada library, the tasking kernel, the console
 rts_builtins                routines the compiler calls (LLVM's compiler-rt)
+rts_unwind                  finds the handler of an exception (LLVM's libunwind); only for embedded
 families/*.toml             what the generator needs to know about a family
 ```
 
@@ -71,4 +74,4 @@ Only a leaf is compiled; the others are sources. A unit is taken from the first 
 
 ## Licence
 
-GPL 3 with the [GCC Runtime Library Exception](COPYING.RUNTIME), so programs may have any licence. The support routines in `rts_builtins` are under Apache 2.0 with the LLVM exception.
+GPL 3 with the [GCC Runtime Library Exception](COPYING.RUNTIME), so programs may have any licence. The support routines in `rts_builtins` and `rts_unwind` are under Apache 2.0 with the LLVM exception.

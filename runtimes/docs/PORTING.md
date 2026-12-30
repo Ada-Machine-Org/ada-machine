@@ -24,6 +24,16 @@
 
 `Rts_Config` has all settings under the same names for every crate; `Rts_Config.Cfg.<Literal>` are the literals of its enumerations.
 
+## The embedded profile
+
+It needs what `light_tasking` needs, and `embedded` in `profiles` of the family file. The generator adds [rts_unwind](../rts_unwind) and the units of `rts_sources/machine_embedded`. The linker script has to have:
+
+- `__heap_start` and `__heap_end`. They may be equal; the program then has no heap, but exceptions still work.
+- on Arm: `.ARM.extab`, then `.ARM.exidx` between `__exidx_start` and `__exidx_end`, in memory that is read like any other. `ld/cortexm-sections.ld` does it.
+- elsewhere: `.eh_frame_hdr`, `.eh_frame` and `.gcc_except_table`, in memory that is read like any other. The symbols around them come from `rts_unwind/ld`. Do not write `KEEP` around them, or nothing can be left out of the image.
+
+Default stacks, for the main program and for each task: 8 KB on Cortex-M and 32-bit RISC-V, 16 KB on 64-bit RISC-V, because one `raise` takes 1.5 to 6 KB. An Xtensa chip needs the call0 ABI. Assembler needs no tables: the search for a handler ends there, and the last chance handler follows.
+
 ## Rules
 
 - No unit touches a UART. Output is `System.Console`, that is, memory.
