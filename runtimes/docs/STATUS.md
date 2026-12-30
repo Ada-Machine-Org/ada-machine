@@ -12,7 +12,7 @@
 | `light_rp2350`, `light_tasking_rp2350`, `embedded_rp2350` | yes | rp2350js with our clock and reset model; overflow of the main stack only as `test_armv8m` in QEMU | no |
 | `light_mpfs`, `light_tasking_mpfs`, `embedded_mpfs` | yes | QEMU `microchip-icicle-kit` (harts 1 to 4; `lim`, `envm`, `ddr`) and `sifive_u` (FU540); not the scratchpad settings | no |
 | `light_esp32c3`, `light_tasking_esp32c3`, `embedded_esp32c3` | yes | Espressif's QEMU `esp32c3`, esp-develop-9.2.2-20260417 (`ram` and `flash`); it has no PLL | no |
-| `light_esp32`, `light_tasking_esp32`, `embedded_esp32` | yes | QEMU `esp32` of Espressif, from the ROM on | no |
+| `light_esp32`, `light_tasking_esp32`, `embedded_esp32` | yes | QEMU `esp32` of Espressif, from the ROM on | [ESP32-CAM](#on-boards) |
 | `light_esp32s3`, `light_tasking_esp32s3`, `embedded_esp32s3` | yes | QEMU `esp32s3` of Espressif, from the ROM on | no |
 | `light_esp8266`, `light_tasking_esp8266`, `embedded_esp8266` | yes, but `containers` does not fit | QEMU with [our machine `esp8266`](chips/esp8266.md#how-it-is-tested), from the boot ROM on | [ESP-F DevKit](#on-boards) |
 | `light_teensylc`, `light_tasking_teensylc` | yes | Renode with our clock, watchdog and timer models | no |
@@ -32,11 +32,13 @@ All images of [boards/](../boards/) for these boards have passed, on 2026-12-30.
 | Arduino Uno | 4: `light` | `adbf57d` | LED |
 | Teensy 3.2 | 30: `light` 4, `light_tasking` 9, `embedded` 17 | `e024eb7` | `light-console` by the LED. All of them with three instructions changed, so that a pass, and only that, brings the boot loader back |
 | ESP-F DevKit v4 (ESP8266), images `esp8266_nodemcu` | 27: `light` 4, `light_tasking` 8, `embedded` 15 | `e024eb7` | `light-console` by the LED. All of them with the code for the LED changed, so that the serial line follows the LED; a computer measured the flashes |
+| ESP32-CAM on its USB adapter, images `esp32_devkit` | 33: `light` 5, `light_tasking` 10, `embedded` 18 | `b33631b`, not by CI | As on the ESP8266; the board has no LED at GPIO 2 |
 
-- **Counter-checks**: on the Uno an image with a wrong initial value makes the LED show check 1. On the Teensy a crash instead of the pass does not bring the boot loader back. On the ESP8266 an image with a wrong expected value in check 4 was read as "check 4 failed".
+- **Counter-checks**: on the Uno an image with a wrong initial value makes the LED show check 1. On the Teensy a crash instead of the pass does not bring the boot loader back. On the ESP8266 an image with a wrong expected value in check 4 was read as "check 4 failed", and so was one on the ESP32.
 - **Pico, not in the images**: `wake_up`, `own_fault_handler` and its variants `_event`, `_instruction`, `_line`, `_raise` and `_task`, 15 runs in the three profiles, built outside of CI from an earlier state of the fault handler, before its last corrections. With the old context switch a wake-up was late until the next alarm, up to 2 s.
 - **ESP8266, clock**: in `light_tasking` and `embedded` the flashes came 1.00 s apart, measured with the clock of the computer over a few seconds. So the processor runs at its 160 MHz.
 - **ESP8266, `exceptions_deep`** takes 11 minutes, with the LED on all the time; the Teensy needs 20 s. One task interrupts the other after a fixed time, so a slow chip has hardly any time left for the other one.
+- **ESP32, found on the board**: up to `e2711b4` every program with tasking stopped at its first delay, because the chip takes the alarm "never" for one that has passed. QEMU does not. The images of `light` were not affected. The 33 images that passed have the correction; they were built with a GNAT-LLVM 16.1.8-dev on macOS, not with the compiler of CI.
 - **Not run on any board**: the other fault handler tests. The images ran only until their result was read, most of them for less than a minute.
 
 The families `test_*` are QEMU boards for our tests of a processor core. They are not runtimes for a product.

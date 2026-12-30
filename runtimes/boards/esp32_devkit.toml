@@ -20,7 +20,7 @@ init = [[0x3FF49040, 0xFFFFFFFF, 0x00002800],
         [0x3FF44024, 0xFFFFFFFF, 0x00000004]]
 on = [0x3FF44008, 0xFFFFFFFF, 0x00000004]
 off = [0x3FF4400C, 0xFFFFFFFF, 0x00000004]
-turns = 2_400_000
+turns = 1_200_000
 
 [image]
 format = "bin"

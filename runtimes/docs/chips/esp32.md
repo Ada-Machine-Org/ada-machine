@@ -11,7 +11,7 @@ Bare metal: no ESP-IDF, no FreeRTOS, no second-stage boot loader of Espressif. T
 | `light_tasking_esp32s3` | ESP32-S3 | Jorvik |
 | `embedded_esp32s3` | ESP32-S3 | Jorvik, with exceptions and a heap |
 
-They do not fit the ESP32-S2 or the chips with a RISC-V processor (C3, C6, H2, P4). None of them has run on a board yet: see [STATUS.md](../STATUS.md).
+They do not fit the ESP32-S2 or the chips with a RISC-V processor (C3, C6, H2, P4). Those for the ESP32 have passed the tests on an ESP32-CAM, those for the ESP32-S3 have not run on a board yet: see [STATUS.md](../STATUS.md#on-boards).
 
 ## Settings for a board
 
