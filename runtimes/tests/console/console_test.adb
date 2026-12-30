@@ -4,16 +4,25 @@ with Checks;
 
 procedure Console_Test is
 
-   --  Values the compiler cannot compute in advance
+   --  Values the compiler cannot compute in advance: they take the way through
+   --  a volatile variable. (No_Inline alone does not hide what a function
+   --  returns.)
 
-   function Hide (X : Integer) return Integer with No_Inline;
-   function Hide (X : Integer) return Integer is (X);
-   function Hide_32 (X : Integer_32) return Integer_32 with No_Inline;
-   function Hide_32 (X : Integer_32) return Integer_32 is (X);
-   function Hide_64 (X : Unsigned_64) return Unsigned_64 with No_Inline;
-   function Hide_64 (X : Unsigned_64) return Unsigned_64 is (X);
-   function Hide_F (X : Float) return Float with No_Inline;
-   function Hide_F (X : Float) return Float is (X);
+   generic
+      type T is private;
+   function Hidden (X : T) return T;
+
+   function Hidden (X : T) return T is
+      Copy : T with Volatile;
+   begin
+      Copy := X;
+      return Copy;
+   end Hidden;
+
+   function Hide    is new Hidden (Integer);
+   function Hide_32 is new Hidden (Integer_32);
+   function Hide_64 is new Hidden (Unsigned_64);
+   function Hide_F  is new Hidden (Float);
 
    Initialized : Unsigned_32 := 16#1234_5678# with Volatile;
    Zero        : Unsigned_32 := 0 with Volatile, Export;
