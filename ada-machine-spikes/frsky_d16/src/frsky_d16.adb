@@ -1,0 +1,245 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+package body FrSky_D16
+  with SPARK_Mode
+is
+
+   --  ---- Checksum ----
+
+   function Checksum_Of (Data : Byte_Array) return Checksum is
+      Sum  : Checksum := 0;
+      T, V : Byte;
+   begin
+      for B of Data loop
+         --  The table entry for T, computed: T * 16#1081# without carries,
+         --  reduced.
+         T   := Byte (Sum / 256) xor B;
+         V   := T xor (T * 16);
+         Sum := (Sum * 256) xor (Checksum (V) * 256)
+           xor (Checksum (V) * 8) xor Checksum (V / 16);
+      end loop;
+      return Sum;
+   end Checksum_Of;
+
+   function Is_Intact (P : Packet) return Boolean is
+      Last : constant Packet_Index := Last_Byte (P (1));
+   begin
+      return Last > 1
+        and then Checksum_Of (P (4 .. Last - 4))
+                 = Checksum (P (Last - 3)) * 256 + Checksum (P (Last - 2));
+   end Is_Intact;
+
+   --  ---- Binding ----
+
+   subtype Flag is Byte_Array (1 .. 4);
+   Set : constant Flag := (16#55#, 16#AA#, 16#5A#, 16#A5#);
+
+   Mask : constant Byte := 16#A7#;
+
+   function Version_Of (P : Packet; A : Bind_Attempt) return Version is
+     (case A is
+         when 1 => (if P (1) = Long_Packet then V1 else V2),
+         when 2 => V1,
+         when 3 => V2);
+
+   function Is_Bind_Packet (P : Packet; A : Bind_Attempt) return Boolean is
+     (case Version_Of (P, A) is
+         when V1 => Is_Bind_Start (P (Bind_Start'Range)),
+         when V2 => Address (P (2)) = Bind_Address and then P (3) = 1);
+
+   function Hops_Of (Id : Transmitter_Id; R : Region) return Hop_Table is
+      type Id_Number is mod 2 ** 16;
+      N      : constant Id_Number := Id_Number (Id.B) * 256 + Id_Number (Id.A);
+      subtype Distance is Integer range 1 .. 47;
+      Raw    : constant Distance := Integer (N mod 46) + 1;
+      By     : constant Distance :=
+        (if Raw = 12 or else Raw = 35 then Raw + 1 else Raw);
+      First  : constant Integer := Integer (N mod 5);
+      Place  : Hop_Index := 0;
+      Result : Hop_Table := (others => 0);
+
+      --  Some channels are avoided.
+      function Moved (C : Radio_Channel) return Radio_Channel is
+        (case R is
+            when LBT =>
+              (case C is
+                  when 0 | 1 | 43 | 44 | 87 | 88 | 129 | 130 | 173 | 174 =>
+                     C + 2,
+                  when 216 .. 218 => C + 3,
+                  when others => C),
+            when FCC =>
+              (case C is
+                  when 3 | 4 | 46 | 47 | 90 | 91 | 133 | 134 | 176 | 177
+                     | 220 | 221 => C + 2,
+                  when others => C));
+   begin
+      for H in Hop_Index loop
+         Result (H) := Moved (Radio_Channel (5 * Integer (Place) + First));
+         Place := Place + Hop_Index'Mod (By);
+      end loop;
+      return Result;
+   end Hops_Of;
+
+   procedure Learn (P    : Packet;
+                    A    : Bind_Attempt;
+                    B    : in out Binding;
+                    D    : in out Details;
+                    Have : in out Fragment_Set)
+   is
+      R     : constant Region := (if A = 1 then LBT else FCC);
+      Start : constant Bind_Start := P (Bind_Start'Range);
+      Flags : Byte;
+   begin
+      case Version_Of (P, A) is
+         when V1 =>
+            if Bind_Id (Start) /= B.Id then   --  the first one, or another
+               B.Id := Bind_Id (Start);        --  transmitter: start over
+               Have := (others => False);
+            end if;
+            Store_Fragment (Start, B.Hops);
+            Have (Fragment (Start)) := True;
+            D := (Made_For  => R,
+                  Speaks    => V1,
+                  Number    => Receiver_Number (P (13)),
+                  Outputs   => (if P (18 .. 21) = Set then Upper else Lower),
+                  Telemetry => P (14 .. 17) /= Set);
+         when V2 =>
+            Flags := P (8) xor Mask;
+            B.Id := (A => Address (P (4) xor Mask),
+                     B => Address (P (5) xor Mask));
+            B.Hops := Hops_Of (B.Id, R);
+            D := (Made_For  => R,
+                  Speaks    => V2,
+                  Number    => Receiver_Number (P (7) xor Mask),
+                  Outputs   => (if (Flags and 16#80#) /= 0 then Upper
+                                else Lower),
+                  Telemetry => (Flags and 16#40#) = 0);
+            Have := (others => True);
+      end case;
+   end Learn;
+
+   --  ---- Storage ----
+
+   function To_Image (D : Details) return Details_Image is
+     (1 => Region'Pos (D.Made_For) + 2 * Version'Pos (D.Speaks)
+             + 4 * Bank'Pos (D.Outputs) + 8 * Boolean'Pos (D.Telemetry),
+      2 => Byte (D.Number));
+
+   function To_Details (I : Details_Image) return Details is
+     (Made_For  => (if (I (1) and 1) = 0 then LBT else FCC),
+      Speaks    => (if (I (1) and 2) = 0 then V1 else V2),
+      Outputs   => (if (I (1) and 4) = 0 then Lower else Upper),
+      Telemetry => (I (1) and 8) /= 0,
+      Number    => Receiver_Number (I (2)));
+
+   --  ---- In operation ----
+
+   procedure Follow (P : Packet; L : in out Link) is
+   begin
+      L.Step := Hop_Index'Mod
+        (Integer (P (5) / 64) + 4 * Integer (P (6) mod 64));
+      L.Id_C := P (4);
+      L.Received := Sequence (P (22));
+   end Follow;
+
+   --  1024 and 2250 both mean 1500 us.
+   Zero_Is : constant Pulse := 1_226;
+
+   procedure Take_Channels (P      : Packet;
+                            D      : Details;
+                            Values : in out Channels;
+                            Fresh  : out Boolean)
+   is
+      In_Failsafe : constant Boolean := (P (8) and 16#10#) /= 0;
+
+      --  Value: 12 bits; the highest tells the bank.
+      procedure Take (C : Channel; High, Low : Byte)
+        with Pre => High < 16;
+
+      procedure Take (C : Channel; High, Low : Byte) is
+         From : constant Bank := (if High >= 8 then Upper else Lower);
+      begin
+         if From = D.Outputs then
+            Values (C) := Zero_Is + Pulse (High mod 8) * 256 + Pulse (Low);
+            Fresh := True;
+         end if;
+      end Take;
+   begin
+      Fresh := False;
+      if not In_Failsafe then
+         --  Three bytes carry a pair of channels.
+         for Pair in 0 .. 3 loop
+            declare
+               First  : constant Byte := P (10 + 3 * Pair);
+               Second : constant Byte := P (11 + 3 * Pair);
+               Third  : constant Byte := P (12 + 3 * Pair);
+            begin
+               Take (Channel (2 * Pair + 1), Second mod 16, First);
+               Take (Channel (2 * Pair + 2),
+                     Third / 16, Third * 16 + Second / 16);
+            end;
+         end loop;
+      end if;
+   end Take_Channels;
+
+   --  ---- Telemetry ----
+
+   procedure Make_Reply (Id     : Transmitter_Id;
+                         L      : in out Link;
+                         RSSI   : RSSI_dBm;
+                         A1, A2 : Analogue_Value;
+                         Reply  : out Telemetry_Frame)
+   is
+      Sum : Checksum;
+   begin
+      Reply :=
+        (1      => Telemetry_Frame'Length - 1,
+         2      => Byte (Id.A),
+         3      => Byte (Id.B),
+         4      => L.Id_C,
+         5      => (if L.Send_RSSI then 16#80# + Byte (To_Display (RSSI))
+                    else Byte (Analogue_Value'Min (A1, 127))),
+         6      => Byte (Answer (L.Received)),
+         others => 0);
+      Sum := Checksum_Of (Reply (4 .. 13));
+      Reply (14) := Byte (Sum / 256);
+      Reply (15) := Byte (Sum mod 256);
+      L.Send_RSSI := not L.Send_RSSI;
+   end Make_Reply;
+
+   --  ---- Radio ----
+
+   --  PKTCTRL1: append status, check ADDR. PKTCTRL0: 16#04# is the chip's
+   --  own checksum, which only version 2 sends and expects.
+   LBT_V1 : constant Modem_Settings :=
+     (PKTLEN   => 16#23#, PKTCTRL1 => 16#05#, PKTCTRL0 => 16#01#,
+      FSCTRL1  => 16#08#, FREQ1    => 16#80#, FREQ0    => 16#00#,
+      MDMCFG4  => 16#7B#, MDMCFG3  => 16#F8#, MDMCFG2  => 16#03#,
+      DEVIATN  => 16#53#);
+   FCC_V1 : constant Modem_Settings :=
+     (PKTLEN   => 16#1E#, PKTCTRL1 => 16#05#, PKTCTRL0 => 16#01#,
+      FSCTRL1  => 16#0A#, FREQ1    => 16#76#, FREQ0    => 16#27#,
+      MDMCFG4  => 16#7B#, MDMCFG3  => 16#61#, MDMCFG2  => 16#13#,
+      DEVIATN  => 16#51#);
+
+   function Modem (D : Details) return Modem_Settings is
+      M : Modem_Settings :=
+        (case D.Made_For is when LBT => LBT_V1, when FCC => FCC_V1);
+   begin
+      if D.Speaks = V2 then
+         M.PKTCTRL0 := 16#05#;
+         if D.Made_For = FCC then
+            M.MDMCFG3 := 16#84#;
+         end if;
+      end if;
+      return M;
+   end Modem;
+
+   --  For LBT without the chip's checksum: this hears version 2 as well, and
+   --  the protocol's own checksum is in every packet.
+   function Modem_To_Bind (A : Bind_Attempt) return Modem_Settings is
+     (case A is
+         when 1 => LBT_V1,
+         when 2 => FCC_V1,
+         when 3 => Modem ((Made_For => FCC, Speaks => V2, others => <>)));
+
+end FrSky_D16;

@@ -1,0 +1,21 @@
+name = "frsky_d16"
+version = "0.1.0-dev"
+description = "FrSky ACCST D16 radio-control protocol, receiver side"
+long-description = "FrSky ACCST D16 (EU/LBT and FCC, versions 1 and 2) radio-control protocol: its packets in SPARK, for the receiver state machine in the frsky crate"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "radio", "rc", "frsky"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+[[depends-on]]
+machine = "*"
+frsky = "*"
+
+[[pins]]
+machine = { path = "../machine" }
+frsky = { path = "../frsky" }

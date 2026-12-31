@@ -1,0 +1,217 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+--  FrSky_D16 -- the packets of FrSky's ACCST D16 radio-control protocol
+--  (called D16 or X in transmitter menus), as a receiver sees them. Pure
+--  computation: no radio, no clock, no state, so it is proved and tested on
+--  the host. FrSky.Receiver is the state machine that uses it, through
+--  FrSky_D16.Protocol.
+--
+--  Protocol, as published by the open transmitter and receiver projects
+--  (sources in spike5_rx_f801/README.md); this is an implementation of its
+--  own:
+--
+--    * The transmitter sends in every slot. It does not hop to the next
+--      entry of the table but some entries further; each packet says how far.
+--    * The receiver answers in the same slot, on the same channel.
+--    * There are four variants. A transmitter sold in the EU listens before
+--      it talks (LBT), one for the rest of the world (FCC) does not; the
+--      radio settings differ. In 2020 FrSky's version 2 replaced version 1.
+--      Neither understands the other: another way to bind, a hop table that
+--      follows from the identity, and the chip's checksum added to the
+--      protocol's own. Binding finds out the variant.
+with Machine; use Machine;
+with FrSky; use FrSky;
+package FrSky_D16
+  with Pure, SPARK_Mode
+is
+   type Region  is (LBT, FCC);
+   type Version is (V1, V2);
+
+   --  A packet as read from the radio: a length byte, the 32 (LBT, version
+   --  1) or 29 bytes (all others) it announces, and two status bytes that
+   --  the CC2500 appends. The numbers are those of the array elements;
+   --  protocol descriptions count from 0.
+   --
+   --  In operation:
+   --
+   --     1    2    3    4    5    6    7    8    9   10        21   22
+   --  +----+----+----+----+----+----+----+----+----+--- ~~~~~ ---+----+
+   --  |len | A  | B  | C  |step/hop | No |flag| 0  |  channels   |seq | ...
+   --  +----+----+----+----+----+----+----+----+----+--- ~~~~~ ---+----+
+   --                                              /               \
+   --    10   11   12   13   14   15   16   17   18   19   20   21
+   --  +----+----+----+----+----+----+----+----+----+----+----+----+
+   --  | 1L |2L1H| 2H | 3L |4L3H| 4H | 5L |6L5H| 6H | 7L |8L7H| 8H |
+   --  +----+----+----+----+----+----+----+----+----+----+----+----+
+   --
+   --           23         len-1  len len+1 len+2 len+3
+   --         +--- ~~~~~~~ ---+----+----+----+----+
+   --     ... |  S.Port data  |checksum |RSSI| .. |
+   --         +--- ~~~~~~~ ---+----+----+----+----+
+   --
+   --  While binding, version 1 (the first part is FrSky.Bind_Start):
+   --
+   --     1         4    5    6    7        11   12   13   14        17
+   --  +--- ~~~ ---+----+----+----+--- ~~~ ---+----+----+--- ~~~~~ ---+
+   --  |len, 3, 1  | A  | B  | N  |5 hops     | C  | No |telemetry off| ...
+   --  +--- ~~~ ---+----+----+----+--- ~~~ ---+----+----+--- ~~~~~ ---+
+   --
+   --          18        21   22        len-1  len len+1 len+2 len+3
+   --         +--- ~~~~~ ---+--- ~~~~~~~ ---+----+----+----+----+
+   --     ... | upper bank  |       0       |checksum |RSSI| .. |
+   --         +--- ~~~~~ ---+--- ~~~~~~~ ---+----+----+----+----+
+   --
+   --  While binding, version 2; from 4 to len-1 masked with 16#A7#:
+   --
+   --     1         4    5    6    7    8    9     len-1  len
+   --  +--- ~~~ ---+----+----+----+----+----+--- ~~~ ---+----+- ~~~
+   --  |len, 3, 1  | A  | B  | C  | No |flag|  unknown  |checksum ...
+   --  +--- ~~~ ---+----+----+----+----+----+--- ~~~ ---+----+- ~~~
+   --
+   --  A, B      the transmitter's identity
+   --  C         a third part of it; goes back with the telemetry
+   --  step/hop  in 5, bits 5 .. 0: index of this packet's hop table entry;
+   --            6 and bits 7, 6 of 5: how many entries further the next is
+   --  No        the receiver number that is set in the transmitter's model
+   --  flag      in operation, bit 4: some of the values are for a failsafe
+   --            that the receiver could store; bit 5: range check;
+   --            in version 2's binding, bit 6: telemetry off; bit 7: upper
+   --            bank
+   --  nL, nH    channel n: the lower and the upper bits of its 12; of the
+   --            two in one byte, the one on the left is in bits 7 .. 4
+   --  seq       Sequence, for the S.Port data in both directions
+   --  telemetry off, upper bank: 16#55AA_5AA5# if so
+   --  checksum  of 4 .. len-1, high byte first
+   --  RSSI      signal strength, as the chip encodes it
+   subtype Packet_Index is Positive range 1 .. 35;
+   subtype Packet is Byte_Array (Packet_Index);
+
+   Long_Packet  : constant Byte := 32;
+   Short_Packet : constant Byte := 29;
+   function Last_Byte (Length : Byte) return Packet_Index is
+     (if Length = Long_Packet then 35
+      elsif Length = Short_Packet then 32
+      else 1);
+
+   --  A CRC of 16 bits: its table is that of the reflected CCITT polynomial
+   --  (16#8408#), but it is shifted the other way, high byte first.
+   type Checksum is mod 2 ** 16;
+   function Checksum_Of (Data : Byte_Array) return Checksum;
+
+   function Is_Intact (P : Packet) return Boolean;
+   function Raw_Signal (P : Packet) return Raw_Signal_Strength is
+     (if P (1) = Long_Packet then P (34) else P (31));
+
+   --  ---- While binding ----
+
+   type Receiver_Number is range 0 .. 255 with Size => 8;
+
+   --  Channel values come in banks of eight, 1 to 8 and 9 to 16. While
+   --  binding, the transmitter tells which one this receiver outputs.
+   type Bank is (Lower, Upper);
+
+   type Details is record
+      Made_For  : Region          := LBT;
+      Speaks    : Version         := V1;
+      Number    : Receiver_Number := 0;
+      Outputs   : Bank            := Lower;
+      Telemetry : Boolean         := True;
+   end record;
+   function To_Image (D : Details) return Details_Image;
+   function To_Details (I : Details_Image) return Details;
+
+   --  The two LBT variants share the radio's settings, and their packets
+   --  differ in length. The FCC ones differ in data rate.
+   type Bind_Attempt is range 1 .. 3;          --  LBT, FCC V1, FCC V2
+   function Is_Bind_Packet (P : Packet; A : Bind_Attempt) return Boolean;
+   procedure Learn (P    : Packet;
+                    A    : Bind_Attempt;
+                    B    : in out Binding;
+                    D    : in out Details;
+                    Have : in out Fragment_Set)
+     with Pre => Is_Bind_Packet (P, A);
+
+   --  Version 2 does not send the hop table; it follows from the identity.
+   function Hops_Of (Id : Transmitter_Id; R : Region) return Hop_Table;
+
+   --  ---- In operation ----
+
+   --  The receiver number has to match: a transmitter whose other model is
+   --  selected does not move this one's servos.
+   function Is_Own (P : Packet; Id : Transmitter_Id; D : Details)
+     return Boolean is
+     (Address (P (2)) = Id.A and then Address (P (3)) = Id.B
+      and then Receiver_Number (P (7)) = D.Number);
+
+   --  Both sides number their packets with S.Port data 0 .. 3. A sequence
+   --  byte has the sender's number in bits 1, 0 and the number it expects
+   --  next from the other side in bits 5, 4. Bit 3 asks for a new start, bit
+   --  7 confirms it; bit 6 asks for a packet to be sent again.
+   type Sequence is new Byte;
+
+   type Link is record
+      Step      : Hop_Index := 1;
+      Id_C      : Byte      := 0;
+      Received  : Sequence  := 0;
+      Send_RSSI : Boolean   := True;           --  or else the voltage
+   end record;
+   procedure Follow (P : Packet; L : in out Link);
+   procedure Next_Slot (L : in out Link) is null;
+   function Step (L : Link) return Hop_Index is (L.Step);
+
+   --  Values are pulse widths in units of 2/3 us; 1024 is 1500 us. In a
+   --  failsafe packet some are not for now, so all are left out.
+   --  This receiver does not store failsafe values.
+   procedure Take_Channels (P      : Packet;
+                            D      : Details;
+                            Values : in out Channels;
+                            Fresh  : out Boolean);
+
+   --  ---- Telemetry ----
+
+   --     1    2    3    4    5    6    7    8        13   14   15
+   --  +----+----+----+----+----+----+----+--- ~~~ ---+----+----+
+   --  | 14 | A  | B  | C  |val |seq | 0  |     0     |checksum |
+   --  +----+----+----+----+----+----+----+--- ~~~ ---+----+----+
+   --
+   --  val  in turn the signal strength, with bit 7 set, and A1 in 0.1 V
+   --  7    the number of bytes of S.Port data that follow: none
+   subtype Frame_Index is Positive range 1 .. 15;
+   subtype Telemetry_Frame is Byte_Array (Frame_Index);
+
+   --  Signal strength as transmitters display it: 44 is -88 dBm.
+   type Displayed_RSSI is range 1 .. 127;
+   function To_Display (S : RSSI_dBm) return Displayed_RSSI is
+     (Displayed_RSSI
+        (Integer'Max (1, Integer'Min (127, Integer (S) * 9 / 8 + 143))));
+
+   --  Everything the transmitter sends is acknowledged, and nothing is ever
+   --  sent, so there is no state to keep and nothing to repeat.
+   function Answer (To : Sequence) return Sequence is
+     (if (To and 16#08#) /= 0 then 16#88#
+      else ((To + 1) mod 4) * 16 + (To / 16) mod 4);
+
+   procedure Make_Reply (Id     : Transmitter_Id;
+                         L      : in out Link;
+                         RSSI   : RSSI_dBm;
+                         A1, A2 : Analogue_Value;
+                         Reply  : out Telemetry_Frame);
+
+   function Is_Reply_Slot (L : Link) return Boolean is (False);
+   function Wants_Reply (D : Details) return Boolean is (D.Telemetry);
+
+   --  From the end of a packet. The packet is on air for 3.3 ms (LBT) or
+   --  4.3 ms (FCC), the reply for 2.0 or 2.7 ms at most, and the next packet
+   --  begins 9 ms after this one. The transmitter needs 0.7 ms (LBT) or 0.9
+   --  ms (FCC) before it listens, and stops 4.8 or 4.1 ms after the end.
+   function Reply_After (D : Details) return Microseconds is
+     (case D.Made_For is when LBT => 1_450, when FCC => 900);
+   function Listen_After (D : Details) return Microseconds is
+     (case D.Made_For is when LBT => 3_700, when FCC => 4_250);
+   Grace : constant Microseconds := 3_000;
+
+   --  ---- Radio ----
+
+   function Modem_To_Bind (A : Bind_Attempt) return Modem_Settings;
+   function Modem (D : Details) return Modem_Settings;
+
+end FrSky_D16;

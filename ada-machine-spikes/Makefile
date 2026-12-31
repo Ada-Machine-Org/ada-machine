@@ -55,6 +55,10 @@
 # command-line override), so both variants stay reachable from one crate
 # built directly, as here.
 #
+# spike5_rx_f801 has one too, Protocol (D8 or D16), and the GPR external
+# RX_PROTOCOL overrides it: `make spike5_rx_f801-d8` and `-d16` build one
+# variant whatever is set in alire.toml.
+#
 # `make gnatprove` runs `alr gnatprove` (SPARK flow analysis + proof) the
 # same way, per crate. Generic-only crates (machine, machine_async,
 # machine_blocking, machine_regmap, machine_tasking, time_rng_target) get
@@ -84,7 +88,7 @@
 #   spike4_g474_board  STM32G474, light_stm32g4xx -> ELF
 #   spike1_pico_board  RP2040, light_rp2040 -> ELF (with boot2)
 #   spike2_avr (SPI and I2C)  ATmega328P, avrada_rts -> ELF
-#   spike5_rx_f801     ATmega328P, avrada_rts -> ELF
+#   spike5_rx_f801 (D8 and D16)  ATmega328P, avrada_rts -> ELF
 #   rx_f801_radio_test ATmega328P, avrada_rts -> ELF
 #   esp32c3_hal_check  esp32c3_pac/_hal compiled (NOT linked) for RISC-V.
 #                      spike3_esp is not part of `cross`: it links on ESP-IDF,
@@ -133,8 +137,8 @@
 # environment of cross-test-esp32c3.
 #
 # `make sim-rx` runs spike 5's receiver firmware in simavr against a simulated
-# radio chip and transmitter (sim/avr/rx_harness.c). It needs what sim-avr
-# needs.
+# radio chip and transmitter (sim/avr/rx_harness.c), built for D8 and for D16.
+# It needs what sim-avr needs.
 #
 # Usage:
 #   make             build every crate, report a pass/fail summary
@@ -178,6 +182,7 @@ HOST_CRATES := \
 	cc2500 \
 	frsky \
 	frsky_d8 \
+	frsky_d16 \
 	sht3x \
 	mq2 \
 	avr_isp \
@@ -231,6 +236,7 @@ WRITE_CONFIG = $(ALR) build --stop-after=generation
 
 .PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
         cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 cross-esp8266-spike7 test-decoder test-avr-isp test-radio-report list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
+        spike5_rx_f801-d8 spike5_rx_f801-d16 gnatprove-spike5_rx_f801-d16 \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
 
@@ -256,7 +262,7 @@ all:
 cross:
 	@set -e; \
 	failed=""; \
-	for c in $(BOARD_CRATES) $(AVR_CRATES) spike2_avr-i2c; do \
+	for c in $(BOARD_CRATES) $(AVR_CRATES) spike2_avr-i2c spike5_rx_f801-d16; do \
 		echo "==> $$c"; \
 		if $(MAKE) --no-print-directory ALR="$(ALR)" $$c; then \
 			echo "==> $$c: OK"; \
@@ -270,7 +276,7 @@ cross:
 		echo "Failed:$$failed"; \
 		exit 1; \
 	fi; \
-	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates, $(AVR_CRATES) and spike2_avr's I2C variant)."
+	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates, $(AVR_CRATES), spike2_avr's I2C and spike5_rx_f801's D16 variant)."
 
 cross-gcc:
 	@set -e; for c in $(BOARD_CRATES) spike2_avr; do \
@@ -300,7 +306,7 @@ sim-avr-diag: cross-test-avr
 	$(MAKE) -C sim/avr run-diag
 
 # Spike 5's firmware against a simulated radio and transmitter.
-sim-rx: spike5_rx_f801
+sim-rx: spike5_rx_f801-d8 spike5_rx_f801-d16
 	$(MAKE) -C sim/avr run-rx
 
 # Wokwi runs of the spike1_pico test-mode ELF (needs wokwi-cli and the token,
@@ -360,7 +366,7 @@ list:
 avrada_rts/ada_target_properties:
 	cd avrada_rts && $(ALR) build
 
-gnatprove gnatprove-avrada_rts gnatprove-spike2_avr gnatprove-spike2_avr-i2c gnatprove-spike5_rx_f801 gnatprove-rx_f801_radio_test: \
+gnatprove gnatprove-avrada_rts gnatprove-spike2_avr gnatprove-spike2_avr-i2c gnatprove-spike5_rx_f801 gnatprove-spike5_rx_f801-d16 gnatprove-rx_f801_radio_test: \
   avrada_rts/ada_target_properties
 
 gnatprove:
@@ -383,6 +389,13 @@ gnatprove:
 		echo "==> spike2_avr-i2c: FAILED"; \
 		failed="$$failed spike2_avr-i2c"; \
 	fi; \
+	echo "==> spike5_rx_f801-d16"; \
+	if $(MAKE) gnatprove-spike5_rx_f801-d16; then \
+		echo "==> spike5_rx_f801-d16: OK"; \
+	else \
+		echo "==> spike5_rx_f801-d16: FAILED"; \
+		failed="$$failed spike5_rx_f801-d16"; \
+	fi; \
 	echo; \
 	for c in $(CONFORMANCE_CRATES); do \
 		echo "==> $$c conformance"; \
@@ -398,7 +411,7 @@ gnatprove:
 		echo "Failed:$$failed"; \
 		exit 1; \
 	fi; \
-	echo "GNATprove ran clean (errors only -- see above for any unproved checks) on $(words $(CRATES)) crates (+ spike2_avr's I2C variant, the conformance units of $(words $(CONFORMANCE_CRATES)) HALs)."
+	echo "GNATprove ran clean (errors only -- see above for any unproved checks) on $(words $(CRATES)) crates (+ spike2_avr's I2C variant, spike5_rx_f801's D16 variant, the conformance units of $(words $(CONFORMANCE_CRATES)) HALs)."
 
 # Per-crate GNATprove targets, e.g. `make gnatprove-bme280`.
 $(addprefix gnatprove-,$(CRATES)):
@@ -406,6 +419,9 @@ $(addprefix gnatprove-,$(CRATES)):
 
 gnatprove-spike2_avr-i2c:
 	cd spike2_avr && $(WRITE_CONFIG) && $(ALR) gnatprove $(GNATPROVE_FLAGS) -XBME280_BUS=I2C
+
+gnatprove-spike5_rx_f801-d16:
+	cd spike5_rx_f801 && $(WRITE_CONFIG) && $(ALR) gnatprove $(GNATPROVE_FLAGS) -XRX_PROTOCOL=D16
 
 # The HALs' conformance units: their signature instantiations, and for
 # atmega328p_hal the proved Tier A interface switch of USART0 (UART -> MSPIM,
@@ -422,6 +438,9 @@ $(BOARD_CRATES) $(AVR_CRATES):
 
 spike2_avr-i2c:
 	$(GNAT_LLVM) spike2_avr -X BME280_BUS=I2C
+
+spike5_rx_f801-d8 spike5_rx_f801-d16:
+	$(GNAT_LLVM) spike5_rx_f801 -X RX_PROTOCOL=$(patsubst spike5_rx_f801-d%,D%,$@)
 
 test: host_test tasking_test test-decoder test-avr-isp test-radio-report
 	./host_test/bin/host_test

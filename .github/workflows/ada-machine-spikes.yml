@@ -98,7 +98,7 @@ jobs:
           cache: false
 
       # spike1_pico_board, spike4_g474_board, spike2_avr (both bus variants) and
-      # spike5_rx_f801 link real ELFs; esp32c3_pac/_hal are only compiled for RISC-V here
+      # spike5_rx_f801 (both protocols) link real ELFs; esp32c3_pac/_hal are only compiled for RISC-V here
       # (spike3_esp links on ESP-IDF, in the cross-esp32c3 job below).
       - name: Cross-build all targets
         run: make cross ALR="alr -n"
@@ -128,11 +128,13 @@ jobs:
             ada-machine-spikes/spike2_avr/bin/i2c/spike2_avr
           if-no-files-found: error
 
-      - name: Upload spike5_rx_f801 (ATmega328P) ELF
+      - name: Upload spike5_rx_f801 (ATmega328P) ELFs
         uses: actions/upload-artifact@v7
         with:
           name: spike5_rx_f801-atmega328p-elf
-          path: ada-machine-spikes/spike5_rx_f801/bin/spike5_rx_f801
+          path: |
+            ada-machine-spikes/spike5_rx_f801/bin/spike5_rx_f801
+            ada-machine-spikes/spike5_rx_f801/bin/d16/spike5_rx_f801
           if-no-files-found: error
 
       - name: Upload spike4_g474 (STM32G474) ELF
@@ -272,7 +274,8 @@ jobs:
           name: spike2_avr-atmega328p-testmode-elf
           path: elfs
 
-      - name: Download the spike5_rx_f801 ELF
+      # As above: rx/spike5_rx_f801 (D8) and rx/d16/spike5_rx_f801.
+      - name: Download the spike5_rx_f801 ELFs
         uses: actions/download-artifact@v8
         with:
           name: spike5_rx_f801-atmega328p-elf

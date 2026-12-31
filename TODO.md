@@ -1255,6 +1255,16 @@ Builds, and passes in simavr (`make sim-rx`). Open, in this order:
       simulation had to assume: how late the transmitter still hears a reply (500 us
       after the slot's start), and that a packet is heard if listening begins within its
       preamble.
+- [ ] The same for D16 with the X-Lite (EU). What only the transmitter can tell: whether
+      it hears a reply that starts 1.5 ms after its packet's end, whether it accepts our
+      sequence numbers for long, and which version it speaks. FCC has no transmitter here.
+- [ ] D8 telemetry reports the signal strength as dBm in two's complement (-88 is 16#A8#).
+      Betaflight sends FrSky's own number there (44), so a transmitter probably shows a
+      wrong value. `FrSky_D16.To_Display` computes it. Not changed, as the simulators
+      expect the present value; decide with a D8 transmitter.
+- [ ] The simulators take 7.2 ms for a D8 packet, which assumes a sync word of 4 bytes.
+      `MDMCFG2 = 16#11#` means 2, and thus about 6.7 ms. It makes the simulated deadline
+      tighter than the real one.
 - [x] `Machine.Generic_Clock.Ticks_Per_Second : Positive` cannot express a rate above
       32 767 Hz where `Integer` has 16 bits. Gates 1.0: change the type, or the unit.
       Now `Machine.Hertz` (#19).
@@ -1264,6 +1274,7 @@ Builds, and passes in simavr (`make sim-rx`). Open, in this order:
 - [ ] Outputs of the original firmware: CPPM on channel 4 (PB2), S-Bus (PD1), RSSI; hub
       telemetry (PD0, a serial input to pass on in the telemetry frame); A1/A2 telemetry
       through the ADC (`FrSky.Receiver.Set_Analogue` is there, nothing calls it).
+- [ ] D16: S.Port data in both directions; storing the transmitter's failsafe values.
 - [ ] A watchdog. If the main loop hung, the pulse interrupt would go on repeating the
       last values for ever, which is the opposite of a failsafe.
 - [ ] Prove more than the absence of run-time errors, for example that no pulse is output

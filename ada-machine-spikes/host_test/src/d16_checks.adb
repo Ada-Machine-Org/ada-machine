@@ -1,0 +1,411 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with Ada.Text_IO; use Ada.Text_IO;
+with Machine; use Machine;
+with Machine.Blocking.Generic_SPI_Master, Machine.Blocking.Generic_Delays;
+with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
+with Machine.SPI.Generic_Chip_Select;
+with CC2500, FrSky.Receiver, FrSky_D16.Protocol;
+with Mock_D16_Link;
+
+package body D16_Checks
+  with SPARK_Mode => Off     --  prints; spike 5's Rx_Board proves the receiver
+is
+   package Link renames Mock_D16_Link;
+   package D16  renames FrSky_D16;
+   use type Link.Microseconds, Link.Variant;
+   use type FrSky.Transmitter_Id, FrSky.RSSI_dBm;
+   use type FrSky.Servo_Pulse;
+   use type D16.Details, D16.Checksum, D16.Displayed_RSSI, D16.Sequence;
+   use type D16.Region, D16.Version;
+
+   package Bus is new Machine.Blocking.Generic_SPI_Master (Link.Exchange);
+   package CS_Pin is new Machine.GPIO.Generic_Digital_Out (Link.Set_CS);
+   package CS is new Machine.SPI.Generic_Chip_Select
+     (CS_Pin, Machine.SPI.Active_Low);
+   package Wait is new Machine.Blocking.Generic_Delays
+     (Link.Delay_Us, Link.Delay_Ms);
+   package Radio is new CC2500 (Bus, CS, Wait);
+   package GDO0 is new Machine.GPIO.Generic_Digital_In (Link.GDO0);
+   package Receiver is new FrSky.Receiver
+     (FrSky_D16.Protocol, Radio, GDO0, Link.Ticks, 1_000, Link.Now);
+   use type Receiver.Event;
+
+   Ok_So_Far : Boolean := True;
+
+   procedure Check (Name : String; Ok : Boolean; Got : String := "") is
+   begin
+      Put_Line ((if Ok then "PASS  " else "FAIL  ") & "D16: " & Name
+                & (if Got = "" then "" else ": got" & Got));
+      Ok_So_Far := Ok_So_Far and Ok;
+   end Check;
+
+   --  ---- Packets ----
+
+   procedure Check_Packets is
+      --  A data packet as the DIY-Multiprotocol-TX-Module's source quotes
+      --  it, captured from a transmitter (FCC, version 1).
+      Captured : constant D16.Packet :=
+        (16#1D#, 16#B3#, 16#FD#, 16#02#, 16#56#, 16#07#, 16#15#, 16#00#,
+         16#00#, 16#00#, 16#04#, 16#40#, 16#00#, 16#04#, 16#40#, 16#00#,
+         16#04#, 16#40#, 16#00#, 16#04#, 16#40#, 16#08#, 16#00#, 16#00#,
+         16#00#, 16#00#, 16#00#, 16#00#, 16#96#, 16#12#, 16#E0#, 16#B0#,
+         others => 0);
+      --  Telemetry of FrSky's own receivers, as the Deviation project's
+      --  source quotes it. All begin with 14, 16#20#, 16#E6#.
+      type Reply is array (1 .. 12) of Byte;
+      Replies : constant array (1 .. 6) of Reply :=
+        ((16#02#, 16#BF#, 16#32#, 16#06#, 16#03#, 16#F1#, 16#D3#, 16#00#,
+          16#00#, 16#00#, 16#8E#, 16#AD#),
+         (16#02#, 16#CB#, 16#10#, 16#06#, 16#00#, 16#00#, 16#00#, 16#7E#,
+          16#1A#, 16#10#, 16#6A#, 16#1A#),
+         (16#02#, 16#2D#, 16#03#, 16#06#, 16#00#, 16#00#, 16#00#, 16#7E#,
+          16#1A#, 16#10#, 16#B1#, 16#20#),
+         (16#02#, 16#D7#, 16#32#, 16#06#, 16#00#, 16#00#, 16#00#, 16#7E#,
+          16#1A#, 16#10#, 16#C6#, 16#72#),
+         (16#02#, 16#2D#, 16#21#, 16#06#, 16#00#, 16#00#, 16#00#, 16#7E#,
+          16#1A#, 16#10#, 16#91#, 16#BB#),
+         (16#02#, 16#DA#, 16#10#, 16#06#, 16#00#, 16#00#, 16#00#, 16#7E#,
+          16#1A#, 16#10#, 16#96#, 16#89#));
+      Good  : Boolean := True;
+      P     : D16.Packet := Captured;
+      L     : D16.Link;
+      D     : D16.Details := (Number => 16#15#, others => <>);
+      V     : FrSky.Channels := (others => FrSky.Servo_Pulse'First);
+      Fresh : Boolean;
+      R     : D16.Telemetry_Frame;
+   begin
+      Check ("a captured packet is intact", D16.Is_Intact (P));
+      for I in 4 .. 30 loop
+         P (I) := P (I) xor 16#40#;
+         Good := Good and then not D16.Is_Intact (P);
+         P (I) := Captured (I);
+      end loop;
+      Check ("... but not with a wrong bit, wherever", Good);
+      P (1) := 30;
+      Check ("... nor with an unknown length", not D16.Is_Intact (P));
+      D16.Follow (Captured, L);
+      Check ("... it hops by 29", D16.Step (L)'Image = " 29",
+             D16.Step (L)'Image);
+      Check ("... it is for receiver number 21 only",
+             D16.Is_Own (Captured, (16#B3#, 16#FD#), D)
+             and then not D16.Is_Own (Captured, (16#B3#, 16#FD#),
+                                      (Number => 16#14#, others => <>))
+             and then not D16.Is_Own (Captured, (16#B3#, 16#FC#), D));
+      D16.Take_Channels (Captured, D, V, Fresh);
+      Check ("... all sticks are in the middle, 1500 us",
+             Fresh and then (for all C of V => C = 2_250));
+
+      Good := True;
+      for R of Replies loop
+         declare
+            B : Byte_Array (1 .. 10);
+         begin
+            for I in B'Range loop
+               B (I) := R (I);
+            end loop;
+            Good := Good and then D16.Checksum_Of (B) =
+              D16.Checksum (R (11)) * 256 + D16.Checksum (R (12));
+         end;
+      end loop;
+      Check ("the checksum of six captured telemetry frames", Good);
+
+      --  Pairs of a transmitter's and a receiver's sequence byte.
+      Check ("sequence bytes: answers",
+             D16.Answer (16#08#) = 16#88# and then D16.Answer (16#80#) = 16#10#
+             and then D16.Answer (16#10#) = 16#11#
+             and then D16.Answer (16#21#) = 16#22#
+             and then D16.Answer (16#32#) = 16#33#
+             and then D16.Answer (16#03#) = 16#00#);
+      D16.Make_Reply ((16#20#, 16#E6#), L, -88, 50, 0, R);
+      Check ("telemetry: signal strength, 44 for -88 dBm",
+             R (1 .. 7) = (14, 16#20#, 16#E6#, 2, 16#80# + 44, 16#88#, 0),
+             R (5)'Image);
+      D16.Make_Reply ((16#20#, 16#E6#), L, -88, 50, 0, R);
+      Check ("telemetry: ... and voltage in turn", R (5) = 50, R (5)'Image);
+      Check ("telemetry: the signal strength stays in range",
+             D16.To_Display (FrSky.RSSI_dBm'First) = 1
+             and then D16.To_Display (FrSky.RSSI_dBm'Last) = 127);
+
+      Good := True;
+      for Region in D16.Region loop
+         for Version in D16.Version loop
+            for Bank in D16.Bank loop
+               for Tele in Boolean loop
+                  for N in D16.Receiver_Number loop
+                     D := (Region, Version, N, Bank, Tele);
+                     Good := Good
+                       and then D16.To_Details (D16.To_Image (D)) = D;
+                  end loop;
+               end loop;
+            end loop;
+         end loop;
+      end loop;
+      Check ("the details survive being stored", Good);
+   end Check_Packets;
+
+   procedure Check_Hops is
+      type Table is array (0 .. 46) of Natural;
+      --  Computed outside Ada from the published rule.
+      LBT_1C0E : constant Table :=
+        (2, 37, 72, 107, 142, 177, 212, 12, 47, 82, 117, 152, 187, 222, 22,
+         57, 92, 127, 162, 197, 232, 32, 67, 102, 137, 172, 207, 7, 42, 77,
+         112, 147, 182, 220, 17, 52, 89, 122, 157, 192, 227, 27, 62, 97, 132,
+         167, 202);
+      FCC_1C0E : constant Table :=
+        (2, 37, 72, 107, 142, 179, 212, 12, 49, 82, 117, 152, 187, 222, 22,
+         57, 92, 127, 162, 197, 232, 32, 67, 102, 137, 172, 207, 7, 42, 77,
+         112, 147, 182, 217, 17, 52, 87, 122, 157, 192, 227, 27, 62, 97, 132,
+         167, 202);
+      LBT_2DD7 : constant Table :=
+        (2, 30, 60, 90, 120, 150, 180, 210, 5, 35, 65, 95, 125, 155, 185,
+         215, 10, 40, 70, 100, 132, 160, 190, 220, 15, 45, 75, 105, 135, 165,
+         195, 225, 20, 50, 80, 110, 140, 170, 200, 230, 25, 55, 85, 115, 145,
+         175, 205);
+      function Same (T : FrSky.Hop_Table; Want : Table) return Boolean is
+        (for all H in FrSky.Hop_Index =>
+           Natural (T (H)) = Want (Natural (H)));
+
+      procedure Compare (V : Link.Variant; R : D16.Region) is
+         Good : Boolean := True;
+         T    : FrSky.Hop_Table;
+      begin
+         Link.Set_Variant (V);
+         for A in Byte loop
+            for B in Byte loop
+               Link.Set_Id (A, B);
+               T := D16.Hops_Of ((FrSky.Address (A), FrSky.Address (B)), R);
+               Good := Good
+                 and then (for all H in T'Range =>
+                             Byte (T (H)) = Link.Hop (Natural (H)));
+            end loop;
+         end loop;
+         Check (V'Image & ": the hop tables of all identities, computed twice",
+                Good);
+      end Compare;
+   begin
+      Check ("version 2's hop tables: three known ones",
+             Same (D16.Hops_Of ((16#0E#, 16#1C#), D16.LBT), LBT_1C0E)
+             and then Same (D16.Hops_Of ((16#0E#, 16#1C#), D16.FCC), FCC_1C0E)
+             and then Same (D16.Hops_Of ((16#D7#, 16#2D#), D16.LBT),
+                            LBT_2DD7));
+      Compare (Link.LBT_2, D16.LBT);
+      Compare (Link.FCC_2, D16.FCC);
+   end Check_Hops;
+
+   --  ---- On air ----
+
+   type Tally is array (Receiver.Event) of Natural;
+
+   procedure Run_For (Ms : Link.Microseconds; Count : out Tally;
+                      Stop_At : Receiver.Event := Receiver.None)
+   is
+      Deadline : constant Link.Microseconds := Link.Time + Ms * 1_000;
+      What     : Receiver.Event;
+   begin
+      Count := (others => 0);
+      while Link.Time < Deadline loop
+         Receiver.Poll (What);
+         Count (What) := Count (What) + 1;
+         exit when What /= Receiver.None and then What = Stop_At;
+      end loop;
+   end Run_For;
+
+   procedure Pass (Ms : Link.Microseconds) is
+      Unused : Tally;
+   begin
+      Run_For (Ms, Unused);
+   end Pass;
+
+   --  1024 raw is 1500 us, 2250 in the receiver's unit.
+   function Shown (Raw : Natural) return Natural is (Raw + 1_226);
+
+   Moved : constant Link.Values :=
+     (1_024, 0, 2_047, 1, 512, 1_536, 1_023, 1_807,
+      100, 200, 300, 400, 500, 600, 700, 800);
+
+   function Shows (First : Natural) return Boolean is
+     (for all C in FrSky.Channel =>
+        Natural (Receiver.Current_Channels (C))
+        = Shown (Moved (First + Integer (C))));
+
+   procedure Bind_To (V : Link.Variant; Number : Byte;
+                      Telemetry_Off, Upper : Boolean; Bound : out Boolean)
+   is
+      Count : Tally;
+   begin
+      Link.Set_Variant (V);
+      Link.Power_Up;
+      Link.Set_Id (16#D7#, 16#2D#);
+      Link.Set_Audible_Offsets (-30, 10);
+      Link.Set_Receiver_Number (Number);
+      Link.Set_Bind_Flags (Telemetry_Off, Upper);
+      Link.Transmit (Link.Binding);
+      Receiver.Start_Binding;
+      Run_For (12_000, Count, Receiver.Bound);
+      Bound := Count (Receiver.Bound) = 1;
+   end Bind_To;
+
+   procedure Check_Variant (V : Link.Variant) is
+      Name   : constant String := V'Image & ": ";
+      Count  : Tally;
+      Bound  : Boolean;
+      B      : FrSky_D16.Protocol.Full_Binding;
+      Before : Natural;
+      Start  : Link.Microseconds;
+
+      procedure Check (What : String; Ok : Boolean; Got : String := "") is
+      begin
+         D16_Checks.Check (Name & What, Ok, Got);
+      end Check;
+   begin
+      Link.Transmit (Link.Off);
+      Link.Set_Sixteen (False);
+      Link.Set_Flag (0);
+      Link.Set_Values (Moved);
+      Bind_To (V, 5, Telemetry_Off => False, Upper => False, Bound => Bound);
+      B := Receiver.Current_Binding;
+      Check ("binds", Bound);
+      Check ("learns who, where and what",
+             B.Common.Id = (16#D7#, 16#2D#)
+             and then (for all I in B.Common.Hops'Range =>
+                         Byte (B.Common.Hops (I)) = Link.Hop (Natural (I)))
+             and then B.Details =
+               (Made_For  => (if V in Link.LBT_1 | Link.LBT_2 then D16.LBT
+                              else D16.FCC),
+                Speaks    => (if V in Link.LBT_1 | Link.FCC_1 then D16.V1
+                              else D16.V2),
+                Number    => 5, Outputs => D16.Lower, Telemetry => True));
+      Check ("finds the middle of the audible offsets (-10)",
+             Integer (B.Common.Offset) in -13 .. -7, B.Common.Offset'Image);
+
+      Link.Transmit (Link.Sending);
+      Receiver.Start (B);
+      Run_For (3_000, Count, Receiver.New_Channels);
+      Check ("finds the transmitter within 3 s", Receiver.Is_Locked);
+      Check ("decodes all channels", Shows (0));
+      Check ("signal strength (-88 dBm)",
+             Receiver.RSSI = -88, Receiver.RSSI'Image);
+      Pass (100);
+      Before := Link.Sent - Link.Delivered;
+      declare
+         Heard  : constant Natural := Link.Replies_Heard;
+         Missed : constant Natural := Link.Replies_Missed;
+         Order  : constant Natural := Link.Out_Of_Sequence;
+         Again  : constant Natural := Link.Asked_Again;
+      begin
+         Run_For (5_000, Count);
+         Check ("5 s: every packet arrives",
+                Link.Sent - Link.Delivered = Before
+                and then Count (Receiver.New_Channels) in 554 .. 557,
+                Count (Receiver.New_Channels)'Image);
+         Check ("5 s: each is answered, when and where it is listened for",
+                Link.Replies_Missed = Missed
+                and then Link.Replies_Heard - Heard in 554 .. 557,
+                Natural'Image (Link.Replies_Heard - Heard) & " heard,"
+                & Natural'Image (Link.Replies_Missed - Missed) & " missed");
+         Check ("5 s: the sequence numbers fit",
+                Link.Out_Of_Sequence = Order and then Link.Asked_Again = Again,
+                Natural'Image (Link.Out_Of_Sequence - Order)
+                & Natural'Image (Link.Asked_Again - Again));
+      end;
+      Check ("telemetry: signal strength 44", Link.Last_RSSI = 44,
+             Link.Last_RSSI'Image);
+      Receiver.Set_Analogue (50, 0);
+      Pass (50);
+      Check ("telemetry: 5.0 V", Link.Last_Voltage = 50,
+             Link.Last_Voltage'Image);
+      Check ("every hop used its own calibration",
+             Link.Uncalibrated_Hops = 0, Link.Uncalibrated_Hops'Image);
+      Check ("never reads more than there is", Link.Underflows = 0,
+             Link.Underflows'Image);
+
+      --  On a fast bus the reply is ready long before the transmitter is.
+      Link.Set_Byte_Time (2);
+      Before := Link.Replies_Missed;
+      Pass (500);
+      Check ("a fast bus: no reply comes too early",
+             Link.Replies_Missed = Before);
+      Link.Set_Byte_Time (25);
+
+      --  Interference, in both directions.
+      Link.Lose (60);
+      Before := Link.Replies_Heard + Link.Replies_Missed;
+      Run_For (540, Count);
+      Check ("60 lost packets: no signal loss reported, nothing sent",
+             Count (Receiver.Signal_Lost) = 0
+             and then Link.Replies_Heard + Link.Replies_Missed <= Before + 1);
+      Before := Link.Sent - Link.Delivered;
+      Run_For (1_000, Count);
+      Check ("... and still hopping in step afterwards",
+             Link.Sent - Link.Delivered <= Before + 1
+             and then Count (Receiver.New_Channels) in 110 .. 112,
+             Count (Receiver.New_Channels)'Image);
+      Link.Set_Values ((others => 0));
+      Link.Spoil (10);
+      Run_For (80, Count);
+      Check ("spoiled packets are not used",
+             Count (Receiver.New_Channels) = 0 and then Shows (0));
+      Link.Set_Values (Moved);
+      Before := Link.Asked_Again + Link.Out_Of_Sequence;
+      Link.Deafen (7);
+      Pass (500);
+      Check ("lost replies: the numbers still fit",
+             Link.Asked_Again + Link.Out_Of_Sequence = Before);
+
+      --  What is not for this receiver, or not for now.
+      Link.Set_Values ((others => 0));
+      Link.Set_Flag (16#10#);
+      Run_For (500, Count);
+      Check ("values for a failsafe are not put out",
+             Count (Receiver.New_Channels) = 0 and then Shows (0)
+             and then Receiver.Is_Locked);
+      Link.Set_Flag (0);
+      Link.Set_Receiver_Number (6);
+      Run_For (2_000, Count);
+      Check ("another receiver number: no signal",
+             Count (Receiver.New_Channels) = 0
+             and then Count (Receiver.Signal_Lost) = 1);
+      Link.Set_Receiver_Number (5);
+      Link.Set_Values (Moved);
+      Run_For (3_000, Count, Receiver.New_Channels);
+      Check ("... the right one again: found", Receiver.Is_Locked);
+
+      --  Sixteen channels: the lower ones in every second packet.
+      Link.Set_Sixteen (True);
+      Pass (20);
+      Run_For (1_000, Count);
+      Check ("16 channels: puts out 1 to 8",
+             Shows (0) and then Count (Receiver.New_Channels) in 54 .. 57,
+             Count (Receiver.New_Channels)'Image);
+
+      Link.Transmit (Link.Off);
+      Start := Link.Time;
+      Run_For (3_000, Count, Receiver.Signal_Lost);
+      Check ("transmitter off: reported after 1 s",
+             Count (Receiver.Signal_Lost) = 1
+             and then Link.Time - Start in 970_000 .. 1_010_000,
+             Link.Microseconds'Image (Link.Time - Start));
+
+      --  The transmitter's other choices while binding.
+      Bind_To (V, 5, Telemetry_Off => True, Upper => True, Bound => Bound);
+      Link.Transmit (Link.Sending);
+      Receiver.Start (Receiver.Current_Binding);
+      Pass (3_000);
+      Run_For (1_000, Count);
+      Check ("bound for channels 9 to 16 without telemetry",
+             Bound and then Shows (8)
+             and then Count (Receiver.New_Channels) in 54 .. 57
+             and then Link.Replies_Heard + Link.Replies_Missed = 0,
+             Count (Receiver.New_Channels)'Image);
+   end Check_Variant;
+
+   procedure Run (All_Ok : out Boolean) is
+   begin
+      Check_Packets;
+      Check_Hops;
+      for V in Link.Variant loop
+         Check_Variant (V);
+      end loop;
+      All_Ok := Ok_So_Far;
+   end Run;
+end D16_Checks;

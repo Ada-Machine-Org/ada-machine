@@ -1,8 +1,8 @@
 # Spike 5: receiver firmware for the RX-F801
 
 The RX-F801 is a small 8-channel radio-control receiver: an ATmega328P and a
-2.4 GHz radio chip. This firmware makes it receive FrSky's D8 protocol (called V8 or D
-in transmitter menus), output eight servo signals and send its signal strength back.
+2.4 GHz radio chip. This firmware makes it receive one of FrSky's protocols, D8 or D16,
+output eight servo signals and send its signal strength back.
 The design is described in [SPIKES.md, Appendix E](../../SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801).
 
 > **This firmware has run in a simulator only, never on a board.**
@@ -25,6 +25,60 @@ The crystal has 16 MHz (`F_CPU` in [`alire.toml`](alire.toml)).
 In the code: [`src/rx_wiring.ads`](src/rx_wiring.ads). The simulator has the same table in
 [`sim/avr/rx_harness.c`](../sim/avr/rx_harness.c). RESET is a solder pad beside the MCU.
 
+## Choose the protocol
+
+The transmitter decides. One build of the firmware speaks one protocol.
+
+| `Protocol` | In transmitter menus | For example |
+|---|---|---|
+| `D8` (default) | D8, V8, D | Taranis X9D Plus, international firmware |
+| `D16` | D16, X | Taranis X-Lite; anything with EU firmware, which has no D8 |
+
+Set it in [`alire.toml`](alire.toml), under `[configuration.values]`:
+
+```toml
+spike5_rx_f801.Protocol = "D16"
+```
+
+`make spike5_rx_f801` then builds that variant. Alire refuses any other value. To build one
+variant whatever is set there:
+
+```bash
+make spike5_rx_f801-d8
+```
+
+```bash
+make spike5_rx_f801-d16
+```
+
+The firmware is `bin/spike5_rx_f801` for D8 and `bin/d16/spike5_rx_f801` for D16. A binding
+belongs to its protocol: after a change of protocol, bind again.
+
+### Variants of D16
+
+D16 exists for two regions, and FrSky changed it in 2020. None of the four variants
+understands another. The firmware finds out which one the transmitter speaks while binding,
+and stores that.
+
+| | EU (LBT) | Rest of the world (FCC) |
+|---|---|---|
+| ACCST version 1 | what an EU X-Lite sends up to firmware 1.x | supported, but nobody here has such a transmitter to try |
+| ACCST version 2 | the same from firmware 2.x | as above |
+
+You need not know the version. An X-Lite does not show it: its page *RX VERSION* says "No
+information" for the built-in radio module. If you flashed that module yourself, the name of
+the file tells, for example `IXJT-XLITE_ACCST_2.1.0_LBT.frk`. After binding you can read it
+from the receiver with the programmer; it is byte 51 (16#33#) of the EEPROM:
+
+| Byte 51 | Variant |
+|---|---|
+| 8 | EU, version 1 |
+| 10 | EU, version 2 |
+| 9 | FCC, version 1 |
+| 11 | FCC, version 2 |
+
+Add 4 if it is bound for channels 9 to 16, and take away 8 if without telemetry.
+
 ## Before you flash
 
 1. Take propellers off, and disconnect servos and motor controllers from channels 5 to 7: they are the programming lines.
@@ -34,11 +88,51 @@ Flashing replaces the original firmware, and we know of no way to read that out 
 
 ## Use
 
-- **Bind:** short channel 8 to GND, power up, start binding on the transmitter. The LED is on, and goes off when the binding is stored (1 to 4 seconds). Remove the jumper, power up again.
+- **Bind:** short channel 8 to GND, power up, start binding on the transmitter. The LED is on, and goes off when the binding is stored (D8: 1 to 4 seconds, D16: 1 to 8). Remove the jumper, power up again.
 - **Fly:** the LED is on while the transmitter is heard.
 - **Failsafe:** no servo pulses before the first packet, and none once the transmitter has been silent for a second. What a servo or motor controller does without a signal is its own affair: try it out.
 - **Two flashes a second:** nothing is bound.
 - **Ten flashes a second, a flicker:** the radio chip does not answer. It is dead, or a line to it is broken. Binding cannot help.
+
+| LED | Meaning |
+|---|---|
+| on, with the jumper | binding |
+| off, with the jumper | bound: remove the jumper and power up again |
+| on | the transmitter is heard |
+| off | the transmitter is not heard |
+| two flashes a second | nothing is bound (or for the other protocol) |
+| ten flashes a second | the radio chip does not answer |
+
+### With an X-Lite
+
+Build and flash the `D16` variant. On the X-Lite (OpenTX 2.3; the names are those of its
+small display):
+
+1. Open the model's settings, page *SETUP*, and go to *Internal RF*.
+2. *Mode*: `D16`.
+3. *Ch. Range*: `CH1-8`. With `CH1-16` the receiver gets every channel half as often.
+4. *RxNum*: any number. The receiver keeps it, and later ignores the transmitter if another number is set.
+5. Short channel 8 of the receiver to GND and power it up. The LED is on.
+6. Select *[Bnd]*, and in the menu that opens *Ch1-8 Telem ON*. *Ch9-16* makes the receiver put out channels 9 to 16, *Telem OFF* makes it silent. The receiver obeys both.
+7. Wait until the receiver's LED goes off. Then leave binding on the transmitter.
+8. Switch the receiver off, remove the jumper, switch it on. The LED is on once it hears the transmitter.
+9. On the page *TELEMETRY*, choose *Discover new sensors*. *RSSI* appears.
+
+If the LED stays on for more than ten seconds in step 7, the receiver hears nothing that it
+understands. Keep a metre between the two, and check *Mode* again.
+
+What differs from an original receiver:
+
+- **Failsafe** is always "no pulses". What is set as *Failsafe* on the transmitter has no effect.
+- **Telemetry** is the signal strength (*RSSI*). *RxBt* reads zero, and there are no sensors behind an S.Port.
+
+### Listen before talk
+
+"LBT" is a duty of the transmitter's: before each packet it listens whether the channel is
+free. The receiver answers for about 2 ms on the channel on which it has just received a
+packet, and only then: after a lost packet it stays silent. It does not listen before it
+answers, and neither do the open receivers that we know of (Betaflight, ArduPilot). Whether
+that satisfies the rules at your place is not something this project can tell you.
 
 Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inputs, RSSI output, the original's
 boot loader on channel 2 ([TODO.md #16](../../TODO.md)).
@@ -53,14 +147,30 @@ make spike5_rx_f801
 make sim-rx
 ```
 
-in [`ada-machine-spikes/`](..). The second needs simavr (`nix-shell` in `sim/avr/`).
+in [`ada-machine-spikes/`](..). The second needs simavr (`nix-shell` in `sim/avr/`). It builds both variants, and lets the D16
+one meet a transmitter of each of the four kinds.
 
 ## Sources
 
-The protocol is not published by its maker. It was written down from two open
-implementations; both are GPL, and no code was taken from them:
+The protocols are not published by their maker. They were written down from open
+implementations; all are GPL, and no code was taken from them.
+
+For D8:
 
 - Receiver: Betaflight, [`cc2500_frsky_d.c`](https://github.com/betaflight/betaflight/blob/master/src/main/rx/cc2500_frsky_d.c) and [`cc2500_frsky_shared.c`](https://github.com/betaflight/betaflight/blob/master/src/main/rx/cc2500_frsky_shared.c)
 - Transmitter: DIY-Multiprotocol-TX-Module, [`FrSkyD_cc2500.ino`](https://github.com/pascallanger/DIY-Multiprotocol-TX-Module/blob/master/Multiprotocol/FrSkyD_cc2500.ino); its [frequency tuning page](https://github.com/pascallanger/DIY-Multiprotocol-TX-Module/blob/master/docs/Frequency_Tuning.md) lists the RX-F801 as a FrSkyD receiver
+
+For D16:
+
+- Receivers: Betaflight, [`cc2500_frsky_x.c`](https://github.com/betaflight/betaflight/blob/master/src/main/rx/cc2500_frsky_x.c) and `cc2500_frsky_shared.c`; ArduPilot, [`AP_Radio_cc2500.cpp`](https://github.com/ArduPilot/ardupilot/blob/master/libraries/AP_Radio/AP_Radio_cc2500.cpp) (FCC only)
+- Transmitters: DIY-Multiprotocol-TX-Module, [`FrSkyX_cc2500.ino`](https://github.com/pascallanger/DIY-Multiprotocol-TX-Module/blob/master/Multiprotocol/FrSkyX_cc2500.ino), `FrSkyDVX_common.ino`, and its receiver [`FrSky_Rx_cc2500.ino`](https://github.com/pascallanger/DIY-Multiprotocol-TX-Module/blob/master/Multiprotocol/FrSky_Rx_cc2500.ino); Deviation, [`frskyx_cc2500.c`](https://github.com/DeviationTX/deviation/blob/master/src/protocol/frskyx_cc2500.c). Both quote packets captured from FrSky's own devices, which are test cases here
+- Menus and the display of telemetry: [OpenTX](https://github.com/opentx/opentx/tree/2.3)
+
+Most of these projects learned from each other, so that they agree does not prove much. The
+captured packets do: they confirm the checksum, the order of the bytes and the sequence
+numbers.
+
+For the board:
+
 - Radio chip: TI, [CC2500 data sheet](https://www.ti.com/lit/ds/symlink/cc2500.pdf)
 - Board: flashing guides [1](https://frskytaranis.forumactif.org/t3660-flashage-rx-f801-et-f802), [2](https://sgm.siedlce.pl/index.php/warsztat/wyposazenie/rxf801)

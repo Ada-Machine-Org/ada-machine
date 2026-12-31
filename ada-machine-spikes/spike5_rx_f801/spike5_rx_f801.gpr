@@ -4,6 +4,7 @@ with "../machine_blocking/machine_blocking.gpr";
 with "../cc2500/cc2500.gpr";
 with "../frsky/frsky.gpr";
 with "../frsky_d8/frsky_d8.gpr";
+with "../frsky_d16/frsky_d16.gpr";
 with "../atmega328p_hal/atmega328p_hal.gpr";
 with "../avrada_rts/avrada_rts.gpr";
 with "../avrada_rts/avr_tool_options.gpr";
@@ -15,10 +16,24 @@ project Spike5_Rx_F801 is
    for Target use "avr";
    for Runtime ("Ada") use "../avrada_rts";
 
+   --  The radio protocol is set in alire.toml. -XRX_PROTOCOL=D8 or D16 is for
+   --  building both without editing it, as the Makefile does.
+   type Protocol_Kind is ("D8", "D16");
+   Protocol : Protocol_Kind :=
+     external ("RX_PROTOCOL", Spike5_Rx_F801_Config.Protocol);
+
    --  portable/ is also compiled, and tested, by host_test.
-   for Source_Dirs use ("src", "src/d8", "portable", "config");
-   for Object_Dir use "obj";
-   for Exec_Dir use "bin";
+   Common_Sources := ("src", "portable", "config");
+   case Protocol is
+      when "D8" =>
+         for Source_Dirs use Common_Sources & ("src/d8");
+         for Object_Dir use "obj";
+         for Exec_Dir use "bin";
+      when "D16" =>
+         for Source_Dirs use Common_Sources & ("src/d16");
+         for Object_Dir use "obj/d16";
+         for Exec_Dir use "bin/d16";
+   end case;
    for Main use ("main.adb");
 
    package Builder is

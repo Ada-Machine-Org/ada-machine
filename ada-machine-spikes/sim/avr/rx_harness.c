@@ -1,9 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* rx_harness.c -- run spike 5's receiver firmware (spike5_rx_f801) in simavr
- * against a simulated CC2500 and a simulated FrSky-D8 transmitter, and check
+ * against a simulated CC2500 and a simulated FrSky transmitter, and check
  * what the outside world sees: servo pulses, LED, EEPROM, telemetry.
  *
- *   rx_harness [-v] <elf>
+ *   rx_harness [-v] [-p PROTOCOL] <elf>
+ *
+ * PROTOCOL is what the transmitter speaks: d8 (the default), or D16 as lbt1,
+ * lbt2, fcc1 or fcc2 (region and version). The firmware has to be built for
+ * D8 or D16 to match.
  *
  * The firmware is the one that goes on the board; it has no test mode. The
  * phases, each a power-up of its own:
@@ -23,6 +27,9 @@
  * channel from the start (within the preamble), with the protocol's radio
  * settings, at a frequency offset the transmitter is audible at. There is no
  * noise and no RF.
+ *
+ * The D16 transmitter's times (when it listens for a reply) are those of the
+ * open DIY-Multiprotocol-TX-Module; FrSky's own are not published.
  *
  * Exit status: 0 all checks passed, 1 a check failed, 64 usage or set-up.
  */
@@ -54,6 +61,8 @@ static const pin_t SERVO[8] = {{'D', 7}, {'B', 0}, {'B', 1}, {'B', 2},
 
 static avr_t *avr;
 static int verbose, failures;
+static enum { D8, LBT1, LBT2, FCC1, FCC2 } kind = D8;
+static const char *const KIND[] = {"d8", "lbt1", "lbt2", "fcc1", "fcc2"};
 
 static avr_irq_t *pin_irq(pin_t p)
 {
@@ -87,6 +96,24 @@ static const uint8_t ID[2] = {0xD7, 0x2D};
 #define SLOT US(9000)
 #define AIR US(7200)
 #define PREAMBLE US(500)
+#define RX_NUMBER 7
+#define SKIP 29
+
+/* D16: durations from the data rate; 4 bytes preamble, 4 bytes sync word. */
+static int is_lbt(void) { return kind == LBT1 || kind == LBT2; }
+static int is_v1(void) { return kind == LBT1 || kind == FCC1; }
+static int d16_length(void) { return kind == LBT1 ? 32 : 29; }
+static avr_cycle_count_t bytes(int n)
+{
+	double baud = is_lbt() ? 99975 : kind == FCC1 ? 70022 : 76965;
+	return (avr_cycle_count_t)(8.0 * n / baud * FREQ);
+}
+static int chip_checksum(void) { return is_v1() ? 0 : 2; }
+static avr_cycle_count_t packet_air(void) { return kind == D8 ? AIR : bytes(8 + 1 + d16_length() + chip_checksum()); }
+static avr_cycle_count_t reply_air(void) { return kind == D8 ? AIR : US(90) + bytes(8 + 15 + chip_checksum()); }
+static avr_cycle_count_t preamble(void) { return kind == D8 ? PREAMBLE : bytes(2); }
+static avr_cycle_count_t listens_from(void) { return is_lbt() ? US(4000) : US(5200); }
+static avr_cycle_count_t listens_to(void) { return is_lbt() ? US(8110) : US(8510); }
 
 static struct {
 	int mode, slot;
@@ -94,10 +121,42 @@ static struct {
 	uint16_t raw[8];                        /* channel values, 2/3 us */
 	unsigned sent, lost, replies, bad_replies, telemetry_slots;
 	uint8_t reply[18], echo;
+	uint8_t expected, own;                  /* D16: sequence numbers */
+	unsigned out_of_order, asked_again;
+	int rssi, volts;                        /* D16: as last heard */
+	avr_cycle_count_t earliest, latest;     /* D16: replies, after the packet */
 } tx;
 
-static uint8_t hop(int i) { return (uint8_t)((i * 30 + (i == 3 || i == 23)) % 235); }
-static uint8_t tx_channel(void) { return tx.mode == TX_BIND ? 0 : hop(tx.slot % 47); }
+static uint8_t hop(int i)
+{
+	if (kind != LBT2 && kind != FCC2)
+		return (uint8_t)((i * 30 + (i == 3 || i == 23)) % 235);
+	int id = ID[1] << 8 | ID[0], by = id % 46 + 1;
+	if (by == 12 || by == 35) by++;
+	int c = 5 * (by * i % 47) + id % 5;
+	if (kind == LBT2) {
+		static const uint8_t two[] = {0, 1, 43, 44, 87, 88, 129, 130, 173, 174};
+		if (c >= 216 && c <= 218) return (uint8_t)(c + 3);
+		if (memchr(two, c, sizeof two)) return (uint8_t)(c + 2);
+	} else {
+		static const uint8_t two[] = {3, 4, 46, 47, 90, 91, 133, 134, 176, 177, 220, 221};
+		if (memchr(two, c, sizeof two)) return (uint8_t)(c + 2);
+	}
+	return (uint8_t)c;
+}
+static int tx_hop(void) { return kind == D8 ? tx.slot % 47 : tx.slot * SKIP % 47; }
+static uint8_t tx_channel(void) { return tx.mode == TX_BIND ? 0 : hop(tx_hop()); }
+
+static uint16_t d16_checksum(const uint8_t *p, int n)
+{
+	uint16_t sum = 0;
+	while (n--) {
+		uint16_t t = (uint16_t)(sum >> 8 ^ *p++);
+		for (int i = 0; i < 8; i++) t = t & 1 ? t >> 1 ^ 0x8408 : t >> 1;
+		sum = (uint16_t)(sum << 8 ^ t);
+	}
+	return sum;
+}
 
 /* ---- CC2500 ------------------------------------------------------------ */
 
@@ -124,15 +183,32 @@ static uint8_t calibration_of(uint8_t channel) { return channel ^ 0x5A; }
 
 static void settle(void)                      /* transitions of its own accord */
 {
-	if (cc.state == TX && avr->cycle - cc.since >= AIR) cc.state = IDLE;
+	if (cc.state == TX && avr->cycle - cc.since >= reply_air()) cc.state = IDLE;
 	if (cc.state == CAL && avr->cycle - cc.since >= US(721)) {
 		cc.reg[FSCAL1] = calibration_of(cc.reg[CHANNR]);
 		cc.state = IDLE;
 	}
 }
 
+static int d16_settings(void)
+{
+	static const uint8_t want[][3] = {                    /* LBT, FCC */
+		{0x02, 0x01, 0x01}, {0x07, 0x05, 0x05}, {0x0B, 0x08, 0x0A},
+		{0x0D, 0x5C, 0x5C}, {0x0E, 0x80, 0x76}, {0x0F, 0x00, 0x27},
+		{0x10, 0x7B, 0x7B}, {0x12, 0x03, 0x13}, {0x13, 0x23, 0x23},
+		{0x14, 0x7A, 0x7A}, {0x15, 0x53, 0x51}};
+	uint8_t control = cc.reg[0x08];
+	for (size_t i = 0; i < sizeof want / sizeof want[0]; i++)
+		if (cc.reg[want[i][0]] != want[i][is_lbt() ? 1 : 2]) return 0;
+	if (cc.reg[0x11] != (is_lbt() ? 0xF8 : kind == FCC1 ? 0x61 : 0x84)) return 0;
+	/* Without its own checksum the chip hears both versions. */
+	return cc.reg[0x06] >= d16_length() &&
+	       (control == 0x01 || (control == 0x05 && !is_v1()));
+}
+
 static int protocol_settings(void)
 {
+	if (kind != D8) return d16_settings();
 	static const uint8_t want[][2] = {
 		{0x02, 0x01}, {0x06, 0x19}, {0x07, 0x0D}, {0x08, 0x05},
 		{0x0D, 0x5C}, {0x0E, 0x76}, {0x0F, 0x27}, {0x10, 0xAA},
@@ -143,8 +219,39 @@ static int protocol_settings(void)
 	return 1;
 }
 
+static void d16_reply(void)
+{
+	avr_cycle_count_t begins = avr->cycle + US(90);     /* the synthesizer */
+	avr_cycle_count_t after = avr->cycle - (tx.start + packet_air());
+	uint8_t *r = cc.txf;
+	uint16_t sum = d16_checksum(r + 3, 10);
+	if (tx.mode == TX_SEND && begins + bytes(2) >= tx.start + listens_from() &&
+	    begins + bytes(8 + 15 + chip_checksum()) <= tx.start + listens_to() &&
+	    cc.reg[CHANNR] == tx_channel() && cc.tx_n == 15 && d16_settings() &&
+	    (cc.reg[0x08] == 0x05) == !is_v1() &&
+	    r[0] == 14 && r[1] == ID[0] && r[2] == ID[1] && r[3] == 2 &&
+	    r[13] == sum >> 8 && r[14] == (sum & 0xFF)) {
+		tx.replies++;
+		if (r[4] & 0x80) tx.rssi = r[4] & 0x7F; else tx.volts = r[4];
+		if (after < tx.earliest || !tx.earliest) tx.earliest = after;
+		if (after > tx.latest) tx.latest = after;
+		if (r[5] & 0x08) tx.expected = 8;
+		else if ((r[5] & 3) == (tx.expected & 3)) tx.expected = (tx.expected + 1) & 3;
+		else tx.out_of_order++;
+		if (r[5] & 0x80) tx.own = 0;
+		else if ((r[5] >> 4 & 7) == ((tx.own + 1) & 3)) tx.own = (tx.own + 1) & 3;
+		else tx.asked_again++;
+	} else {
+		tx.bad_replies++;
+	}
+	if (cc.reg[FSCAL1] != calibration_of(cc.reg[CHANNR])) cc.uncalibrated++;
+	cc.tx_n = 0;
+	enter(TX);
+}
+
 static void send_reply(void)
 {
+	if (kind != D8) { d16_reply(); return; }
 	/* For the telemetry slot that begins about now: it must not start on
 	 * the transmitter's own packet, nor after it has begun to listen. */
 	int next = tx.slot % 4 != 3;
@@ -250,14 +357,57 @@ static void on_sck(avr_irq_t *irq, uint32_t value, void *param)
 
 /* ---- on air ------------------------------------------------------------ */
 
+/* A D16 packet with its two status bytes; its size. */
+static int d16_packet(uint8_t *p)
+{
+	int n = d16_length() + 1;
+	memset(p, 0, (size_t)n + 2);
+	p[0] = (uint8_t)(n - 1);
+	if (tx.mode == TX_BIND) {
+		p[1] = 3; p[2] = 1; p[3] = ID[0]; p[4] = ID[1];
+		if (is_v1()) {
+			p[5] = (uint8_t)(5 * tx.slot);
+			for (int i = 0; i < 5; i++)
+				p[6 + i] = p[5] + i < 47 ? hop(p[5] + i) : 0;
+			p[11] = 2; p[12] = RX_NUMBER;
+		} else {
+			static const uint8_t seen[] = {
+				0x00, 0x32, 0x0B, 0x00, 0x00, 0xA8, 0x26, 0x28, 0x01, 0xA1,
+				0x00, 0x00, 0x00, 0x3E, 0xF6, 0x87, 0xC7};
+			p[5] = 2; p[6] = RX_NUMBER;
+			memcpy(p + 7, seen, sizeof seen);
+			for (int i = 3; i < n - 2; i++) p[i] ^= 0xA7;
+		}
+	} else {
+		p[1] = ID[0]; p[2] = ID[1]; p[3] = 2;
+		p[4] = (uint8_t)((SKIP & 3) << 6 | tx_hop());
+		p[5] = SKIP >> 2;
+		p[6] = RX_NUMBER;
+		for (int i = 0; i < 4; i++) {
+			unsigned a = tx.raw[2 * i] - 1226U, b = tx.raw[2 * i + 1] - 1226U;
+			p[9 + 3 * i] = (uint8_t)a;
+			p[10 + 3 * i] = (uint8_t)(a >> 8 | b << 4);
+			p[11 + 3 * i] = (uint8_t)(b >> 4);
+		}
+		p[21] = (uint8_t)(tx.expected << 4 | tx.own);
+	}
+	uint16_t sum = d16_checksum(p + 3, n - 5);
+	p[n - 2] = (uint8_t)(sum >> 8);
+	p[n - 1] = (uint8_t)sum;
+	return n + 2;
+}
+
 static avr_cycle_count_t packet_end(avr_t *a, avr_cycle_count_t when, void *param)
 {
-	uint8_t p[20] = {17};
-	int offset = (int8_t)cc.reg[FSCTRL0];
+	uint8_t p[40] = {17};
+	int size = 20, offset = (int8_t)cc.reg[FSCTRL0];
 	(void)a; (void)when; (void)param;
 	if (tx.mode == TX_OFF) return 0;
 	settle();
-	if (tx.mode == TX_BIND) {
+	if (kind != D8) {
+		size = d16_packet(p);
+		tx.sent += tx.mode == TX_SEND;
+	} else if (tx.mode == TX_BIND) {
 		p[1] = 3; p[2] = 1; p[3] = ID[0]; p[4] = ID[1];
 		p[5] = (uint8_t)(5 * tx.slot);
 		for (int i = 0; i < 5; i++)
@@ -277,15 +427,15 @@ static avr_cycle_count_t packet_end(avr_t *a, avr_cycle_count_t when, void *para
 		p[16] = (uint8_t)(tx.raw[4] >> 8 | tx.raw[5] >> 8 << 4);
 		p[17] = (uint8_t)(tx.raw[6] >> 8 | tx.raw[7] >> 8 << 4);
 	}
-	p[18] = 0xE0;                                    /* -88 dBm */
-	p[19] = 0xB0;                                    /* CRC ok */
-	if (cc.state == RX && cc.since <= tx.start + PREAMBLE &&
+	p[size - 2] = 0xE0;                              /* -88 dBm */
+	p[size - 1] = 0xB0;                                    /* CRC ok */
+	if (cc.state == RX && cc.since <= tx.start + preamble() &&
 	    cc.reg[CHANNR] == tx_channel() && protocol_settings() &&
 	    offset >= HEARD_FROM && offset <= HEARD_TO && cc.reg[ADDR] == p[1] &&
-	    cc.rx_n + 20 <= 64) {
+	    cc.rx_n + size <= 64) {
 		if (cc.reg[FSCAL1] != calibration_of(cc.reg[CHANNR])) cc.uncalibrated++;
-		memcpy(cc.rx + cc.rx_n, p, 20);
-		cc.rx_n += 20;
+		memcpy(cc.rx + cc.rx_n, p, (size_t)size);
+		cc.rx_n += size;
 		cc.packet_end = avr->cycle;
 		gdo0();
 	} else if (tx.mode == TX_SEND) {
@@ -300,8 +450,8 @@ static avr_cycle_count_t slot_start(avr_t *a, avr_cycle_count_t when, void *para
 	if (tx.mode == TX_OFF) return 0;
 	tx.start = when;
 	tx.slot = (tx.slot + 1) % (tx.mode == TX_BIND ? 10 : 188);
-	if (tx.mode == TX_BIND || tx.slot % 4 != 3)
-		avr_cycle_timer_register(a, AIR - (a->cycle - when), packet_end, NULL);
+	if (kind != D8 || tx.mode == TX_BIND || tx.slot % 4 != 3)
+		avr_cycle_timer_register(a, packet_air() - (a->cycle - when), packet_end, NULL);
 	else
 		tx.telemetry_slots++;
 	return when + SLOT;
@@ -313,12 +463,16 @@ static void transmit(int mode)
 	avr_cycle_timer_cancel(avr, packet_end, NULL);
 	tx.mode = mode;
 	tx.slot = -1;
+	tx.expected = 0;
+	tx.own = 8;
 	if (mode != TX_OFF) avr_cycle_timer_register(avr, US(100), slot_start, NULL);
 }
 
 static void reset_counts(void)
 {
 	tx.sent = tx.lost = tx.replies = tx.bad_replies = tx.telemetry_slots = 0;
+	tx.out_of_order = tx.asked_again = 0;
+	tx.earliest = tx.latest = 0;
 	cc.uncalibrated = 0;
 	cc.worst_hop = 0;
 }
@@ -469,6 +623,54 @@ static void blinks(const char *why, unsigned per_second)
 	      "%s: %u flashes in 2 s, no pulses", why, flashes);
 }
 
+static void set_values(const uint16_t *v)         /* D16's range is smaller */
+{
+	for (int i = 0; i < 8; i++)
+		tx.raw[i] = kind == D8 ? v[i] : v[i] < 1226 ? 1226 : v[i] > 3273 ? 3273 : v[i];
+}
+
+/* What the receiver has to have stored. */
+static void check_binding(const uint8_t *b)
+{
+	static const uint8_t details[] = {0, 8, 10, 9, 11};  /* region, version, telemetry on */
+	int size = kind == D8 ? 51 : 53, table = b[1] == ID[0] && b[2] == ID[1];
+	uint8_t sum = 0x55;
+	for (int i = 0; i < 47; i++) table = table && b[4 + i] == hop(i);
+	check(table, "EEPROM: the transmitter's id and hop table");
+	for (int i = 0; i < size; i++) sum = (uint8_t)(sum + b[i]);
+	check(b[0] == (kind == D8 ? 0xD8 : 0x16) && b[size] == sum && b[size + 1] == 0xFF,
+	      "EEPROM: the protocol's tag and the checksum");
+	if (kind != D8)
+		check(b[51] == details[kind] && b[52] == RX_NUMBER,
+		      "EEPROM: variant (%u) and receiver number (%u)", b[51], b[52]);
+	check((int8_t)b[3] >= 37 && (int8_t)b[3] <= 43,
+	      "EEPROM: frequency offset %d, the middle is 40", (int8_t)b[3]);
+}
+
+static void check_d8_link(void)
+{
+	check(tx.lost == 0 && tx.sent > 400, "5 s: %u packets sent, %u lost", tx.sent, tx.lost);
+	check(cc.worst_hop < US(1800), "slowest hop %.2f ms after a packet's end (1.80 allowed)", ms(cc.worst_hop));
+	check(tx.bad_replies == 0 && tx.replies + 1 >= tx.telemetry_slots && tx.replies > 130,
+	      "telemetry: %u replies in %u slots, %u at a wrong time or on a wrong channel",
+	      tx.replies, tx.telemetry_slots, tx.bad_replies);
+	check(tx.reply[0] == 17 && tx.reply[1] == ID[0] && tx.reply[2] == ID[1] && (int8_t)tx.reply[5] == -88,
+	      "telemetry: id and signal strength (%d dBm)", (int8_t)tx.reply[5]);
+}
+
+static void check_d16_link(void)
+{
+	check(tx.lost == 0 && tx.sent > 550, "5 s: %u packets sent, %u lost", tx.sent, tx.lost);
+	check(tx.bad_replies == 0 && tx.replies + 1 >= tx.sent,
+	      "telemetry: %u replies, %u at a wrong time, on a wrong channel or damaged",
+	      tx.replies, tx.bad_replies);
+	check(tx.latest - tx.earliest < US(200),
+	      "telemetry: sent %.2f to %.2f ms after a packet's end", ms(tx.earliest), ms(tx.latest));
+	check(tx.rssi == 44, "telemetry: signal strength %d", tx.rssi);
+	check(!tx.out_of_order && !tx.asked_again,
+	      "telemetry: %u out of sequence, %u requests to repeat", tx.out_of_order, tx.asked_again);
+}
+
 int main(int argc, char **argv)
 {
 	const char *elf = NULL;
@@ -477,9 +679,17 @@ int main(int argc, char **argv)
 	static const uint16_t second[8] = {3300, 1200, 1800, 2700, 2251, 2250, 2100, 2400};
 
 	for (int i = 1; i < argc; i++)
-		if (!strcmp(argv[i], "-v")) verbose = 1; else elf = argv[i];
+		if (!strcmp(argv[i], "-v")) verbose = 1;
+		else if (!strcmp(argv[i], "-p") && i + 1 < argc) {
+			int k = 0;
+			i++;
+			while (k <= FCC2 && strcmp(argv[i], KIND[k])) k++;
+			if (k > FCC2) { elf = NULL; break; }
+			kind = k;
+		}
+		else elf = argv[i];
 	if (!elf || elf_read_firmware(elf, &fw)) {
-		fprintf(stderr, "usage: rx_harness [-v] <elf>\n");
+		fprintf(stderr, "usage: rx_harness [-v] [-p d8|lbt1|lbt2|fcc1|fcc2] <elf>\n");
 		return 64;
 	}
 	strcpy(fw.mmcu, "atmega328p");
@@ -491,25 +701,17 @@ int main(int argc, char **argv)
 	run(MS(200));
 	check(led.on, "LED on while binding");
 	transmit(TX_BIND);
-	for (int i = 0; i < 80 && led.on; i++) run(MS(100));
+	for (int i = 0; i < 120 && led.on; i++) run(MS(100));
 	check(!led.on, "LED off when bound, after %.1f s", ms(led.last) / 1000);
 	check(pulses() == 0 && !is_output(JUMPER), "channel 8 never driven against the jumper");
 	avr_eeprom_desc_t d = {.ee = bound, .offset = 0, .size = sizeof bound};
 	avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &d);
-	int table = bound[1] == ID[0] && bound[2] == ID[1];
-	for (int i = 0; i < 47; i++) table = table && bound[4 + i] == hop(i);
-	check(table, "EEPROM: the transmitter's id and hop table");
-	uint8_t sum = 0x55;
-	for (int i = 0; i < 51; i++) sum = (uint8_t)(sum + bound[i]);
-	check(bound[0] == 0xD8 && bound[51] == sum && bound[52] == 0xFF,
-	      "EEPROM: the protocol's tag and the checksum");
-	check((int8_t)bound[3] >= 37 && (int8_t)bound[3] <= 43,
-	      "EEPROM: frequency offset %d, the middle is 40", (int8_t)bound[3]);
+	check_binding(bound);
 
 	power_up("fly", bound, 0, 0x80);
 	run(MS(500));
 	check(pulses() == 0 && !led.on, "transmitter off: no pulses");
-	memcpy(tx.raw, first, sizeof first);
+	set_values(first);
 	avr_cycle_count_t t = avr->cycle;
 	transmit(TX_SEND);
 	for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
@@ -518,16 +720,10 @@ int main(int argc, char **argv)
 	reset_pulses();
 	reset_counts();
 	run(MS(5000));
-	check(tx.lost == 0 && tx.sent > 400, "5 s: %u packets sent, %u lost", tx.sent, tx.lost);
-	check(cc.worst_hop < US(1800), "slowest hop %.2f ms after a packet's end (1.80 allowed)", ms(cc.worst_hop));
-	check(tx.bad_replies == 0 && tx.replies + 1 >= tx.telemetry_slots && tx.replies > 130,
-	      "telemetry: %u replies in %u slots, %u at a wrong time or on a wrong channel",
-	      tx.replies, tx.telemetry_slots, tx.bad_replies);
-	check(tx.reply[0] == 17 && tx.reply[1] == ID[0] && tx.reply[2] == ID[1] && (int8_t)tx.reply[5] == -88,
-	      "telemetry: id and signal strength (%d dBm)", (int8_t)tx.reply[5]);
+	if (kind == D8) check_d8_link(); else check_d16_link();
 	check(cc.uncalibrated == 0, "every channel used with its own calibration");
 	check_pulses("first values");
-	memcpy(tx.raw, second, sizeof second);
+	set_values(second);
 	run(MS(100));
 	reset_pulses();
 	run(MS(1000));
@@ -560,6 +756,8 @@ int main(int argc, char **argv)
 	blinks("radio does not answer, jumper set", 10);
 
 	check(driven_inputs == 0, "the radio's outputs are never driven by the MCU");
-	printf(failures ? "sim-rx: %d checks FAILED\n" : "sim-rx: all checks passed\n", failures);
+	printf("sim-rx: ");
+	if (failures) printf("%d checks FAILED (%s)\n", failures, KIND[kind]);
+	else printf("all checks passed (%s)\n", KIND[kind]);
 	return failures != 0;
 }

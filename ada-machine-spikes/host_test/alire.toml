@@ -25,6 +25,7 @@ time_rng_target = "*"
 cc2500          = "*"
 frsky           = "*"
 frsky_d8        = "*"
+frsky_d16       = "*"
 sht3x           = "*"
 mq2             = "*"
 avr_isp         = "*"
@@ -39,6 +40,7 @@ time_rng_target = { path = "../time_rng_target" }
 cc2500          = { path = "../cc2500" }
 frsky           = { path = "../frsky" }
 frsky_d8        = { path = "../frsky_d8" }
+frsky_d16       = { path = "../frsky_d16" }
 sht3x           = { path = "../sht3x" }
 mq2             = { path = "../mq2" }
 avr_isp         = { path = "../avr_isp" }

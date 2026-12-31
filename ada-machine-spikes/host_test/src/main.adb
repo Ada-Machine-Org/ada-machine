@@ -31,6 +31,7 @@ with Interface_Checks;
 with Async_Claim_Checks;
 with Radio_Wiring_Checks;
 with Rx_Checks;
+with D16_Checks;
 with Bitbang_I2C_Checks;
 with SHT3x_Checks;
 with MQ2_Checks;
@@ -308,6 +309,10 @@ begin
       Rx_Ok : Boolean;
    begin
       Rx_Checks.Run (Rx_Ok);
+      if not Rx_Ok then
+         Failed := True;
+      end if;
+      D16_Checks.Run (Rx_Ok);
       if not Rx_Ok then
          Failed := True;
       end if;

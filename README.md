@@ -23,7 +23,7 @@ The concept document is split into parts. Section numbers are those of the singl
 |---|---|
 | README.md (this file) | Summary, goals and non-goals (§1–§2) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | What the design is (§4–§16) |
-| [RATIONALE.md](RATIONALE.md) | Why: prior art, alternatives considered, positioning, decision record (§3, §6.7, §6.8, §7.1, §10.1, §15.1, §17–§18) |
+| [RATIONALE.md](RATIONALE.md) | Why: prior art, alternatives considered, positioning, decision record (§3, §6.7–§6.9, §7.1, §10.1, §15.1, §17–§18) |
 | [ROADMAP.md](ROADMAP.md) | Open questions and roadmap (§19) |
 | [SPIKES.md](SPIKES.md) | The six spikes (Appendices A–F), with their code in [`ada-machine-spikes/`](ada-machine-spikes/) |
 | [GLOSSARY.md](GLOSSARY.md) | Terms used by all parts |
@@ -41,6 +41,7 @@ The concept document is split into parts. Section numbers are those of the singl
 | 6 | The contract: package-spec convention (L2) | [ARCHITECTURE.md](ARCHITECTURE.md#6-the-contract-package-spec-convention-l2) |
 | 6.7 | Package-hierarchy ordering: exec-first vs. peripheral-first | [RATIONALE.md](RATIONALE.md#67-package-hierarchy-ordering-exec-first-vs-peripheral-first) |
 | 6.8 | Pin identity: one enumeration per MCU | [RATIONALE.md](RATIONALE.md#68-pin-identity-one-enumeration-per-mcu) |
+| 6.9 | Two protocols, one receiver: a signature | [RATIONALE.md](RATIONALE.md#69-two-protocols-one-receiver-a-signature) |
 | 7 | Error model | [ARCHITECTURE.md](ARCHITECTURE.md#7-error-model) |
 | 7.1 | Chained status — fail all-or-nothing | [ARCHITECTURE.md](ARCHITECTURE.md#71-chained-status--fail-all-or-nothing) |
 | 7.1 | Alternative considered: discriminated result records (Rust-style `Result`) | [RATIONALE.md](RATIONALE.md#71-alternative-considered-discriminated-result-records-rust-style-result) |
