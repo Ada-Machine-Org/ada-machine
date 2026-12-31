@@ -12,6 +12,8 @@ is
 
    Slot_Time : constant Ticks := 9 * Ms;
    Hold      : constant Ticks := Hold_Ms * Ms;
+   Burst_Ms  : constant := Failsafe.Burst_Ms;      --  GNAT needs the detour
+   Burst     : constant Ticks := Burst_Ms * Ms;
    --  A listener that stays on one channel hears it after 47 slots, or 94
    --  if the first time was the receiver's own slot; then try another
    --  channel.
@@ -66,11 +68,24 @@ is
                                        --  or since when we are in this phase
    Last_Good : Ticks := 0;             --  end of the last good packet
 
-   --  For each bank: values came, and lately; and when. This is by bank, not
-   --  by channel: a transmitter may leave out a value for a while in favour
-   --  of others (FrSky.D16). The last one stays then.
-   Flowing     : Bank_Set := (others => False);
+   --  For each bank: do values come, and when did the last one? This is by
+   --  bank, not by channel: a transmitter may leave out a value for a while in
+   --  favour of others (FrSky.D16). The last one stays then.
+   type Stream is
+     (Silent,          --  the failsafe has set in, or nothing came yet
+      Awaited,         --  nothing came yet, but the failsafe will set in
+      Flowing);
+   Streams     : array (Bank) of Stream := (others => Silent);
    Last_Values : array (Bank) of Ticks := (others => 0);
+
+   --  The settings that count, and what comes in meanwhile.
+   In_Use       : Failsafe.Setting_Banks := (others => Failsafe.All_Off);
+   Any_In_Use   : Bank_Set := (others => False);          --  not All_Off
+   Found        : Failsafe.Collections := (others => Failsafe.Empty);
+   Collecting   : Bank_Set := (others => False);
+   First_Found  : array (Bank) of Ticks := (others => 0);
+   Without      : array (Bank) of Failsafe.Packet_Count := (others => 0);
+                                       --  packets since the last setting
 
    Missed      : Boolean := True;      --  the last slot's packet
    Untold      : Boolean := False;     --  New_Channels, held back by Poll
@@ -206,20 +221,15 @@ is
    end Next_Slot;
 
    procedure Take_Data (P : Packet; At_Time : Ticks; What : in out Event) is
-      Fresh : Bank_Set;
+      use type Failsafe.Packet_Count;
+      Fresh    : Bank_Set;
+      Settings : Bank_Set := (others => False);
    begin
       Searched := 0;
       Missed := False;
-      Take_Channels (P, Extra, Values, Fresh);
-      for B in Bank loop
-         if Fresh (B) then
-            Flowing (B) := True;
-            Last_Values (B) := At_Time;
-         end if;
-      end loop;
-      if Fresh (Outputs (Extra)) then
-         What := New_Channels;
-      end if;
+
+      --  The reply first. With D16 FCC, version 1, the time that it takes to
+      --  get there decides when it leaves, and there is hardly any to spare.
       --  The timing holds even if a channel value did not.
       --  The chip's scale goes a little below what the frame can hold.
       Strength  := RSSI_dBm
@@ -234,7 +244,81 @@ is
          Radio.Command (SIDLE, Condition);
          Prepare_Reply;
       end if;
+
+      Take_Channels (P, Extra, Values, Fresh);
+      Take_Failsafe (P, Extra, Found, Settings);
+      for B in Bank loop
+         if Fresh (B) then
+            Streams (B) := Flowing;
+            Last_Values (B) := At_Time;
+         end if;
+         if Settings (B) then
+            Without (B) := 0;
+            if not Collecting (B) then
+               Collecting (B) := True;
+               First_Found (B) := At_Time;
+            end if;
+         elsif Without (B) < Failsafe.Packet_Count'Last then
+            Without (B) := Without (B) + 1;
+         end if;
+      end loop;
+      if Fresh (Outputs (Extra)) then
+         What := New_Channels;
+      end if;
    end Take_Data;
+
+   --  ---- Failsafe ----
+
+   procedure Set_Failsafe (To : Failsafe.Setting_Banks) is
+      use type Failsafe.Settings;
+   begin
+      In_Use := To;
+      for B in Bank loop
+         Any_In_Use (B) := To (B) /= Failsafe.All_Off;
+      end loop;
+      Found := (others => Failsafe.Empty);
+      Collecting := (others => False);
+      Without := (others => 0);
+   end Set_Failsafe;
+
+   --  All that belongs together has come. For both banks: the caller stores
+   --  them together, too.
+   function Burst_Is_Over (T : Ticks) return Boolean is
+     (for all B in Bank =>
+        not Collecting (B) or else T - First_Found (B) >= Burst);
+
+   --  Has a set become complete, or is it time to forget the one in use?
+   procedure Review_Failsafe (B : Bank; What : in out Event) is
+      use type Failsafe.Settings, Failsafe.Packet_Count;
+   begin
+      if Collecting (B) then
+         if Streams (B) = Flowing
+           and then Failsafe.Is_Complete (Found (B), Values (B))
+           and then Found (B).Told /= In_Use (B)
+         then
+            In_Use (B) := Found (B).Told;
+            Any_In_Use (B) := In_Use (B) /= Failsafe.All_Off;
+            What := New_Failsafe;
+         end if;
+         Found (B) := Failsafe.Empty;
+         Collecting (B) := False;
+      elsif Any_In_Use (B)
+        and then Without (B) = Failsafe.Packet_Count'Last
+      then
+         In_Use (B) := Failsafe.All_Off;
+         Any_In_Use (B) := False;
+         What := New_Failsafe;
+      end if;
+   end Review_Failsafe;
+
+   procedure Give_Up (B : Bank) is
+   begin
+      for C in Channel loop
+         Values (B) (C) := Failsafe.Output
+           (In_Use (B) (C), Values (B) (C), Heard => Streams (B) = Flowing);
+      end loop;
+      Streams (B) := Silent;
+   end Give_Up;
 
    --  ---- Binding ----
 
@@ -319,22 +403,37 @@ is
       Searched := 0;
    end Set_Up;
 
-   procedure Start (B : Protocol.Full_Binding) is
+   procedure Start (B        : Protocol.Full_Binding;
+                    Settings : Failsafe.Setting_Banks :=
+                      (others => Failsafe.All_Off);
+                    After    : Occasion := Switched_On)
+   is
+      T : constant Ticks := Now;
    begin
       Bind := B.Common;
       Extra := B.Details;
-      Flowing := (others => False);
       Values := (others => No_Channels);
+      Set_Failsafe (Settings);
+      Streams := (others => (case After is
+                                when Switched_On => Silent,
+                                when In_Flight   => Awaited));
+      Last_Values := (others => T);
+      Restart;
+   end Start;
+
+   procedure Restart is
+   begin
       Untold := False;
       Set_Up;
       Search (0);
-   end Start;
+   end Restart;
 
    procedure Start_Binding is
    begin
       Bind := (others => <>);
-      Flowing := (others => False);
+      Streams := (others => Silent);
       Values := (others => No_Channels);
+      Set_Failsafe ((others => Failsafe.All_Off));
       Untold := False;
       Bind_To := Protocol.Bind_Signal'First;
       Prepare (Bind_Address, Modem_To_Bind (Bind_To));
@@ -426,6 +525,11 @@ is
       What := None;
       if Condition /= Ok then
          State := Stopped;
+         for B in Bank loop
+            if Streams (B) /= Silent then
+               Give_Up (B);
+            end if;
+         end loop;
          What := Radio_Fault;
          return;
       end if;
@@ -452,14 +556,22 @@ is
       --  This may come while packets still do: with values that cannot be
       --  used, or for other channels.
       for B in Bank loop
-         if Flowing (B) and then T - Last_Values (B) >= Hold then
-            Flowing (B) := False;
-            Values (B) := No_Channels;
+         if Streams (B) /= Silent and then T - Last_Values (B) >= Hold then
+            Give_Up (B);
             if B = Outputs (Extra) then
                What := Signal_Lost;
             end if;
          end if;
       end loop;
+
+      --  There is time: neither has the caller anything to do, nor is a reply
+      --  due.
+      if What = None and then State /= Reply_Due and then Burst_Is_Over (T)
+      then
+         for B in Bank loop
+            Review_Failsafe (B, What);
+         end loop;
+      end if;
    end Poll;
 
    function Current_Channels return Channels is (Values (Outputs (Extra)));
@@ -467,12 +579,13 @@ is
      ((Values      => Values,
        Sixteen     => Hears_Sixteen,
        Frame_Lost  => Missed,
-       In_Failsafe => not (Flowing (Lower) or else Flowing (Upper))));
+       In_Failsafe => (for all B in Bank => Streams (B) /= Flowing)));
    --  One value is enough: the packet's checksum was right, and a channel that
    --  does not exist is marked as such.
-   function Hears_Sixteen return Boolean is (Flowing (Upper));
+   function Hears_Sixteen return Boolean is (Streams (Upper) = Flowing);
    function Current_Binding return Protocol.Full_Binding is
      ((Common => Bind, Details => Extra));
+   function Current_Failsafe return Failsafe.Setting_Banks is (In_Use);
    function Is_Locked return Boolean is
      (State in Listening | Reply_Due | Reply_Sent);
    function RSSI return RSSI_dBm is (Strength);

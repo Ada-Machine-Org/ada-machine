@@ -113,6 +113,8 @@ begin
          when Receiver.Signal_Lost =>
             Stop_Servos;
             LED.Set (Low);
+         when Receiver.New_Failsafe =>
+            null;
          when Receiver.Bound =>
             Store.Save (Receiver.Current_Binding, Valid);
             if Valid then

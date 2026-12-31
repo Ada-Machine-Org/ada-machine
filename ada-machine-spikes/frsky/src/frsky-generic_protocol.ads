@@ -6,6 +6,7 @@
 --  What differs from protocol to protocol is asked with the Details, since
 --  FrSky.Auto knows only from them which one it is. Where there is one answer
 --  only, the compiler sees it, and the question costs nothing.
+with FrSky.Failsafe;
 with Machine; use Machine;
 generic
    --  What binding yields beyond FrSky.Binding.
@@ -74,6 +75,12 @@ generic
                                  D      : Details;
                                  Values : in out Channel_Banks;
                                  Fresh  : out Bank_Set);
+   --  Add the settings for the failsafe that the packet has, and say for
+   --  which banks there were any. Left out: the protocol does not send them.
+   with procedure Take_Failsafe (P     : Packet;
+                                 D     : Details;
+                                 Found : in out Failsafe.Collections;
+                                 Fresh : in out Bank_Set) is null;
    --  The bank for the servo outputs, as set in the transmitter's model.
    with function Outputs (D : Details) return Bank;
 

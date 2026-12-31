@@ -107,7 +107,8 @@ is
                                          --  the last second
       Frame_Lost  : Boolean;             --  the last slot's packet
       In_Failsafe : Boolean;             --  no values for a second, or never:
-                                         --  do not use Values
+                                         --  Values are not the sticks', but
+                                         --  what the failsafe asks for
    end record;
 
    --  ---- Telemetry ----

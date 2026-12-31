@@ -25,6 +25,7 @@ package FrSky.Auto.Protocol is new FrSky.Generic_Protocol
    Next_Slot      => Next_Slot,
    Step           => Step,
    Take_Channels  => Take_Channels,
+   Take_Failsafe  => Take_Failsafe,
    Outputs        => Outputs,
    Own_Slots      => Own_Slots,
    Is_Reply_Slot  => Is_Reply_Slot,

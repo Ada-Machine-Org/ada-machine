@@ -167,14 +167,19 @@ is
    --  1024 and 2250 both mean 1500 us.
    Zero_Is : constant Pulse := 1_226;
 
-   Failsafe_Values : constant Byte := 16#10#;
+   Failsafe_Setting : constant Byte := 16#10#;
+   function Has_Setting (P : Packet) return Boolean is
+     ((P (8) and Failsafe_Setting) /= 0);
+   function Place_Of_Setting (P : Packet) return Channel is
+     (Channel (P (8) / 2 mod 8 + 1));
 
    procedure Take_Channels (P      : Packet;
                             D      : Details;
                             Values : in out Channel_Banks;
                             Fresh  : out Bank_Set)
    is
-      In_Failsafe : constant Boolean := (P (8) and Failsafe_Values) /= 0;
+      Skips : constant Boolean := Has_Setting (P);
+      Place : constant Channel := Place_Of_Setting (P);
 
       --  Value: 12 bits; the highest tells the bank. The others are 0 if
       --  there is no such channel.
@@ -185,7 +190,9 @@ is
          From : constant Bank := (if High >= 8 then Upper else Lower);
          Raw  : constant Pulse := Pulse (High mod 8) * 256 + Pulse (Low);
       begin
-         if Raw = 0 then
+         if Skips and then C = Place then
+            null;
+         elsif Raw = 0 then
             Values (From) (C) := No_Value;
          else
             Values (From) (C) := Zero_Is + Raw;
@@ -194,21 +201,47 @@ is
       end Take;
    begin
       Fresh := (others => False);
-      if not In_Failsafe then
-         --  Three bytes carry a pair of channels.
-         for Pair in 0 .. 3 loop
-            declare
-               First  : constant Byte := P (10 + 3 * Pair);
-               Second : constant Byte := P (11 + 3 * Pair);
-               Third  : constant Byte := P (12 + 3 * Pair);
-            begin
-               Take (Channel (2 * Pair + 1), Second mod 16, First);
-               Take (Channel (2 * Pair + 2),
-                     Third / 16, Third * 16 + Second / 16);
-            end;
-         end loop;
-      end if;
+      --  Three bytes carry a pair of channels.
+      for Pair in 0 .. 3 loop
+         declare
+            First  : constant Byte := P (10 + 3 * Pair);
+            Second : constant Byte := P (11 + 3 * Pair);
+            Third  : constant Byte := P (12 + 3 * Pair);
+         begin
+            Take (Channel (2 * Pair + 1), Second mod 16, First);
+            Take (Channel (2 * Pair + 2),
+                  Third / 16, Third * 16 + Second / 16);
+         end;
+      end loop;
    end Take_Channels;
+
+   procedure Take_Failsafe (P     : Packet;
+                            D     : Details;
+                            Found : in out Failsafe.Collections;
+                            Fresh : in out Bank_Set)
+   is
+      type Twelve_Bits is mod 2 ** 12;
+      Place : constant Channel := Place_Of_Setting (P);
+      First : constant Packet_Index := 10 + 3 * (Integer (Place - 1) / 2);
+      Value : constant Twelve_Bits :=
+        (if Place mod 2 = 1
+         then Twelve_Bits (P (First + 1) mod 16) * 256
+              + Twelve_Bits (P (First))
+         else Twelve_Bits (P (First + 2)) * 16
+              + Twelve_Bits (P (First + 1) / 16));
+      From  : constant Bank := (if Value >= 2_048 then Upper else Lower);
+      Raw   : constant Pulse := Pulse (Value mod 2_048);
+   begin
+      if Has_Setting (P) then
+         Failsafe.Add
+           (Found (From), Place,
+            (case Raw is
+                when 0      => Failsafe.No_Pulses,
+                when 2_047  => Failsafe.Hold_Last,
+                when others => Zero_Is + Raw));
+         Fresh (From) := True;
+      end if;
+   end Take_Failsafe;
 
    --  ---- Telemetry ----
 

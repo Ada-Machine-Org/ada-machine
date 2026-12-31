@@ -35,6 +35,7 @@ is
    Selected : Boolean := False;
    Have_Header : Boolean := False;
    Header : Byte := 0;
+   Is_Dead : Boolean := False;
 
    Kind    : Variant := LBT_1;
    Current : Mode := Off;
@@ -49,7 +50,10 @@ is
    Moving    : Bank_Of_Places := (others => False);
    Told      : array (Place) of Natural := (others => 0);   --  lower values
    Raw     : Values := (others => 1_024);
-   Flag    : Byte := 0;
+   Settings     : Values := (others => 0);
+   Has_Failsafe : Boolean := False;
+   Until_Burst  : Natural := 0;            --  packets
+   In_Burst     : Natural := 0;            --  0, or the next channel's setting
    Audible_From : Integer := -128;
    Audible_To   : Integer := 127;
    To_Lose, To_Spoil, To_Ignore : Natural := 0;
@@ -246,10 +250,23 @@ is
          P (5) := Byte (Skip mod 4 * 64 + Hop_No);
          P (6) := Byte (Skip / 4);
          P (7) := Number;
-         P (8) := Flag;
          for C in Place loop
             Choose (C);
          end loop;
+         if Has_Failsafe and then In_Burst = 0 then
+            if Until_Burst = 0 then
+               In_Burst := 1;
+               Until_Burst := Failsafe_Period;
+            end if;
+            Until_Burst := Until_Burst - 1;
+         end if;
+         if In_Burst > 0 then
+            P (8) := 16#10# + 2 * Byte ((In_Burst - 1) mod 8);
+            V ((In_Burst - 1) mod 8 + 1) :=
+              Unsigned_32 (Settings (In_Burst))
+              + (if In_Burst > 8 then 2_048 else 0);
+            In_Burst := (if In_Burst = 8 + Uppers then 0 else In_Burst + 1);
+         end if;
          for I in 0 .. 3 loop
             Pair := V (2 * I + 1) or Shift_Left (V (2 * I + 2), 12);
             P (10 + 3 * I) := Byte (Pair and 16#FF#);
@@ -442,6 +459,8 @@ is
       Advance (Byte_Time);
       if not Selected then
          return 16#FF#;
+      elsif Is_Dead then
+         return 0;
       elsif not Have_Header then
          Header := Data;
          Have_Header := True;
@@ -509,6 +528,11 @@ is
       Uncal := 0;
       Under := 0;
    end Power_Up;
+
+   procedure Set_Dead (Dead : Boolean) is
+   begin
+      Is_Dead := Dead;
+   end Set_Dead;
 
    --  ---- Settings and counts ----
 
@@ -582,10 +606,22 @@ is
       Raw := V;
    end Set_Values;
 
-   procedure Set_Flag (To : Byte) is
+   procedure Set_Failsafe (V : Values) is
    begin
-      Flag := To;
-   end Set_Flag;
+      Settings := V;
+      if not Has_Failsafe then
+         Has_Failsafe := True;
+         Until_Burst := Failsafe_Period / 2;
+      end if;
+   end Set_Failsafe;
+
+   procedure Stop_Failsafe is
+   begin
+      Has_Failsafe := False;
+      In_Burst := 0;
+   end Stop_Failsafe;
+
+   function Failsafe_Sent return Natural is (In_Burst);
 
    procedure Set_Audible_Offsets (From, To : Integer) is
    begin

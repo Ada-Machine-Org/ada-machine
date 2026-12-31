@@ -64,6 +64,16 @@ is
       end case;
    end Take_Channels;
 
+   procedure Take_Failsafe (P     : Packet;
+                            D     : Details;
+                            Found : in out Failsafe.Collections;
+                            Fresh : in out Bank_Set) is
+   begin
+      if D.Speaks = Family_D16 then
+         D16.Take_Failsafe (P, D.As_D16, Found, Fresh);
+      end if;
+   end Take_Failsafe;
+
    procedure Make_Reply (Id     : Transmitter_Id;
                          L      : in out Link;
                          RSSI   : RSSI_dBm;

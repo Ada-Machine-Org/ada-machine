@@ -5,7 +5,7 @@ with Machine.Blocking.Generic_SPI_Master, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with Machine.SPI.Generic_Chip_Select;
 with CC2500, FrSky.Receiver, FrSky.Generic_Protocol;
-with FrSky.D16.Protocol, FrSky.Auto.Protocol;
+with FrSky.D16.Protocol, FrSky.Auto.Protocol, FrSky.Failsafe;
 with Mock_D16_Link;
 
 package body D16_Checks
@@ -16,7 +16,8 @@ is
    use type Link.Microseconds, Link.Variant;
    use type FrSky.Transmitter_Id, FrSky.RSSI_dBm;
    use type FrSky.Servo_Pulse, FrSky.Bank_Set, FrSky.Family;
-   use type FrSky.Channels;
+   use type FrSky.Channels, FrSky.Failsafe.Settings;
+   use type FrSky.Failsafe.Setting_Banks, FrSky.Failsafe.Channel_Set;
    use type D16.Details, D16.Checksum, FrSky.Displayed_RSSI;
    use type D16.Region, D16.Version;
 
@@ -238,6 +239,73 @@ is
       Compare (Link.FCC_2, D16.FCC);
    end Check_Hops;
 
+   procedure Check_Settings is
+      package Failsafe renames FrSky.Failsafe;
+      P     : D16.Packet := (others => 0);
+      Found : Failsafe.Collections := (others => Failsafe.Empty);
+      Fresh : FrSky.Bank_Set := (others => False);
+      C     : Failsafe.Collection;
+      Live  : FrSky.Channels := (others => 2_250);
+      Ok    : Boolean := True;
+   begin
+      --  Built like the packets of an X-Lite, with a setting to hold channel
+      --  11. The values are made up.
+      P (1) := 32;
+      P (8) := 16#14#;
+      P (10 .. 21) := (16#00#, 16#04#, 16#C0#, 16#FF#, 16#0F#, 16#40#,
+                       16#00#, 16#0C#, 16#40#, 16#00#, 16#04#, 16#C0#);
+      D16.Take_Failsafe (P, (others => <>), Found, Fresh);
+      Check ("the setting in a packet: which channel, which bank, what",
+             Fresh = (False, True)
+             and then Found (FrSky.Upper).Have
+                      = (3 => True, 1 .. 2 | 4 .. 8 => False)
+             and then Found (FrSky.Upper).Told (3) = Failsafe.Hold_Last);
+      for F in Byte loop
+         if (F and 16#10#) = 0 then
+            Fresh := (others => False);
+            P (8) := F;
+            D16.Take_Failsafe (P, (others => <>), Found, Fresh);
+            Ok := Ok and then Fresh = (False, False);
+         end if;
+      end loop;
+      Check ("... none if the flag does not say so", Ok);
+
+      Check ("a set: nothing is not complete",
+             not Failsafe.Is_Complete (Failsafe.Empty, Live));
+      for N in FrSky.Channel loop
+         Ok := Ok and then not Failsafe.Is_Complete (C, Live);
+         Failsafe.Add (C, N, 2_000);
+      end loop;
+      Check ("... only with all channels",
+             Ok and then Failsafe.Is_Complete (C, Live));
+      Failsafe.Add (C, 4, 2_000);
+      Ok := Failsafe.Is_Complete (C, Live);
+      Failsafe.Add (C, 4, 2_001);
+      Check ("... not if one of them was told two things",
+             Ok and then not Failsafe.Is_Complete (C, Live));
+      C := Failsafe.Empty;
+      Live (5 .. 8) := (others => FrSky.No_Value);
+      for N in FrSky.Channel range 1 .. 4 loop
+         Failsafe.Add (C, N, Failsafe.Hold_Last);
+      end loop;
+      Ok := Failsafe.Is_Complete (C, Live);
+      Live := (others => FrSky.No_Value);
+      Check ("... or with all that the transmitter has",
+             Ok and then not Failsafe.Is_Complete (C, Live)
+             and then C.Told (5 .. 8) = (5 .. 8 => Failsafe.No_Pulses));
+
+      Check ("lost: no pulses, the last value, or the one that is set",
+             Failsafe.Output (Failsafe.No_Pulses, 1_500, True) = 0
+             and then Failsafe.Output (Failsafe.Hold_Last, 1_500, True) = 1_500
+             and then Failsafe.Output (2_000, 1_500, True) = 2_000);
+      Check ("... a channel that the transmitter does not have stays off",
+             Failsafe.Output (Failsafe.Hold_Last, 0, True) = 0
+             and then Failsafe.Output (2_000, 0, True) = 0);
+      Check ("... after a restart there is nothing to hold",
+             Failsafe.Output (Failsafe.Hold_Last, 0, False) = 0
+             and then Failsafe.Output (2_000, 0, False) = 2_000);
+   end Check_Settings;
+
    --  ---- On air ----
 
    --  With each protocol of the firmware that a D16 transmitter can bind.
@@ -289,6 +357,31 @@ is
            Natural (Receiver.Current_Channels (C))
            = Shown (Moved (First + Integer (C))));
 
+      --  As Run_For, while all channels stay as in Moved, in both banks. Good:
+      --  so they did all the time, or had no value.
+      procedure Watch (Ms : Link.Microseconds; Count : out Tally;
+                       Good : out Boolean)
+      is
+         Deadline : constant Link.Microseconds := Link.Time + Ms * 1_000;
+         What     : Receiver.Event;
+      begin
+         Good := True;
+         Count := (others => 0);
+         while Link.Time < Deadline loop
+            Receiver.Poll (What);
+            Count (What) := Count (What) + 1;
+            for C in FrSky.Channel loop
+               Good := Good
+                 and then Natural (Receiver.Current_Reception.Values
+                                     (FrSky.Lower) (C))
+                          in 0 | Shown (Moved (Integer (C)))
+                 and then Natural (Receiver.Current_Reception.Values
+                                     (FrSky.Upper) (C))
+                          in 0 | Shown (Moved (8 + Integer (C)));
+            end loop;
+         end loop;
+      end Watch;
+
       procedure Bind_To (V : Link.Variant; Number : Byte;
                          Telemetry_Off, Upper : Boolean; Bound : out Boolean)
       is
@@ -313,6 +406,7 @@ is
          B      : Protocol.Full_Binding;
          Before : Natural;
          Start  : Link.Microseconds;
+         Good   : Boolean;
 
          procedure Check (What : String; Ok : Boolean; Got : String := "") is
          begin
@@ -427,7 +521,7 @@ is
       begin
          Link.Transmit (Link.Off);
          Link.Set_Sixteen (False);
-         Link.Set_Flag (0);
+         Link.Stop_Failsafe;
          Link.Set_Values (Moved);
          Bind_To (V, 5, Telemetry_Off => False, Upper => False, Bound => Bound);
          B := Receiver.Current_Binding;
@@ -526,13 +620,16 @@ is
                 Link.Asked_Again + Link.Out_Of_Sequence = Before);
 
          --  What is not for this receiver, or not for now.
+         Link.Set_Failsafe ((others => 1));
+         Watch (6_000, Count, Good);
+         Check ("settings for the failsafe are not put out",
+                Good and then Shows (0)
+                and then Count (Receiver.New_Failsafe) = 1);
+         Check ("... the seven values in the same packet are",
+                Count (Receiver.New_Channels) in 666 .. 667,
+                Count (Receiver.New_Channels)'Image);
+         Link.Stop_Failsafe;
          Link.Set_Values ((others => 1));
-         Link.Set_Flag (16#10#);
-         Run_For (500, Count);
-         Check ("values for a failsafe are not put out",
-                Count (Receiver.New_Channels) = 0 and then Shows (0)
-                and then Receiver.Is_Locked);
-         Link.Set_Flag (0);
          Link.Set_Receiver_Number (6);
          Run_For (2_000, Count);
          Check ("another receiver number: no signal",
@@ -686,7 +783,254 @@ is
                 Count (Receiver.Bound)'Image);
       end Check_Change_Of_Mind;
 
+      --  The transmitter's failsafe, from being set to being switched off.
+      procedure Check_Failsafe is
+         package Failsafe renames FrSky.Failsafe;
+         Count : Tally;
+         Good  : Boolean;
+         B     : Protocol.Full_Binding;
+         Start : Link.Microseconds;
+         Missed : Natural;
+         First, Second : Failsafe.Setting_Banks;
+
+         Raw_1 : constant Link.Values :=
+           (1_024, 1, 0, 2_047, 2_046, 700, 800, 900,
+            0, 2_047, 1_100, 1_200, 1_300, 1_400, 1_500, 1_600);
+         Raw_2 : constant Link.Values :=
+           (2_047, 2, 1_000, 0, 1_001, 1_002, 1_003, 1_004,
+            1_005, 1_006, 1_007, 1_008, 0, 2_047, 1_009, 1_010);
+
+         function To_Setting (Raw : Natural) return Failsafe.Setting is
+           (case Raw is
+               when 0      => Failsafe.No_Pulses,
+               when 2_047  => Failsafe.Hold_Last,
+               when others => FrSky.Pulse (Shown (Raw)));
+         function To_Settings (V : Link.Values) return Failsafe.Setting_Banks
+         is
+         begin
+            return S : Failsafe.Setting_Banks do
+               for C in FrSky.Channel loop
+                  S (FrSky.Lower) (C) := To_Setting (V (Integer (C)));
+                  S (FrSky.Upper) (C) := To_Setting (V (8 + Integer (C)));
+               end loop;
+            end return;
+         end To_Settings;
+
+         procedure Check (What : String; Ok : Boolean; Got : String := "") is
+         begin
+            D16_Checks.Check (With_Protocol & "failsafe: " & What, Ok, Got);
+         end Check;
+
+         --  The setting of this channel does not arrive, the next time.
+         procedure Lose_Setting (Of_Channel : Positive) is
+            What : Receiver.Event;
+         begin
+            loop
+               Receiver.Poll (What);
+               exit when Link.Failsafe_Sent = Of_Channel;
+            end loop;
+            Link.Lose (1);
+            Pass (700);
+         end Lose_Setting;
+
+         --  What is put out when the transmitter is lost, the last values
+         --  being those of Moved. Heard: or it was not since the start.
+         function As_Set (V : Link.Values; Heard : Boolean := True)
+           return Boolean is
+           (for all C in FrSky.Channel =>
+              Natural (Receiver.Current_Channels (C)) =
+                (case V (Integer (C)) is
+                    when 0      => 0,
+                    when 2_047  =>
+                      (if Heard then Shown (Moved (Integer (C))) else 0),
+                    when others => Shown (V (Integer (C)))));
+      begin
+         First := To_Settings (Raw_1);
+         Second := To_Settings (Raw_2);
+         Link.Transmit (Link.Off);
+         Link.Set_Scheme (Link.By_Place);
+         Link.Set_Sixteen (True);
+         Link.Set_Values (Moved);
+         Link.Stop_Failsafe;
+         Bind_To (Link.LBT_1, 5, False, False, Good);
+         B := Receiver.Current_Binding;
+         Link.Transmit (Link.Sending);
+         Receiver.Start (B);
+         Run_For (30_000, Count);
+         Check ("none is set, none is known",
+                Good and then Count (Receiver.New_Failsafe) = 0
+                and then Receiver.Current_Failsafe
+                         = (Failsafe.All_Off, Failsafe.All_Off));
+
+         Link.Set_Failsafe (Raw_1);
+         Watch (10_400, Count, Good);
+         Check ("set: known after at most 10.4 s, both banks told together",
+                Receiver.Current_Failsafe = First
+                and then Count (Receiver.New_Failsafe) = 1,
+                Count (Receiver.New_Failsafe)'Image);
+         Check ("... and nothing of it is put out", Good and then Shows (0));
+         Watch (30_000, Count, Good);
+         Check ("sent again and again: nothing new",
+                Good and then Count (Receiver.New_Failsafe) = 0
+                and then Link.Replies_Missed = 0);
+
+         Link.Transmit (Link.Off);
+         Start := Link.Time;
+         Run_For (3_000, Count, Receiver.Signal_Lost);
+         Check ("transmitter off: sets in after 1 s, as it was set",
+                As_Set (Raw_1)
+                and then Link.Time - Start in 970_000 .. 1_010_000);
+         Run_For (15_000, Count);
+         Check ("... and stays, told once",
+                As_Set (Raw_1)
+                and then Count (Receiver.Signal_Lost) = 0
+                and then Count (Receiver.New_Channels) = 0);
+         declare
+            All_Of : constant FrSky.Reception := Receiver.Current_Reception;
+         begin
+            Check ("... for a serial output too, channels 9 to 16 with it",
+                   All_Of.In_Failsafe
+                   and then All_Of.Values (FrSky.Upper)
+                            = (0, 1_426, 2_326, 2_426,
+                               2_526, 2_626, 2_726, 2_826));
+         end;
+         Link.Transmit (Link.Sending);
+         Run_For (3_000, Count, Receiver.New_Channels);
+         Pass (30);
+         Check ("... the transmitter is back: its values", Shows (0));
+
+         --  One packet of 16 is lost: that bank waits for the next time.
+         Link.Set_Failsafe (Raw_2);
+         Lose_Setting (Of_Channel => 5);
+         Check ("changed, and one setting lost: that bank stays as it was",
+                Receiver.Current_Failsafe (FrSky.Lower) = First (FrSky.Lower)
+                and then Receiver.Current_Failsafe (FrSky.Upper)
+                         = Second (FrSky.Upper));
+         --  Two bursts together would make a set, but a mixed one if there has
+         --  been another change.
+         Link.Set_Failsafe (Raw_1);
+         Lose_Setting (Of_Channel => 2);
+         Link.Set_Failsafe (Raw_2);
+         Lose_Setting (Of_Channel => 7);
+         Check ("... never put together from two times",
+                Receiver.Current_Failsafe (FrSky.Lower) = First (FrSky.Lower));
+         Pass (10_400);
+         Check ("... complete at last: in use",
+                Receiver.Current_Failsafe = Second);
+         Link.Transmit (Link.Off);
+         Run_For (3_000, Count, Receiver.Signal_Lost);
+         Check ("... and put out", As_Set (Raw_2));
+
+         --  Switched on: what is stored has to wait for the transmitter.
+         Receiver.Start (B, First);
+         Run_For (5_000, Count);
+         Check ("switched on before the transmitter: no channel has a value",
+                Receiver.Current_Channels = FrSky.No_Channels
+                and then Count (Receiver.Signal_Lost) = 0
+                and then Receiver.Current_Failsafe = First);
+         Link.Stop_Failsafe;
+         Link.Transmit (Link.Sending);
+         Run_For (3_000, Count, Receiver.New_Channels);
+         Pass (50);
+         Link.Transmit (Link.Off);
+         Run_For (3_000, Count, Receiver.Signal_Lost);
+         Check ("... heard only for a moment: what was stored counts",
+                As_Set (Raw_1));
+
+         --  Restarted by the watchdog.
+         Receiver.Start (B, First, Receiver.In_Flight);
+         Start := Link.Time;
+         Check ("restarted in flight: no values at first",
+                Receiver.Current_Channels = FrSky.No_Channels
+                and then Receiver.Current_Reception.In_Failsafe);
+         Run_For (3_000, Count, Receiver.Signal_Lost);
+         Check ("... the transmitter is not there: sets in after 1 s, with "
+                & "nothing to hold",
+                As_Set (Raw_1, Heard => False)
+                and then Link.Time - Start in 900_000 .. 1_010_000,
+                Link.Microseconds'Image (Link.Time - Start));
+         Link.Transmit (Link.Sending);
+         Receiver.Start (B, First, Receiver.In_Flight);
+         Watch (3_000, Count, Good);
+         Check ("... it is there: never sets in",
+                Good and then Shows (0)
+                and then Count (Receiver.Signal_Lost) = 0);
+
+         --  The radio chip fails.
+         Link.Set_Dead (True);
+         Run_For (15_000, Count, Receiver.Radio_Fault);
+         Check ("the radio chip dies: sets in before that is known",
+                Count (Receiver.Signal_Lost) = 1
+                and then Count (Receiver.Radio_Fault) = 1
+                and then As_Set (Raw_1));
+         Receiver.Restart;
+         Run_For (3_000, Count, Receiver.Radio_Fault);
+         Check ("... and stays when that is tried again",
+                As_Set (Raw_1) and then Count (Receiver.Radio_Fault) = 1);
+         Receiver.Start (B, First, Receiver.In_Flight);
+         Run_For (3_000, Count, Receiver.Radio_Fault);
+         Check ("... at once if it is dead after a restart in flight",
+                As_Set (Raw_1, Heard => False));
+         Receiver.Start (B, First);
+         Run_For (3_000, Count, Receiver.Radio_Fault);
+         Check ("... never if it is dead from the beginning",
+                Receiver.Current_Channels = FrSky.No_Channels);
+         Link.Set_Dead (False);
+
+         --  Not set any more: the transmitter just stops to send it.
+         Link.Transmit (Link.Sending);
+         Receiver.Start (B, First);
+         Run_For (65_000, Count);
+         Check ("no more settings come: 65 s later still in use",
+                Count (Receiver.New_Failsafe) = 0
+                and then Receiver.Current_Failsafe = First);
+         Run_For (15_000, Count, Receiver.New_Failsafe);
+         Check ("... 15 s later forgotten",
+                Count (Receiver.New_Failsafe) = 1
+                and then Receiver.Current_Failsafe
+                         = (Failsafe.All_Off, Failsafe.All_Off));
+         --  A packet has led to this. Its reply comes first.
+         Missed := Link.Replies_Missed;
+         Link.Delay_Us (2_000);
+         Run_For (50, Count);
+         Check ("... and there is time to store that",
+                Link.Replies_Missed = Missed);
+
+         --  Fewer channels.
+         Link.Set_Failsafe (Raw_1);
+         Link.Set_Upper (4);
+         Receiver.Start (B);
+         Pass (12_000);
+         Check ("12 channels: the last four are off",
+                Receiver.Current_Failsafe (FrSky.Lower) = First (FrSky.Lower)
+                and then Receiver.Current_Failsafe (FrSky.Upper)
+                         = (0, Failsafe.Hold_Last, 2_326, 2_426, 0, 0, 0, 0));
+         Link.Set_Sixteen (False);
+         Receiver.Start (B);
+         Pass (12_000);
+         Check ("8 channels: nothing for the others",
+                Receiver.Current_Failsafe (FrSky.Lower) = First (FrSky.Lower)
+                and then Receiver.Current_Failsafe (FrSky.Upper)
+                         = Failsafe.All_Off);
+
+         --  The open transmitters.
+         Link.Set_Sixteen (True);
+         Link.Set_Scheme (Link.By_Packet);
+         Receiver.Start (B);
+         Pass (14_000);
+         Check ("a transmitter that sends the banks in turn",
+                Receiver.Current_Failsafe = First);
+
+         Bind_To (Link.LBT_1, 5, False, False, Good);
+         Check ("bound anew: forgotten",
+                Good and then Receiver.Current_Failsafe
+                              = (Failsafe.All_Off, Failsafe.All_Off));
+         Link.Stop_Failsafe;
+         Link.Transmit (Link.Off);
+      end Check_Failsafe;
+
    begin
+      Check_Failsafe;
       for V in Link.Variant loop
          Check_Variant (V);
       end loop;
@@ -703,6 +1047,7 @@ is
    procedure Run (All_Ok : out Boolean) is
    begin
       Check_Packets;
+      Check_Settings;
       Check_Hops;
       Check_D16;
       Check_Auto;

@@ -6,7 +6,7 @@
 --
 --  Nothing is decided here but who is asked. Details and Link have room for
 --  either protocol and say whose they are.
-with FrSky.D8, FrSky.D16;
+with FrSky.D8, FrSky.D16, FrSky.Failsafe;
 package FrSky.Auto
   with Pure, SPARK_Mode
 is
@@ -109,6 +109,10 @@ is
                             D      : Details;
                             Values : in out Channel_Banks;
                             Fresh  : out Bank_Set);
+   procedure Take_Failsafe (P     : Packet;
+                            D     : Details;
+                            Found : in out Failsafe.Collections;
+                            Fresh : in out Bank_Set);      --  D16 only
    function Outputs (D : Details) return Bank is
      (case D.Speaks is
          when Family_D8  => D8.Outputs ((null record)),

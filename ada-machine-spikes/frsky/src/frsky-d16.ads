@@ -18,6 +18,7 @@
 --      Neither understands the other: another way to bind, a hop table that
 --      follows from the identity, and the chip's checksum added to the
 --      protocol's own. Binding finds out the variant.
+with FrSky.Failsafe;
 with System;
 package FrSky.D16
   with Pure, SPARK_Mode
@@ -71,8 +72,9 @@ is
    --  step/hop  in 5, bits 5 .. 0: index of this packet's hop table entry;
    --            6 and bits 7, 6 of 5: how many entries further the next is
    --  No        the receiver number that is set in the transmitter's model
-   --  flag      in operation, bit 4: some of the values are for a failsafe
-   --            that the receiver could store; bit 5: range check;
+   --  flag      in operation, bit 4: one of the values is a setting for the
+   --            failsafe, and bits 3 .. 1 say which (Take_Failsafe); bit 5:
+   --            range check;
    --            in version 2's binding, bit 6: telemetry off; bit 7: upper
    --            bank
    --  nL, nH    channel n: the lower and the upper bits of its 12; of the
@@ -199,9 +201,8 @@ is
    procedure Next_Slot (L : in out Link) is null;
    function Step (L : Link) return Hop_Index is (L.Step);
 
-   --  Values are pulse widths in units of 2/3 us; 1024 is 1500 us. In a
-   --  failsafe packet some are not for now, so all are left out.
-   --  This receiver does not store failsafe values.
+   --  Values are pulse widths in units of 2/3 us; 1024 is 1500 us. The place
+   --  that has a setting for the failsafe is left out: see Take_Failsafe.
    --
    --  Each of the eight places says by itself which bank its value is of, and
    --  a packet can have both. Seen from an X-Lite (LBT, version 1): a place
@@ -219,6 +220,23 @@ is
                             D      : Details;
                             Values : in out Channel_Banks;
                             Fresh  : out Bank_Set);
+
+   --  The setting for the failsafe that a packet carries, if any.
+   --
+   --  Every 9.7 s, 8 or 16 packets in a row have bit 4 set in the flag, one
+   --  for each channel that is sent. Bits 3 .. 1 count them, twice over if
+   --  there are 16: they tell the place, 1 to 8, that has the setting instead
+   --  of a value for now. Which bank it is for is said as ever; the lower one
+   --  comes first. 0 means no pulses, 2047 to hold the last value, and all
+   --  others are values. The other seven places have values for now.
+   --
+   --  Seen from an X-Lite (LBT, version 1, 16 channels), and so in the open
+   --  transmitters, with 9.3 s. As values, only 1024 has been seen.
+   procedure Take_Failsafe (P     : Packet;
+                            D     : Details;
+                            Found : in out Failsafe.Collections;
+                            Fresh : in out Bank_Set);
+
    function Outputs (D : Details) return Bank is (D.Outputs);
 
    --  ---- Telemetry ----

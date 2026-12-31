@@ -11,6 +11,10 @@
 --  All channels that arrive are kept, also those that no servo output is for:
 --  see Current_Reception.
 --
+--  When the transmitter is lost, the values become what its user has set as
+--  failsafe there (FrSky.Failsafe). The caller goes on to put out what
+--  Current_Channels says, and only stores the settings.
+--
 --  Time comes in through three formals instead of Machine.Generic_Clock:
 --  that contract's "Ticks_Per_Second : Positive" cannot express the 2 MHz
 --  needed here where Integer has 16 bits, as on AVR (TODO.md #16).
@@ -19,6 +23,7 @@
 --  spike 5 (Rx_Board), for each protocol. host_test runs this unit against a
 --  simulated chip.
 with CC2500;
+with FrSky.Failsafe;
 with FrSky.Generic_Protocol;
 with Machine.GPIO.Generic_Digital_In;
 generic
@@ -36,17 +41,32 @@ is
    type Event is
      (None,
       New_Channels,     --  Current_Channels has fresh values
-      Signal_Lost,      --  none came for Hold_Ms: act on it (failsafe)
+      Signal_Lost,      --  none came for Hold_Ms: Current_Channels is what
+                        --  the failsafe asks for
+      New_Failsafe,     --  Current_Failsafe has changed; store it
       Bound,            --  Current_Binding is complete; store it
-      Radio_Fault);     --  the chip does not answer; Radio_Status says more
+      Radio_Fault);     --  the chip does not answer; Radio_Status says more.
+                        --  Current_Channels as for Signal_Lost
 
    Hold_Ms     : constant := 1_000;
    Renew_After : constant := 10;       --  seconds
 
-   --  Both reset the radio first. Start listens for the transmitter of B.
-   --  Start_Binding listens for any that is binding, and finds out the
+   --  All three reset the radio first. Start listens for the transmitter of B;
+   --  Settings are its settings for the failsafe, as last heard. Restart goes
+   --  on after a Radio_Fault: the values stay as they are. Start_Binding
+   --  listens for any transmitter that is binding, and finds out the
    --  frequency offset between the two crystals on the way.
-   procedure Start (B : Protocol.Full_Binding);
+   --
+   --  Before the first packet, no channel has a value: the transmitter is
+   --  often switched on last, and a failsafe that runs a motor would run it on
+   --  the bench. Only In_Flight, the transmitter counts as lost now, and the
+   --  failsafe sets in after Hold_Ms.
+   type Occasion is (Switched_On, In_Flight);
+   procedure Start (B        : Protocol.Full_Binding;
+                    Settings : Failsafe.Setting_Banks :=
+                      (others => Failsafe.All_Off);
+                    After    : Occasion := Switched_On);
+   procedure Restart;
    procedure Start_Binding;
 
    procedure Poll (What : out Event);
@@ -58,6 +78,7 @@ is
    function Current_Reception return Reception;
    function Hears_Sixteen return Boolean;     --  Current_Reception.Sixteen
    function Current_Binding  return Protocol.Full_Binding;
+   function Current_Failsafe return Failsafe.Setting_Banks;
    function Is_Locked        return Boolean;
    function RSSI             return RSSI_dBm;
    function Radio_Status     return Radio.Device_Status;
