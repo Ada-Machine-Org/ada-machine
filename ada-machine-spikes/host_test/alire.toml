@@ -8,7 +8,8 @@ maintainers-logins = ["thymythos"]
 licenses = "Apache-2.0 WITH LLVM-exception"
 tags = ["embedded", "machine", "test", "bme280", "i2c", "rng"]
 
-executables = ["host_test", "dump_log_stream", "isp_over_pipe"]
+executables = ["host_test", "dump_log_stream", "isp_over_pipe",
+               "dump_radio_reports"]
 
 #  Ada-only project; skip Alire's C-header generation for the config unit.
 [configuration]

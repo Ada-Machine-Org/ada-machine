@@ -33,9 +33,10 @@
 # is not among them: GCC's code for its software SPI takes twice as long, and
 # the telemetry reply leaves 0.9 ms late (seen in simavr).
 #
-# spike2_avr and spike5_rx_f801 have no host stand-in (AVR inline assembler),
-# so `make all` leaves them out; avrada_rts is their runtime, compiled along
-# with them.
+# spike2_avr, spike5_rx_f801 and rx_f801_radio_test (a test of the RX-F801's
+# radio chip, see its README) have no host stand-in (AVR inline assembler), so
+# `make all` leaves them out; avrada_rts is their runtime, compiled along with
+# them.
 #
 # ESP8266: `make cross-esp8266` builds both images of spike6_az_envy, the
 # normal and the test-mode one (spike6_az_envy_board/bin/ and bin/test/, as ELF
@@ -84,6 +85,7 @@
 #   spike1_pico_board  RP2040, light_rp2040 -> ELF (with boot2)
 #   spike2_avr (SPI and I2C)  ATmega328P, avrada_rts -> ELF
 #   spike5_rx_f801     ATmega328P, avrada_rts -> ELF
+#   rx_f801_radio_test ATmega328P, avrada_rts -> ELF
 #   esp32c3_hal_check  esp32c3_pac/_hal compiled (NOT linked) for RISC-V.
 #                      spike3_esp is not part of `cross`: it links on ESP-IDF,
 #                      see `make cross-esp32c3` below
@@ -100,7 +102,7 @@
 # buses) in test mode; the ELFs land in bin/test/ (bin/{spi,i2c}/test/ for
 # spike2_avr) next to the normal ones, with separate obj/ dirs. spike4_g474
 # has no test mode (no UART in stm32g474_hal, no sensor). `make test` also
-# runs the self-tests of tools/decode_log.py and tools/avr_isp.py.
+# runs the self-tests of tools/decode_log.py, avr_isp.py and radio_report.py.
 #
 # ESP32-C3 (TODO.md #15 Step 1): spike3_esp_board is an ESP-IDF project whose Ada
 # part (an Alire crate on espidf_gnat_runtime, Jorvik on FreeRTOS) is linked into
@@ -200,7 +202,8 @@ HOST_CRATES := \
 # AVR only.
 AVR_CRATES := \
 	spike2_avr \
-	spike5_rx_f801
+	spike5_rx_f801 \
+	rx_f801_radio_test
 
 CRATES := $(HOST_CRATES) avrada_rts $(AVR_CRATES)
 
@@ -226,7 +229,7 @@ GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 WRITE_CONFIG = $(ALR) build --stop-after=generation
 
 .PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
-        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 cross-esp8266-spike7 test-decoder test-avr-isp list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
+        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 cross-esp8266-spike7 test-decoder test-avr-isp test-radio-report list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
 
@@ -356,7 +359,7 @@ list:
 avrada_rts/ada_target_properties:
 	cd avrada_rts && $(ALR) build
 
-gnatprove gnatprove-avrada_rts gnatprove-spike2_avr gnatprove-spike2_avr-i2c gnatprove-spike5_rx_f801: \
+gnatprove gnatprove-avrada_rts gnatprove-spike2_avr gnatprove-spike2_avr-i2c gnatprove-spike5_rx_f801 gnatprove-rx_f801_radio_test: \
   avrada_rts/ada_target_properties
 
 gnatprove:
@@ -419,7 +422,7 @@ $(BOARD_CRATES) $(AVR_CRATES):
 spike2_avr-i2c:
 	$(GNAT_LLVM) spike2_avr -X BME280_BUS=I2C
 
-test: host_test tasking_test test-decoder test-avr-isp
+test: host_test tasking_test test-decoder test-avr-isp test-radio-report
 	./host_test/bin/host_test
 	./tasking_test/bin/tasking_test
 
@@ -432,6 +435,10 @@ test-decoder: host_test
 # through a pseudo-terminal.
 test-avr-isp: host_test
 	python3 tools/test_avr_isp.py ./host_test/bin/isp_over_pipe
+
+# tools/radio_report.py on what rx_f801_radio_test stores for simulated chips.
+test-radio-report: host_test
+	python3 tools/test_radio_report.py ./host_test/bin/dump_radio_reports
 
 clean:
 	@for c in $(CRATES); do \

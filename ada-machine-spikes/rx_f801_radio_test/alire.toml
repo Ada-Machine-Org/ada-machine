@@ -1,0 +1,33 @@
+name = "rx_f801_radio_test"
+version = "0.1.0-dev"
+description = "Ada Machine: test of the CC2500 on the RX-F801"
+long-description = "Ada Machine: tests the radio chip of an RX-F801 receiver (ATmega328P + CC2500), and stores the findings in the EEPROM"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "spike", "atmega328p", "avr", "cc2500", "test"]
+
+executables = ["rx_f801_radio_test"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+#  The crystal of the RX-F801.
+[configuration.values]
+atmega328p_hal.F_CPU = 16000000
+
+[[depends-on]]
+machine          = "*"
+machine_blocking = "*"
+cc2500           = "*"
+atmega328p_hal   = "*"
+avrada_rts       = "*"
+
+[[pins]]
+machine          = { path = "../machine" }
+machine_blocking = { path = "../machine_blocking" }
+cc2500           = { path = "../cc2500" }
+atmega328p_hal   = { path = "../atmega328p_hal" }
+avrada_rts       = { path = "../avrada_rts" }

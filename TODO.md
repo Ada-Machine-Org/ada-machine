@@ -1386,7 +1386,9 @@ Proved, tested against simulated sensors; both images have run on an AZ-Envy and
 ### 21. AVR programmer on an ESP8266 devkit (spike 7, Appendix G)
 Proved, and tested against simulated chips. Has identified and read an RX-F801.
 - [x] **First run** on the bare devkit; `identify` and `read` on a receiver.
-- [ ] **First erase and write.**
+- [ ] **First erase and write.** To begin with, `rx_f801_radio_test`, which tests the receiver's
+      CC2500 and stores the findings in the EEPROM
+      ([README](ada-machine-spikes/rx_f801_radio_test/README.md)).
 - [ ] **What only a real chip can answer:**
   1. Does it send back the first byte of every instruction, and not only of the first? If not, a
      lost chip is still noticed, but a disturbed clock only after a page and not at once.

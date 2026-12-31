@@ -18,12 +18,15 @@ project Host_Test is
    --  test_support/ is the spikes' shared test-mode runner (verdict line,
    --  halt stub); dump_log_stream drives it over mocks to produce real
    --  UART bytes for tools/test_decode_log.py. isp_over_pipe is spike 7's
-   --  protocol for tools/test_avr_isp.py.
+   --  protocol for tools/test_avr_isp.py, dump_radio_reports makes files
+   --  for tools/test_radio_report.py.
    for Source_Dirs use ("src", "config", "../test_support/common",
                         "../test_support/halt_host",
-                        "../spike5_rx_f801/portable");
+                        "../spike5_rx_f801/portable",
+                        "../rx_f801_radio_test/portable");
    for Object_Dir use "obj";
-   for Main use ("main.adb", "dump_log_stream.adb", "isp_over_pipe.adb");
+   for Main use ("main.adb", "dump_log_stream.adb", "isp_over_pipe.adb",
+                 "dump_radio_reports.adb");
    for Exec_Dir use "bin";
    --  Ordinary host GNAT build -- no Runtime/target attributes: this is
    --  the one crate in the spike actually meant to compile and run here.
@@ -35,6 +38,7 @@ project Host_Test is
       for Executable ("main.adb") use "host_test";
       for Executable ("dump_log_stream.adb") use "dump_log_stream";
       for Executable ("isp_over_pipe.adb") use "isp_over_pipe";
+      for Executable ("dump_radio_reports.adb") use "dump_radio_reports";
 
       --  Ada guarantees Integer only 16 bits (RM 3.5.4(21)), and on AVR
       --  that is all it has. GNATprove therefore analyzes the portable

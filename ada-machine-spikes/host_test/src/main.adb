@@ -35,6 +35,7 @@ with Bitbang_I2C_Checks;
 with SHT3x_Checks;
 with MQ2_Checks;
 with Avr_Isp_Checks;
+with Radio_Test_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -342,6 +343,16 @@ begin
    begin
       Avr_Isp_Checks.Run (Isp_Ok);
       if not Isp_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  The test of the RX-F801's radio chip.
+   declare
+      Radio_Ok : Boolean;
+   begin
+      Radio_Test_Checks.Run (Radio_Ok);
+      if not Radio_Ok then
          Failed := True;
       end if;
    end;

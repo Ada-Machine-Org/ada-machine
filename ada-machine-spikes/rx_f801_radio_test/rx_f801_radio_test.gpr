@@ -1,0 +1,39 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with "../machine/machine.gpr";
+with "../machine_blocking/machine_blocking.gpr";
+with "../cc2500/cc2500.gpr";
+with "../atmega328p_hal/atmega328p_hal.gpr";
+with "../avrada_rts/avrada_rts.gpr";
+with "../avrada_rts/avr_tool_options.gpr";
+with "config/rx_f801_radio_test_config.gpr";
+
+--  Built with GNAT-LLVM (make cross); see spike2_avr.gpr for the runtime
+--  wiring, which is the same.
+project Rx_F801_Radio_Test is
+   for Target use "avr";
+   for Runtime ("Ada") use "../avrada_rts";
+
+   --  portable/ is also compiled, and tested, by host_test. Of spike 5, only
+   --  the pin table is used.
+   for Source_Dirs use ("src", "portable", "config", "../spike5_rx_f801/src");
+   for Source_Files use
+     ("radio_test.adb", "test_board.ads", "test_board.adb", "rx_wiring.ads",
+      "radio_report.ads", "radio_report.adb",
+      "radio_checks.ads", "radio_checks.adb",
+      "report_store.ads", "report_store.adb",
+      "rx_f801_radio_test_config.ads");
+   for Object_Dir use "obj";
+   for Exec_Dir use "bin";
+   for Main use ("radio_test.adb");
+
+   package Builder is
+      for Executable ("radio_test.adb") use "rx_f801_radio_test";
+      for Global_Compilation_Switches ("Ada") use
+        ("-Os", "-gnatp", "-mmcu=" & AVR_Tool_Options.MCU);
+   end Builder;
+
+   package Linker is
+      for Switches ("Ada") use AVR_Tool_Options.Linker_Switches;
+   end Linker;
+
+end Rx_F801_Radio_Test;
