@@ -7,7 +7,7 @@ with Machine.Blocking.Bitbang_SPI, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with Machine.NVM.Generic_Byte_Memory;
 with Machine.SPI.Generic_Chip_Select;
-with Binding_Store;
+with Binding_Store, Failsafe_Store;
 with CC2500, FrSky.Receiver;
 with Rx_Protocol;
 with Rx_Wiring; use Rx_Wiring;
@@ -77,9 +77,11 @@ is
    procedure Measure_Supply;
 
    --  Output these values, one pulse per channel every 20 ms, until told
-   --  otherwise, but none for a channel without a value; and: no pulses.
+   --  otherwise, but none for a channel without a value. Those of the
+   --  transmitter must be followed by new ones, or the watchdog restarts the
+   --  receiver; those of the failsafe may stay.
    procedure Drive_Servos (Values : FrSky.Channels);
-   procedure Stop_Servos;
+   procedure Drive_Failsafe (Values : FrSky.Channels);
 
    package Memory is new Machine.NVM.Generic_Byte_Memory
      (Address     => ATmega328P.EEPROM.Address,
@@ -87,6 +89,8 @@ is
       Read        => ATmega328P.EEPROM.Read,
       Start_Write => ATmega328P.EEPROM.Start_Write);
    package Store is new Binding_Store
+     (Rx_Protocol, Memory, While_Saving => Keep_Alive);
+   package Settings is new Failsafe_Store
      (Rx_Protocol, Memory, While_Saving => Keep_Alive);
 
 private

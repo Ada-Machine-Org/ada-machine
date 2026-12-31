@@ -8,9 +8,10 @@
 --  does not tell. Remove the jumper and power up again.
 --
 --  In operation the LED is on while the transmitter is heard. When it has
---  been silent for a second the servo pulses stop (failsafe); motor
---  controllers take that as "off". There are none before the first packet
---  either.
+--  been silent for a second, the failsafe sets in as it is set in the
+--  transmitter: no pulses, the last ones, or fixed ones. Without such a
+--  setting there are none; motor controllers take that as "off". There are
+--  none before the first packet either, whatever is set.
 --
 --  A receiver that cannot work outputs nothing and blinks: two short flashes
 --  a second if nothing is bound, ten if the radio chip does not answer. It
@@ -18,9 +19,10 @@
 --
 --  The watchdog restarts a receiver that has stopped working (Vital_Signs).
 --  Until the next power-up, the LED then goes out for a moment every second
---  while the transmitter is heard.
+--  while the transmitter is heard. If it is not heard within a second after
+--  that, the failsafe sets in.
 with ATmega328P.Timer1;
-with FrSky;
+with FrSky.Failsafe;
 with Hang_Test;
 with Machine.GPIO; use Machine.GPIO;
 with Rx_Board; use Rx_Board;
@@ -76,6 +78,7 @@ is
    Now       : Mode;
    Stored    : Rx_Protocol.Full_Binding;
    Valid     : Boolean;
+   Failsafe  : FrSky.Failsafe.Setting_Banks;
    What      : Receiver.Event;
    T         : ATmega328P.Timer1.Ticks;
 begin
@@ -92,7 +95,10 @@ begin
          Check_Radio (Answers);
          Blink (if Answers then Not_Bound else No_Radio);
       end loop;
-      Receiver.Start (Stored);
+      Settings.Load (Stored, Failsafe);
+      Receiver.Start (Stored, Failsafe,
+                      After => (if Restarted then Receiver.In_Flight
+                                else Receiver.Switched_On));
    end if;
 
    loop
@@ -109,13 +115,20 @@ begin
             if Receiver.Shows_Voltage then
                Measure_Supply;
             end if;
+            Settings.Step;
             Hang_Test.Values_Arrived;
          when Receiver.Signal_Lost =>
-            Stop_Servos;
+            if Now = Flying then
+               Drive_Failsafe (Receiver.Current_Channels);
+            end if;
             LED.Set (Low);
          when Receiver.New_Failsafe =>
-            null;
+            Settings.Keep
+              (Receiver.Current_Binding, Receiver.Current_Failsafe);
          when Receiver.Bound =>
+            --  The binding last: if the power fails in between, the old one
+            --  is still there, without settings.
+            Settings.Clear;
             Store.Save (Receiver.Current_Binding, Valid);
             if Valid then
                LED.Set (Low);
@@ -127,13 +140,15 @@ begin
                Receiver.Start_Binding;
             end if;
          when Receiver.Radio_Fault =>
-            Stop_Servos;
+            if Now = Flying then
+               Drive_Failsafe (Receiver.Current_Channels);
+            end if;
             Blink (No_Radio);
             if Now = Binding then
                LED.Set (High);
                Receiver.Start_Binding;
             else
-               Receiver.Start (Receiver.Current_Binding);
+               Receiver.Restart;
             end if;
       end case;
       if Now = Showing then

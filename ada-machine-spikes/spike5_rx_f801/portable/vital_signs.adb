@@ -8,7 +8,7 @@ is
    Pulse_Beaten : Boolean := False with Atomic, Async_Readers, Async_Writers;
 
    Pulses_Expected : Boolean := False;
-   Driving         : Boolean := False;
+   Driving         : Boolean := False;    --  values that others follow
    subtype Beat_Count is Natural range 0 .. Oldest;
    Age             : Beat_Count := 0;     --  of the values being output
 
@@ -33,10 +33,10 @@ is
       Age := 0;
    end Values_Set;
 
-   procedure Values_Stopped is
+   procedure Values_May_Stay is
    begin
       Driving := False;
-   end Values_Stopped;
+   end Values_May_Stay;
 
    procedure Examine (Alive : out Boolean) is
       Clock : constant Boolean := Clock_Beaten;

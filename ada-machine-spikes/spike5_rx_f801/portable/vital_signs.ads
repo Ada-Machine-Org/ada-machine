@@ -6,8 +6,8 @@
 --    * the clock's interrupt has come: without it, time stands still for the
 --      receiver, and it would not notice a lost transmitter;
 --    * the pulse interrupt has come, if pulses are wanted;
---    * while pulses are being output, their values are not much older than
---      the receiver allows. It should have stopped them long before.
+--    * while a transmitter's values are being output, they are not much older
+--      than the receiver allows. The failsafe should have set in long before.
 --
 --  Clock_Beat and Pulse_Beat belong to the interrupts, the others to the main
 --  program. Nobody has to hold interrupts off: a beat that comes while
@@ -24,8 +24,10 @@ is
 
    procedure Expect_Pulse_Beats with Global => (In_Out => Watch);
 
-   procedure Values_Set     with Global => (In_Out => Watch);  --  and output
-   procedure Values_Stopped with Global => (In_Out => Watch);
+   --  What is being output from now on: values that others have to follow, or
+   --  what the failsafe asks for, which may stay for ever, or nothing.
+   procedure Values_Set      with Global => (In_Out => Watch);
+   procedure Values_May_Stay with Global => (In_Out => Watch);
 
    --  How old values may get, in beats of the clock: 1.3 s, with one beat
    --  every 32.8 ms. The receiver's own limit is 1 s.

@@ -380,9 +380,9 @@ is
       N := Served (Clock => 1_000, Pulses => 1_000);
       Check ("alive: not while old values are being output",
              N < Vital_Signs.Oldest and then N * 328 > 10_000, N'Image);
-      Vital_Signs.Values_Stopped;
+      Vital_Signs.Values_May_Stay;
       N := Served (Clock => 1_000, Pulses => 1_000);
-      Check ("alive: ... but when they have been stopped", N = 1_000, N'Image);
+      Check ("alive: ... but when the failsafe has set in", N = 1_000, N'Image);
    end Check_Vital_Signs;
 
    procedure Run (All_Ok : out Boolean) is

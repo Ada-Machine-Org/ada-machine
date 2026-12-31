@@ -154,7 +154,7 @@ is
       Answers := Status = Radio.Ok;
    end Check_Radio;
 
-   procedure Drive_Servos (Values : FrSky.Channels) is
+   procedure Put_Out (Values : FrSky.Channels) is
       W      : Pulses.Widths;
       Level8 : Machine.GPIO.Level;
    begin
@@ -169,8 +169,19 @@ is
          W (C) := To_Ticks (Values (C));
       end loop;
       Pulses.Set (W);
+   end Put_Out;
+
+   procedure Drive_Servos (Values : FrSky.Channels) is
+   begin
+      Put_Out (Values);
       Vital_Signs.Values_Set;
    end Drive_Servos;
+
+   procedure Drive_Failsafe (Values : FrSky.Channels) is
+   begin
+      Put_Out (Values);
+      Vital_Signs.Values_May_Stay;
+   end Drive_Failsafe;
 
    Settled : Boolean := False;            --  the first result is no good
 
@@ -198,11 +209,5 @@ is
          Settled := True;
       end if;
    end Measure_Supply;
-
-   procedure Stop_Servos is
-   begin
-      Pulses.Stop;
-      Vital_Signs.Values_Stopped;
-   end Stop_Servos;
 
 end Rx_Board;

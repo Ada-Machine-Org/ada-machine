@@ -72,9 +72,9 @@ The Alire variable `Protocol` selects what is in the firmware:
 
 | `Protocol` | File | Flash | Static RAM |
 |---|---|---|---|
-| `Auto` (default) | `bin/spike5_rx_f801` | 14.0 KB | 431 bytes |
-| `D8` | `bin/d8/spike5_rx_f801` | 10.3 KB | 413 bytes |
-| `D16` | `bin/d16/spike5_rx_f801` | 12.5 KB | 426 bytes |
+| `Auto` (default) | `bin/spike5_rx_f801` | 18.9 KB | 679 bytes |
+| `D8` | `bin/d8/spike5_rx_f801` | 14.4 KB | 665 bytes |
+| `D16` | `bin/d16/spike5_rx_f801` | 17.0 KB | 674 bytes |
 
 There are 32 KB and 2 KB. The linker allows 30,592 bytes of flash, so that the [boot loader](#update-over-rx-and-tx) always fits. Set it in [`alire.toml`](alire.toml), under
 `[configuration.values]`:
@@ -112,10 +112,10 @@ You need not know the version. An X-Lite does not show it: its page *RX VERSION*
 information" for the built-in radio module. If you flashed that module yourself, the name of
 the file tells, for example `IXJT-XLITE_ACCST_2.1.0_LBT.frk`. After binding you can read it
 from the receiver with the programmer; `python3 tools/avr_isp.py --port PORT read --eeprom FILE`
-makes a file of the EEPROM. The file identifies your transmitter, so do not publish it.
+makes a file of the EEPROM. The file identifies your transmitter and holds its failsafe settings, so do not publish it.
 
 There are two places for the binding, written in turn. Each begins with the number of the turn: 1, 2, 3, 1 and so on. The later
-one counts; 1 comes after 3.
+one counts; 1 comes after 3. The [failsafe settings](#failsafe) have two places of their own, from 0xC0 and from 0xE9 on.
 
 | | Turn at | Variant at |
 |---|---|---|
@@ -204,7 +204,7 @@ The flashing also means: the receiver never starts half a firmware.
 
 - **Bind:** short channel 8 to GND, power up, start binding on the transmitter. With the boot loader, the LED flashes evenly for 3 seconds first. Then it is on, and goes off when the binding is stored, after 1 to 10 seconds. Then it flashes what was found, see below. Remove the jumper, power up again.
 - **Fly:** the LED is on while the transmitter is heard.
-- **Failsafe:** no servo pulses before the first packet, and none once the transmitter has been silent for a second. What a servo or motor controller does without a signal is its own affair: try it out.
+- **Failsafe:** no servo pulses before the first packet. Once the transmitter has been silent for a second, what is set there: see [Failsafe](#failsafe).
 - **Two flashes a second:** nothing is bound.
 - **Ten flashes a second, a flicker:** the radio chip does not answer. It is dead, or a line to it is broken. Binding cannot help. The receiver tries the chip again every second.
 - **On, with a short gap every second:** the transmitter is heard, but the receiver has restarted itself since it was switched on. Find out why before you fly again: see [Watchdog](#watchdog).
@@ -228,6 +228,38 @@ is set to 16 channels. With the jumper on, no servo gets pulses, but telemetry w
 
 Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inputs, RSSI output
 ([TODO.md #16](../../TODO.md)).
+
+### Failsafe
+
+What the receiver does when it has not heard the transmitter for a second is set on the transmitter, for each channel. That works with D16.
+A D8 transmitter sends no such settings, so with D8 there are no pulses.
+
+| *Failsafe* on the transmitter | Transmitter lost in operation | Lost, and the watchdog has restarted the receiver meanwhile | Receiver switched on, transmitter not heard yet |
+|---|---|---|---|
+| *No pulses* | no pulses | no pulses | no pulses |
+| *Hold* | the last values, for as long as it takes | no pulses: there is nothing to hold | no pulses |
+| *Custom* | the values that are set | the values that are set, after a second | no pulses |
+| *Receiver* | no pulses | no pulses | no pulses |
+| *Not set* | no pulses; after another setting see below | no pulses | no pulses |
+
+**To set it,** switch both on, change *Failsafe* on the transmitter, and wait. The transmitter sends the settings every 10 seconds, all of them within
+0.15 s. If one of these packets is lost, the receiver keeps what it had and waits for the next time. **So wait for 20 seconds,
+then switch the transmitter off and see what the servos do. Propellers off.** You need not bind again.
+
+- ***Receiver* is the same as *No pulses*.** With both, the X-Lite sends "no pulses" for all channels. The receiver cannot tell them apart, and has
+  no settings of its own.
+- **Custom values can start a motor.** The receiver puts out what is set. For the channel of a motor controller, set the value at which the
+  motor stands still, or *No pulses* if the controller stops by itself without a signal. Try it.
+- **The settings are stored,** so they count as soon as the transmitter has been heard once, also before it has sent them again. The first change after
+  switching on is stored at once, a further one up to two minutes later, so that the EEPROM does not wear out. If you switch the receiver off
+  before, it starts with the older settings the next time, until the transmitter sends the new ones.
+- **Going back to *Not set*:** if the transmitter then stops sending settings, the receiver forgets the old ones after 8,000 packets, 72 seconds. We have
+  not measured whether the X-Lite stops. To be sure, set *No pulses*.
+- **Binding clears them.** Settings also count only for the transmitter that sent them.
+- **All eight channels of a bank must have a setting,** except those that the transmitter does not have. If it leaves one out, there are no pulses.
+- **After a brown-out** the receiver does the same as after switching on, as it cannot tell the two apart: no pulses until the transmitter is heard.
+
+Why it is like that: [Rationale §6.12](../../RATIONALE.md#612-failsafe-values-from-the-transmitter).
 
 ### With an X-Lite
 
@@ -256,7 +288,7 @@ As above, with these differences:
 
 ### Compared with an original receiver
 
-- **Failsafe** is always "no pulses". What is set as *Failsafe* on the transmitter has no effect.
+- **Failsafe** can only be set on the transmitter. There is no button for it, so *Receiver* means no pulses.
 - **Telemetry** is the signal strength (*RSSI*) and the receiver's supply (*RxBt*). There are no sensors behind an S.Port. *RxBt* is the voltage at the MCU, about 3.3 V and not that of the battery, and only good to 10 %: the MCU compares it with a reference that is no better.
 
 ### Results
@@ -308,6 +340,20 @@ In the evening, the first firmware that keeps its binding in the [two places](#v
 | The binding that the firmware before had stored, in the old format | found; no new binding was needed |
 | Binding again | works |
 
+Then the failsafe settings, from a log of 150 seconds with `CH1-16`, while they were changed on the X-Lite. This was the firmware that
+reports packets; the one that obeys the settings has run in the simulators only:
+
+| *Failsafe* on the X-Lite | Sent for each of the 16 channels |
+|---|---|
+| *No pulses* | 0 |
+| *Hold* | 2047 |
+| *Custom*, all in the middle | 1024, as for a stick in the middle |
+| *Receiver* | 0 |
+| not set (earlier logs, 180 seconds) | nothing |
+
+They came every 9.6 to 9.9 s, in 16 packets within 0.15 s: one channel in each, first 1 to 8, then 9 to 16. The other seven values in such a packet
+are those of the sticks. In 3 of 15 times, one of the 16 packets was lost.
+
 **Replies that are not confirmed.** Each reply asks for the transmitter's next packet by number, and its own number should move on. When it does
 not, the transmitter has probably not heard the reply. The next reply says the same again, so nothing is lost but one report of the signal strength.
 
@@ -327,7 +373,7 @@ not, the transmitter has probably not heard the reply. The next reply says the s
 - Once, for 9 seconds, hardly any reply was confirmed, while the packets went on arriving. This is not explained. The receiver was still
   wired to the devkit then, and somebody was handling the transmitter.
 
-**Not tried:** channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC,
+**Not tried:** the failsafe settings on the board; custom values other than the middle; what the X-Lite sends when it goes back to *Not set*; channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC,
 D8, and avrdude.
 
 ### Listen before talk
@@ -349,8 +395,8 @@ oscillator of its own restarts the processor when the main program does not show
 | The pulse interrupt stops, or never ends | restart |
 | The clock's interrupt stops, so that the receiver cannot measure time | restart |
 | The program runs, but neither passes on new values nor stops the old ones | restart, after 1.3 s |
-| The program runs, but hears no packets, as the radio chip has lost its settings | no restart: failsafe after 1 s, and the radio is set up again every 10 s |
-| The radio chip does not answer when it is set up | no restart: no pulses, 10 flashes a second, tried again every second |
+| The program runs, but hears no packets, as the radio chip has lost its settings | no restart: [failsafe](#failsafe) after 1 s, and the radio is set up again every 10 s |
+| The radio chip does not answer when it is set up | no restart: failsafe, or no pulses if the transmitter has not been heard before; 10 flashes a second, tried again every second |
 | A servo output or its setting is damaged, or a wrong value is in memory | **not noticed** |
 
 In the simulator, a hang ends the pulses after 0.23 to 0.27 s; the pulses are back 0.4 s after the restart. On the
@@ -358,7 +404,7 @@ board, add 65 ms that the processor waits after every reset, and the tolerance o
 sheet names typical times and no limits. The program needs 61 ms at most between two signs of life, a quarter of
 the time-out.
 
-After a restart nothing is output until the transmitter is heard. **The receiver never binds after a restart,** even if a
+After a restart nothing is output until the transmitter is heard, or until custom [failsafe](#failsafe) values set in a second later. **The receiver never binds after a restart,** even if a
 servo or a wire pulls channel 8 low at that moment: binding takes a power-up. The same goes for a reset by the RESET
 pad, so after flashing, switch the supply off and on to bind. If channel 8 is at GND all the time, it gets no pulses.
 

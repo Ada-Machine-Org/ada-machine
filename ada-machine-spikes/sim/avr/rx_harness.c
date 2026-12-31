@@ -21,6 +21,9 @@
  *             other values, off, on
  *   upper     D16, bound for channels 9 to 16, of which the transmitter has
  *             some, then none
+ *   failsafe  D16, with settings for the failsafe in the transmitter: heard,
+ *             stored, put out; then with what is stored: power-up, restart by
+ *             the watchdog, other resets, a dead radio chip; binding anew
  *   old       a binding as the firmware of before the record store kept it:
  *             used; damaged; replaced, with the power failing on the way
  *   worn      a byte of the EEPROM cannot be written
@@ -119,6 +122,7 @@ static const uint8_t ID[2] = {0xD7, 0x2D};
 #define PREAMBLE US(500)
 #define RX_NUMBER 7
 #define SKIP 29
+#define BURSTS 1075
 
 /* D16: durations from the data rate; 4 bytes preamble, 4 bytes sync word. */
 static int is_lbt(void) { return kind == LBT1 || kind == LBT2; }
@@ -146,6 +150,10 @@ static struct {
 	/* D16: for each place, a bit or a value */
 	unsigned uppers, was_upper;             /* upper channels that there are */
 	uint16_t raw_upper[8], told[8];         /* told: the last lower values */
+	/* D16, the failsafe: one setting per channel, raw (0: no pulses, 2047:
+	 * hold), in as many packets in a row, then again after BURSTS packets */
+	int has_failsafe, until_burst, in_burst;
+	uint16_t failsafe[16];
 	unsigned out_of_order, asked_again;
 	int rssi, volts;                        /* D16: as last heard */
 	avr_cycle_count_t earliest, latest;     /* D16: replies, after the packet */
@@ -259,6 +267,16 @@ static void d16_values(uint8_t *p)
 			v[i] = 0x800 | (tx.uppers & bit ? tx.raw_upper[i] - 1226U : 0);
 			tx.was_upper |= bit;
 		}
+	}
+	if (tx.has_failsafe && !tx.in_burst && --tx.until_burst <= 0) {
+		tx.in_burst = 1;
+		tx.until_burst = BURSTS;
+	}
+	if (tx.in_burst) {                     /* first the lower ones, then the upper */
+		int n = tx.in_burst - 1;
+		p[7] = (uint8_t)(0x10 + 2 * (n % 8));
+		v[n % 8] = tx.failsafe[n] | (n < 8 ? 0 : 0x800);
+		tx.in_burst = n + 1 == (tx.uppers ? 16 : 8) ? 0 : n + 2;
 	}
 	for (int i = 0; i < 4; i++) {
 		p[9 + 3 * i] = (uint8_t)v[2 * i];
@@ -1048,6 +1066,188 @@ static void check_old_format(const uint8_t *bound)
 	check(works_with("... with the new record alone", after), "works");
 }
 
+/* Settings for the failsafe: from the transmitter over the EEPROM to the
+ * pulses. They are stored behind the binding, in two places in turn: turn,
+ * format, whose they are (tag, id, details), two bytes for each of the 16
+ * channels, a CRC. */
+enum { FS_PLACE = 0xC0, FS_OWNER = 5, FS_SIZE = 2 + FS_OWNER + 32 + 2 };
+
+static const uint16_t FAILSAFE[2][16] = {
+	{1, 0, 2047, 1024, 2046, 300, 1700, 2047, 0, 2047, 10, 20, 30, 40, 50, 60},
+	{2047, 1500, 0, 2047, 100, 200, 400, 800, 7, 6, 5, 4, 3, 2, 1, 0}};
+
+static void set_failsafe(const uint16_t *s, int first_after)
+{
+	memcpy(tx.failsafe, s, sizeof tx.failsafe);
+	tx.has_failsafe = 1;
+	tx.in_burst = 0;
+	tx.until_burst = first_after;
+}
+
+static int is_stored(const uint8_t *eeprom, int place, uint8_t turn, const uint16_t *s)
+{
+	const uint8_t *p = eeprom + FS_PLACE + place * FS_SIZE, *b = eeprom + PLACE + 2;
+	int ok = p[0] == turn && p[1] == 0xF5 && p[2] == b[0] && p[3] == b[1] && p[4] == b[2]
+		&& p[5] == b[DETAILS] && p[6] == b[DETAILS + 1]
+		&& crc(p, FS_SIZE - 2) == (p[FS_SIZE - 2] << 8 | p[FS_SIZE - 1]);
+	for (int i = 0; i < 16; i++) {
+		int raw = i < 8 || sixteen ? s[i] : 0;
+		ok = ok && (p[7 + 2 * i] << 8 | p[8 + 2 * i]) == (raw == 0 ? 0 : raw == 2047 ? 1 : raw + 1226);
+	}
+	return ok;
+}
+
+/* The pulses since reset_pulses: what is set, and nothing on the channels that
+ * are off, or have nothing to hold. */
+static int as_set(const uint16_t *s, int something_to_hold)
+{
+	uint16_t want[8];
+	unsigned channels = 0;
+	for (int i = 0; i < 8; i++) {
+		want[i] = s[i] == 2047 ? tx.raw[i] : (uint16_t)(s[i] + 1226);
+		if (s[i] && (s[i] != 2047 || something_to_hold)) channels |= 1U << i;
+	}
+	return as_sent(want, channels);
+}
+
+static int lost(void)               /* the transmitter goes; a second later */
+{
+	transmit(TX_OFF);
+	run(MS(1060));
+	reset_pulses();
+	run(MS(1000));
+	return !led.on;
+}
+
+static void found(void)
+{
+	transmit(TX_SEND);
+	for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
+}
+
+static void check_failsafe(const uint8_t *bound)
+{
+	uint8_t image[1024], after[1024];
+
+	memcpy(image, bound, sizeof image);
+	power_up("failsafe: set in the transmitter", image, 0, 0x80);
+	set_values(first);
+	set_failsafe(FAILSAFE[0], 100);
+	found();
+	run(MS(100));
+	reset_pulses();
+	reset_counts();
+	run(MS(2500));
+	check(as_sent(tx.raw, 0xFF), "the settings themselves are not put out");
+	check(tx.lost == 0 && tx.bad_replies == 0 && tx.replies + 1 >= tx.sent && cc.cut == 0
+	      && tx.latest - tx.earliest < US(80),
+	      "while they are stored: %u packets, %u lost, %u replies, sent %.2f to %.2f ms after the packet",
+	      tx.sent, tx.lost, tx.replies, ms(tx.earliest), ms(tx.latest));
+	read_eeprom(after);
+	check(is_stored(after, 0, 1, FAILSAFE[0]) && !memcmp(after, image, FS_PLACE)
+	      && is_erased(after, FS_PLACE + FS_SIZE, 1024),
+	      "EEPROM: the settings in one record, and nothing else has changed");
+	avr_cycle_count_t t = avr->cycle;
+	transmit(TX_OFF);
+	while (!as_set(FAILSAFE[0], 1) && avr->cycle < t + MS(2000)) { reset_pulses(); run(MS(45)); }
+	check(avr->cycle - t > MS(950) && avr->cycle - t < MS(1130),
+	      "transmitter off: put out after %.0f ms", ms(avr->cycle - t));
+	reset_pulses();
+	run(MS(20000));
+	check(as_set(FAILSAFE[0], 1) && wd.resets == 0 && !led.on, "... and still after 20 s; LED off");
+	memcpy(image, after, sizeof image);
+
+	/* In use at once, but not written so soon again. */
+	set_failsafe(FAILSAFE[1], 50);
+	found();
+	run(MS(2500));
+	reset_pulses();
+	run(MS(500));
+	check(as_sent(tx.raw, 0xFF), "transmitter back, with other settings: its values");
+	check(lost() && as_set(FAILSAFE[1], 1), "off again: the other settings");
+	read_eeprom(after);
+	check(!memcmp(after, image, sizeof after), "... which are not stored yet");
+
+	power_up("failsafe: stored, switched on without a transmitter", image, 0, 0x80);
+	run(MS(4000));
+	check(pulses() == 0, "no pulses");
+	set_values(first);
+	found();
+	run(MS(300));
+	check(lost() && as_set(FAILSAFE[0], 1), "heard for a moment, without a word about it: put out as stored");
+	read_eeprom(after);
+	check(!memcmp(after, image, sizeof after), "... nothing was written");
+
+	power_up("failsafe: stored, the main loop hangs, the transmitter has gone", image, 0, 0x80);
+	set_values(first);
+	found();
+	run(MS(500));
+	transmit(TX_OFF);
+	uint32_t at = hang(0);
+	while (!wd.resets && avr->cycle < MS(6000)) run(MS(1));
+	heal(at);
+	reset_pulses();
+	run(MS(950));
+	check(wd.resets == 1 && pulses() == 0, "restarted by the watchdog: no pulses at first");
+	run(MS(200));
+	reset_pulses();
+	run(MS(5000));
+	check(wd.resets == 1 && as_set(FAILSAFE[0], 0), "... then the settings, and none where there is nothing to hold");
+
+	power_up("failsafe: stored, the main loop hangs, the radio chip is dead then", image, 0, 0x80);
+	set_values(first);
+	found();
+	run(MS(500));
+	at = hang(0);
+	while (!wd.resets && avr->cycle < MS(6000)) run(MS(1));
+	cc.part = 0;
+	heal(at);
+	run(MS(500));
+	reset_pulses();
+	run(MS(3000));
+	check(wd.resets == 1 && as_set(FAILSAFE[0], 0), "restarted by the watchdog: the settings");
+
+	power_up("failsafe: stored, brown-out, the transmitter has gone", image, 0, 0x80);
+	set_values(first);
+	found();
+	run(MS(500));
+	transmit(TX_OFF);
+	avr_reset(avr);
+	after_reset();
+	avr->data[0x54] = 4;
+	reset_pulses();
+	run(MS(3000));
+	check(pulses() == 0, "no pulses, as after switching on");
+
+	power_up("failsafe: stored, the radio chip dies", image, 0, 0x80);
+	set_values(first);
+	found();
+	run(MS(500));
+	cc.part = 0;
+	transmit(TX_OFF);
+	run(MS(14000));
+	reset_pulses();
+	led.changes = 0;
+	run(MS(3000));
+	check(led.changes > 40 && as_set(FAILSAFE[0], 1) && wd.resets == 0,
+	      "ten flashes a second, and the settings go on being put out");
+
+	power_up("failsafe: stored, bound anew", image, 1, 0x80);
+	run(MS(200));
+	transmit(TX_BIND);
+	for (int i = 0; i < 12000 && led.changes < 2; i++) run(MS(1));
+	read_eeprom(after);
+	int zeros = 1;
+	for (int i = 2; i < FS_SIZE - 2; i++) zeros = zeros && !after[FS_PLACE + FS_SIZE + i];
+	check(!led.on && zeros && after[FS_PLACE + FS_SIZE] == 2, "the settings are cleared");
+	memcpy(image, after, sizeof image);
+	power_up("... then flown", image, 0, 0x80);
+	set_values(first);
+	found();
+	run(MS(500));
+	check(lost() && pulses() == 0, "transmitter lost: no pulses");
+}
+
 static void check_worn(uint8_t *erased)
 {
 	uint8_t after[1024];
@@ -1182,6 +1382,7 @@ int main(int argc, char **argv)
 	      ms(unserved));
 
 	if (kind != D8) check_upper(bound);
+	if (kind != D8 && !old) check_failsafe(bound);
 	if (!old) check_old_format(bound);
 	if (!binder && !sixteen) check_worn(erased);
 	check_restart("watchdog: the radio driver hangs", bound, 1, 0);

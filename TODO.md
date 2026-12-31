@@ -1300,7 +1300,13 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       loop is idle for 7 of 9 ms, but is away for up to 1.6 ms at a time, so send by
       interrupt. Its handler delays a servo edge by as long as it runs, a few us: keep it
       short. The line is inverted, which the USART cannot do.
-- [ ] D16: S.Port data in both directions; storing the transmitter's failsafe values.
+- [ ] D16: S.Port data in both directions.
+- [x] D16: the failsafe as set in the transmitter, kept in the EEPROM (Rationale §6.12).
+- [ ] The same on the board: each setting, with the transmitter switched off afterwards; custom values
+      other than the middle; what the X-Lite sends when it goes back to "not set"; `CH1-8`.
+- [ ] D16 FCC, version 1: the reply leaves 1.34 to 1.41 ms after the packet, and after 1.45 ms the
+      simulated transmitter no longer hears all of it. The time is that of the program, not of a timer:
+      make `Prepare_Reply` faster, or prepare most of the frame before the packet comes.
 - [ ] LR12, FrSky's long-range mode for 12 channels: `FrSky.LR12`, a child package beside D8 and
       D16, and one more find of `FrSky.Auto`. It was made for the L9R receiver, which has no
       telemetry. The CC2500 can do it: DIY-Multiprotocol lists it as FrSkyL for that chip, with

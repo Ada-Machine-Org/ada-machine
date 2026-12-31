@@ -2,7 +2,8 @@
 with Ada.Text_IO; use Ada.Text_IO;
 with FrSky.D8.Protocol, FrSky.D16.Protocol, FrSky.Auto.Protocol;
 with FrSky.Generic_Protocol;
-with Binding_Store;
+with Binding_Store, Failsafe_Store;
+with FrSky.Failsafe;
 with Machine; use Machine;
 with Machine.Blocking.Record_Rules, Machine.Blocking.Record_Store;
 with Mock_NVM;
@@ -618,6 +619,206 @@ is
              EEPROM.Mistakes = 0, EEPROM.Mistakes'Image);
    end Check_Bindings;
 
+   --  The settings for the failsafe, as the firmware uses the store: Step
+   --  with every packet, Clear for a new binding.
+   procedure Check_Failsafe is
+      package Protocol renames FrSky.Auto.Protocol;
+      package Failsafe renames FrSky.Failsafe;
+      use type Failsafe.Setting_Banks;
+
+      procedure Nothing is null;
+      package Bindings is new Binding_Store
+        (FrSky.Auto.Protocol, EEPROM.Memory, Nothing);
+      package Store is new Failsafe_Store
+        (FrSky.Auto.Protocol, EEPROM.Memory, Nothing);
+      None : constant Failsafe.Setting_Banks := (others => Failsafe.All_Off);
+
+      --  A set of its own for each number, with every kind of setting.
+      function Sample (N : Natural) return Failsafe.Setting_Banks is
+         R : Natural := N;
+      begin
+         return S : Failsafe.Setting_Banks do
+            for B in Bank loop
+               for C in Channel loop
+                  R := (R mod 7_875 * 421 + 1_663) mod 7_875;
+                  S (B) (C) :=
+                    (case R mod 5 is
+                        when 0 => Failsafe.No_Pulses,
+                        when 1 => Failsafe.Hold_Last,
+                        when others =>
+                          FrSky.Shortest + FrSky.Pulse (R / 5 mod 2_101));
+               end loop;
+            end loop;
+         end return;
+      end Sample;
+
+      procedure Check (What : String; Ok : Boolean; Got : String := "") is
+      begin
+         Store_Checks.Check ("failsafe: " & What, Ok, Got);
+      end Check;
+
+      Mine, Other  : Protocol.Full_Binding;
+      Got          : Failsafe.Setting_Banks;
+      Valid        : Boolean;
+      Ok, One      : Boolean := True;
+      Old, Written : Natural := 0;
+      Before       : EEPROM.Contents;
+
+      function Load_Is (B : Protocol.Full_Binding;
+                        S : Failsafe.Setting_Banks) return Boolean is
+      begin
+         Store.Load (B, Got);
+         return Got = S;
+      end Load_Is;
+
+      --  The steps for one save, with the memory getting ready in between.
+      Whole : constant := 400;
+      procedure Step (Times : Natural) is
+      begin
+         for N in 1 .. Times loop
+            Written := EEPROM.Writes;
+            Store.Step;
+            One := One and then EEPROM.Writes <= Written + 1;
+         end loop;
+      end Step;
+   begin
+      EEPROM.Cells := Old_Format (Family_D16);
+      EEPROM.Power_Up;
+      EEPROM.Mistakes := 0;
+      Bindings.Load (Mine, Valid);
+      Bindings.Save (Mine, Valid);
+      Before := EEPROM.Cells;
+      Check ("none stored: all off", Load_Is (Mine, None));
+      EEPROM.Writes := 0;
+      Store.Clear;
+      Check ("none stored: nothing to clear", EEPROM.Writes = 0);
+
+      Store.Keep (Mine, Sample (1));
+      Check ("Keep writes nothing", EEPROM.Writes = 0);
+      Step (Whole);
+      Check ("stored in steps of one byte at most",
+             One and then EEPROM.Writes in 38 .. 42
+             and then Load_Is (Mine, Sample (1)), EEPROM.Writes'Image);
+      Check ("... between 16#C0# and 16#111#, the binding left alone",
+             EEPROM.Cells (0 .. 16#BF#) = Before (0 .. 16#BF#)
+             and then EEPROM.Cells (16#112# .. 1_023)
+                      = Before (16#112# .. 1_023));
+
+      --  A change with every packet.
+      EEPROM.Writes := 0;
+      for N in 2 .. 3 * Store.Pause loop
+         Store.Keep (Mine, Sample (N));
+         Step (1);
+      end loop;
+      Check ("changed with every packet for three pauses: three saves",
+             EEPROM.Writes in 80 .. 3 * 42, EEPROM.Writes'Image);
+      Old := 3 * Store.Pause;
+      Step (Store.Pause + Whole);
+      Check ("... and the last change is stored in the end",
+             Load_Is (Mine, Sample (Old)));
+      Step (Store.Pause);
+      EEPROM.Writes := 0;
+      Store.Keep (Mine, Sample (Old));
+      Step (Whole);
+      Check ("the same again: nothing is written", EEPROM.Writes = 0);
+
+      --  Whose they are.
+      Other := Mine;
+      Other.Common.Id.A := Mine.Common.Id.A + 1;
+      Ok := Load_Is (Other, None);
+      Other := Mine;
+      Other.Common.Id.B := Mine.Common.Id.B + 1;
+      Ok := Ok and then Load_Is (Other, None);
+      Other := Mine;
+      Other.Details.As_D16.Number := FrSky.D16.Receiver_Number'Last;
+      Ok := Ok and then Load_Is (Other, None);
+      Other := Mine;
+      Other.Details := (Speaks => Family_D8, others => <>);
+      Ok := Ok and then Load_Is (Other, None);
+      Other := Mine;
+      Other.Common.Offset := 9;
+      Check ("not for another transmitter, receiver number or protocol",
+             Ok and then Load_Is (Mine, Sample (Old))
+             and then Load_Is (Other, Sample (Old)));
+
+      --  The supply fails while a changed set is written.
+      Step (Store.Pause + Whole);
+      Before := EEPROM.Cells;
+      Ok := True;
+      One := False;
+      for Left in 0 .. 45 loop
+         EEPROM.Cells := Before;
+         EEPROM.Power_Up;
+         EEPROM.Fail_After (Left, Torn => 16#03#);
+         Store.Keep (Mine, Sample (77));
+         Step (Store.Pause + Whole);
+         EEPROM.Power_Up;
+         Ok := Ok and then (Load_Is (Mine, Sample (Old))
+                            or else Load_Is (Mine, Sample (77)));
+         One := One or else Load_Is (Mine, Sample (Old));
+      end loop;
+      Check ("power lost during any write: the old set or the new one",
+             Ok and then One and then Load_Is (Mine, Sample (77)));
+
+      Store.Keep (Mine, Sample (78));
+      Step (30);                               --  not at its end yet
+      Store.Clear;
+      Check ("bound anew: cleared, also what was being written",
+             Load_Is (Mine, None));
+      Step (2 * Store.Pause);
+      Check ("... and it does not come back", Load_Is (Mine, None));
+      EEPROM.Worn (16#C0# .. 16#111#) := (others => True);
+      Store.Keep (Mine, Sample (79));
+      Step (2 * Store.Pause);
+      EEPROM.Worn := (others => False);
+      Check ("a worn memory: no settings, and no endless trying",
+             Load_Is (Mine, None));
+      Check ("the EEPROM is never touched while it is busy",
+             EEPROM.Mistakes = 0, EEPROM.Mistakes'Image);
+
+      --  A record as another program could have made it, with this value for
+      --  every channel and a right checksum.
+      declare
+         use Machine.Blocking.Record_Rules;
+
+         procedure Make_Record (High, Low : Byte) is
+            Sum : Checksum := Machine.Blocking.Record_Rules.Start;
+            E   : constant Details_Image :=
+              FrSky.Auto.To_Image (Mine.Details);
+         begin
+            EEPROM.Cells (16#C0# .. 16#C6#) :=
+              (1, 16#F5#, To_Tag (Family_D16), Byte (Mine.Common.Id.A),
+               Byte (Mine.Common.Id.B), E (1), E (2));
+            for N in EEPROM_Address range 0 .. 15 loop
+               EEPROM.Cells (16#C7# + 2 * N) := High;
+               EEPROM.Cells (16#C8# + 2 * N) := Low;
+            end loop;
+            for A in EEPROM_Address range 16#C0# .. 16#E6# loop
+               Sum := Update (Sum, EEPROM.Cells (A));
+            end loop;
+            EEPROM.Cells (16#E7#) := Byte (Sum / 256);
+            EEPROM.Cells (16#E8#) := Byte (Sum mod 256);
+         end Make_Record;
+
+         Longest : constant Natural := Natural (FrSky.Longest);
+         All_Of  : Failsafe.Setting_Banks;
+      begin
+         EEPROM.Cells := (others => 16#FF#);
+         Ok := True;
+         for V in Natural range 0 .. 65_535 loop
+            Make_Record (Byte (V / 256), Byte (V mod 256));
+            Store.Load (Mine, All_Of);
+            Ok := Ok and then
+              (if V = 1 or else V in 1_200 .. Longest
+               then (for all B in Bank =>
+                       (for all C in Channel =>
+                          Natural (All_Of (B) (C)) = V))
+               else All_Of = None);
+         end loop;
+         Check ("a value that is no setting: none of them is used", Ok);
+      end;
+   end Check_Failsafe;
+
    --  What one firmware has stored, another one loads.
    generic
       Name : String;
@@ -698,6 +899,7 @@ is
       Auto_D16;
       D8_Only;
       D16_Only;
+      Check_Failsafe;
       D8_To_Auto;
       D16_To_Auto;
       Auto_To_D16;
