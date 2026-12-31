@@ -52,7 +52,7 @@ is
    Bind       : Binding;
    Extra      : Protocol.Details;
    Bind_To    : Protocol.Bind_Signal := Protocol.Bind_Signal'First;
-   Values     : Channel_Banks := (others => Centred);
+   Values     : Channel_Banks := (others => No_Channels);
    Strength   : RSSI_dBm := RSSI_dBm'First;
    Partner    : Protocol.Link;         --  what the transmitter said last
    Ana1, Ana2 : Analogue_Value := 0;
@@ -66,16 +66,12 @@ is
                                        --  or since when we are in this phase
    Last_Good : Ticks := 0;             --  end of the last good packet
 
-   --  For each bank: values came, and lately; and when.
+   --  For each bank: values came, and lately; and when. This is by bank, not
+   --  by channel: a transmitter may leave out a value for a while in favour
+   --  of others (FrSky.D16). The last one stays then.
    Flowing     : Bank_Set := (others => False);
    Last_Values : array (Bank) of Ticks := (others => 0);
 
-   --  Packets with nothing but values of the upper bank, lately; and when the
-   --  last one came.
-   Enough_Whole : constant := 2;
-   subtype Whole_Count is Natural range 0 .. Enough_Whole;
-   Whole       : Whole_Count := 0;
-   Last_Whole  : Ticks := 0;
    Missed      : Boolean := True;      --  the last slot's packet
    Untold      : Boolean := False;     --  New_Channels, held back by Poll
 
@@ -221,12 +217,6 @@ is
             Last_Values (B) := At_Time;
          end if;
       end loop;
-      if Fresh (Upper) and then not Fresh (Lower) then
-         Last_Whole := At_Time;
-         if Whole < Enough_Whole then
-            Whole := Whole + 1;
-         end if;
-      end if;
       if Fresh (Outputs (Extra)) then
          What := New_Channels;
       end if;
@@ -334,7 +324,7 @@ is
       Bind := B.Common;
       Extra := B.Details;
       Flowing := (others => False);
-      Whole := 0;
+      Values := (others => No_Channels);
       Untold := False;
       Set_Up;
       Search (0);
@@ -344,7 +334,7 @@ is
    begin
       Bind := (others => <>);
       Flowing := (others => False);
-      Whole := 0;
+      Values := (others => No_Channels);
       Untold := False;
       Bind_To := Protocol.Bind_Signal'First;
       Prepare (Bind_Address, Modem_To_Bind (Bind_To));
@@ -464,14 +454,12 @@ is
       for B in Bank loop
          if Flowing (B) and then T - Last_Values (B) >= Hold then
             Flowing (B) := False;
+            Values (B) := No_Channels;
             if B = Outputs (Extra) then
                What := Signal_Lost;
             end if;
          end if;
       end loop;
-      if Whole > 0 and then T - Last_Whole >= Hold then
-         Whole := 0;
-      end if;
    end Poll;
 
    function Current_Channels return Channels is (Values (Outputs (Extra)));
@@ -480,7 +468,9 @@ is
        Sixteen     => Hears_Sixteen,
        Frame_Lost  => Missed,
        In_Failsafe => not (Flowing (Lower) or else Flowing (Upper))));
-   function Hears_Sixteen return Boolean is (Whole = Enough_Whole);
+   --  One value is enough: the packet's checksum was right, and a channel that
+   --  does not exist is marked as such.
+   function Hears_Sixteen return Boolean is (Flowing (Upper));
    function Current_Binding return Protocol.Full_Binding is
      ((Common => Bind, Details => Extra));
    function Is_Locked return Boolean is

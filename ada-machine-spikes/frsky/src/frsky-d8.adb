@@ -61,7 +61,7 @@ is
    is
       Raw : constant Raw_Channels := Raw_Values (P);
    begin
-      Values := Centred;
+      Values := No_Channels;
       Valid  := (for all V of Raw => V in Servo_Pulse);
       if Valid then
          for C in Channel loop

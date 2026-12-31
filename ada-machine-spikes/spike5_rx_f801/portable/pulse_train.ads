@@ -27,7 +27,11 @@ is
                              Channel'Pos (Channel'First) + 1)
         >= Ticks'Pos (Frame),
       "the longest pulses of all channels do not fit into a frame");
+   pragma Compile_Time_Error
+     (Ticks'Pos (Longest) < 8, "there is no time left for a skipped channel");
 
+   --  A channel with the width 0 gets no pulse. Its turn is a short time in
+   --  which nothing happens, so that there are always as many calls of Step.
    subtype Width is Ticks range 0 .. Longest;
    type Widths is array (Channel) of Width;
 

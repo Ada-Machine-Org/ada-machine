@@ -52,7 +52,7 @@ is
    procedure Poll (What : out Event);
 
    --  For the servo outputs: the bank that the transmitter's model has set
-   --  for this receiver.
+   --  for this receiver. A channel without a value gets no pulse.
    function Current_Channels return Channels;
    --  Everything, for a serial output. Not an event: ask when a frame is due.
    function Current_Reception return Reception;

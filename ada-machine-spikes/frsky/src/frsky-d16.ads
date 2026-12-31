@@ -203,16 +203,18 @@ is
    --  failsafe packet some are not for now, so all are left out.
    --  This receiver does not store failsafe values.
    --
-   --  A transmitter that sends 16 channels sends the two banks in turn, one
-   --  in each packet. For 9 to 15 channels, OpenTX mixes them: the first
-   --  places of every second packet are of the upper bank, the others of the
-   --  lower one. So each value is looked at by itself.
+   --  Each of the eight places says by itself which bank its value is of, and
+   --  a packet can have both. Seen from an X-Lite (LBT, version 1): a place
+   --  alternates between the banks, but a lower value that has changed goes
+   --  first. While a stick moves, the upper channel in its place has to wait:
+   --  up to 0.25 s were seen. The open transmitters send whole packets of each
+   --  bank in turn, and for 9 to 15 channels a mixture.
    --
-   --  One that sends 8 should send the lower bank only: the open
-   --  transmitters do, and OpenTX hands no other values to FrSky's own radio
-   --  module. But values of an X-Lite set to 8 channels were taken for upper
-   --  ones, at least one a second. Whether it sends whole packets of them is
-   --  not known.
+   --  0 means that there is no such channel. The X-Lite sends it in all upper
+   --  places when it is set to 8 channels. It is not a very short pulse: the
+   --  open transmitters limit a value to 1 .. 2046, and 0 has a meaning of its
+   --  own in failsafe packets too ("no pulses"). None of them sends 0 in the
+   --  lower bank of another packet; it is taken in the same way there.
    procedure Take_Channels (P      : Packet;
                             D      : Details;
                             Values : in out Channel_Banks;

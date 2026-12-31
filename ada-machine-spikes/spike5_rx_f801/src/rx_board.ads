@@ -76,7 +76,7 @@ is
    procedure Measure_Supply;
 
    --  Output these values, one pulse per channel every 20 ms, until told
-   --  otherwise; and: no pulses.
+   --  otherwise, but none for a channel without a value; and: no pulses.
    procedure Drive_Servos (Values : FrSky.Channels);
    procedure Stop_Servos;
 

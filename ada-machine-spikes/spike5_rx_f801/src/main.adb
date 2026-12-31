@@ -3,9 +3,9 @@
 --
 --  Power up with channel 8 shorted to GND to bind: the LED is on until the
 --  binding is stored. Then it tells every four seconds what was found: one
---  flash for D8, two for D16, three for D16 with 16 channels; the last only
---  when the transmitter has left its bind mode, as binding does not tell.
---  Remove the jumper and power up again.
+--  flash for D8, two for D16, three for D16 with more than 8 channels. The
+--  third comes only when the transmitter has left its bind mode, as binding
+--  does not tell. Remove the jumper and power up again.
 --
 --  In operation the LED is on while the transmitter is heard. When it has
 --  been silent for a second the servo pulses stop (failsafe); motor

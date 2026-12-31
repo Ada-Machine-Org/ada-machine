@@ -48,7 +48,8 @@ is
    pragma Compile_Time_Error
      (Timer1.Ticks_Per_Ms mod 500 /= 0,
       "a servo pulse cannot be computed exactly at this F_CPU");
-   function To_Ticks (P : FrSky.Servo_Pulse) return Unsigned_16 is
+   --  0, no pulse, for a channel without a value.
+   function To_Ticks (P : FrSky.Channel_Value) return Unsigned_16 is
      (Unsigned_16 (P) * Ticks_Per_3_Pulse / 3)
      with Post => To_Ticks'Result <= Longest_Ticks;
 

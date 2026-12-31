@@ -121,10 +121,10 @@ is
 
    function Raw_Values (P : Packet) return Raw_Channels;
 
-   --  Valid is False if a value lies outside Servo_Pulse; Values is then
-   --  Centred and must not be used. A packet is taken whole or not at all.
+   --  Valid is False if a value lies outside Servo_Pulse; there are no Values
+   --  then. A packet is taken whole or not at all.
    procedure Decode (P : Packet; Values : out Channels; Valid : out Boolean)
-     with Post => (if not Valid then Values = Centred);
+     with Post => (if not Valid then Values = No_Channels);
 
    procedure Take_Channels (P      : Packet;
                             D      : Details;

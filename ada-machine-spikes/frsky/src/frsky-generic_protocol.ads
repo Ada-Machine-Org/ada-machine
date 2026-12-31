@@ -68,7 +68,8 @@ generic
    with function Step (L : Link) return Hop_Index;
                                        --  in the hop table, per slot
 
-   --  Fresh says for which channels the packet had values.
+   --  Take the packet's values. Fresh says for which banks it had any. A
+   --  channel that the transmitter says it does not have becomes No_Value.
    with procedure Take_Channels (P      : Packet;
                                  D      : Details;
                                  Values : in out Channel_Banks;

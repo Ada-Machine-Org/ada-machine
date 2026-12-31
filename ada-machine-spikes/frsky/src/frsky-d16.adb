@@ -176,16 +176,21 @@ is
    is
       In_Failsafe : constant Boolean := (P (8) and Failsafe_Values) /= 0;
 
-      --  Value: 12 bits; the highest tells the bank.
+      --  Value: 12 bits; the highest tells the bank. The others are 0 if
+      --  there is no such channel.
       procedure Take (C : Channel; High, Low : Byte)
         with Pre => High < 16;
 
       procedure Take (C : Channel; High, Low : Byte) is
          From : constant Bank := (if High >= 8 then Upper else Lower);
+         Raw  : constant Pulse := Pulse (High mod 8) * 256 + Pulse (Low);
       begin
-         Values (From) (C) :=
-           Zero_Is + Pulse (High mod 8) * 256 + Pulse (Low);
-         Fresh (From) := True;
+         if Raw = 0 then
+            Values (From) (C) := No_Value;
+         else
+            Values (From) (C) := Zero_Is + Raw;
+            Fresh (From) := True;
+         end if;
       end Take;
    begin
       Fresh := (others => False);

@@ -21,6 +21,8 @@ is
    Active  : Channel := Channel'First;
    Used    : Ticks := 0;               --  of the frame, by its pulses so far
 
+   Skip : constant Ticks := Longest / 8;     --  the turn of a skipped channel
+
    procedure Set (W : Widths) is
       In_Use : constant Boolean := Newest;
    begin
@@ -37,6 +39,7 @@ is
    procedure Step (Wait : out Ticks) is
       Go     : constant Boolean := Running;
       Latest : constant Boolean := Newest;
+      First  : Width;
    begin
       if not In_Gap then
          Drive (Active, High => False);
@@ -46,10 +49,11 @@ is
             return;
          end if;
          Active := Active + 1;
-         Drive (Active, High => True);
+         Drive (Active, High => Current (Active) > 0);
       elsif Go then
          Active := Channel'First;
-         Drive (Active, High => True);
+         First := Wanted (Latest) (Active);
+         Drive (Active, High => First > 0);
          --  Only now: the time for copying would be missing from the pulse.
          Current := Wanted (Latest);
          In_Gap := False;
@@ -58,7 +62,7 @@ is
          Wait := Frame;
          return;
       end if;
-      Wait := Current (Active);
+      Wait := (if Current (Active) > 0 then Current (Active) else Skip);
       Used := Used + Wait;
    end Step;
 end Pulse_Train;

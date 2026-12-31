@@ -254,6 +254,7 @@ is
       High   : array (Channel) of Boolean := (others => False);
       Length : array (Channel) of Tick := (others => 0);
       Total, W : Tick := 0;
+      Shortest : Tick := Tick'Last;
       Overlap  : Boolean := False;
 
       procedure Drive (C : Channel; High : Boolean) is
@@ -309,6 +310,28 @@ is
       One_Frame (2);
       Check ("pulses: ... but is the last one",
              Length = (0, 0, 0) and then High = (False, False, False));
+
+      --  A channel without a pulse must not become a wait of nothing: the
+      --  timer would match only after a whole turn.
+      Train.Set ((0, 2_000, 0));
+      Total := 0;
+      Length := (others => 0);
+      for S in 1 .. 4 loop
+         Train.Step (W);
+         Shortest := Tick'Min (Shortest, W);
+         Total := Total + W;
+         for C in Channel loop
+            Length (C) := Length (C) + (if High (C) then W else 0);
+         end loop;
+      end loop;
+      Check ("pulses: none for a channel with the width 0, the others as ever",
+             Length = (0, 2_000, 0) and then Total = 40_000);
+      Check ("pulses: ... and Step is always given time", Shortest >= 100,
+             Shortest'Image);
+      Train.Set ((0, 0, 0));
+      One_Frame (4);
+      Check ("pulses: ... even for all channels",
+             Length = (0, 0, 0) and then Total = 40_000);
    end Check_Pulses;
 
    procedure Check_Vital_Signs is

@@ -43,7 +43,11 @@ is
    Number  : Byte := 0;
    No_Telemetry, Upper : Boolean := False;
    Uppers  : Upper_Count := 0;             --  in every second packet
-   To_Mark : Natural := 0;
+   Way     : Scheme := By_Packet;
+   type Bank_Of_Places is array (Place) of Boolean;
+   Was_Upper : Bank_Of_Places := (others => False);   --  in the last packet
+   Moving    : Bank_Of_Places := (others => False);
+   Told      : array (Place) of Natural := (others => 0);   --  lower values
    Raw     : Values := (others => 1_024);
    Flag    : Byte := 0;
    Audible_From : Integer := -128;
@@ -177,15 +181,29 @@ is
       Mark   : constant Byte_Array (1 .. 4) :=
         (16#55#, 16#AA#, 16#5A#, 16#A5#);
 
-      function Value (C : Positive) return Unsigned_32 is
-         First : constant Natural :=
-           (if (Second_Half and then C <= Uppers)
-              or else (To_Mark > 0 and then C = 3)
-            then 8 else 0);
+      type Place_Values is array (Place) of Unsigned_32;
+      V : Place_Values;
+
+      procedure Choose (C : Place) is
+         Is_Upper : constant Boolean :=
+           (case Way is
+               when By_Packet => Second_Half and then C <= Uppers,
+               when By_Place  =>
+                 Raw (C) = Told (C) and then not Was_Upper (C));
       begin
-         return Unsigned_32
-           (Raw (First + C) + (if First = 8 then 2_048 else 0));
-      end Value;
+         if not Is_Upper then
+            V (C) := Unsigned_32 (Raw (C));
+            Told (C) := Raw (C);
+         elsif C <= Uppers then
+            V (C) := 2_048 + Unsigned_32 (Raw (8 + C));
+         else
+            V (C) := 2_048;                    --  there is no such channel
+         end if;
+         Was_Upper (C) := Is_Upper;
+         if Moving (C) then
+            Raw (C) := (if Raw (C) mod 2 = 0 then Raw (C) + 1 else Raw (C) - 1);
+         end if;
+      end Choose;
       Pair : Unsigned_32;
    begin
       P (1) := Byte (Length);
@@ -229,15 +247,17 @@ is
          P (6) := Byte (Skip / 4);
          P (7) := Number;
          P (8) := Flag;
+         for C in Place loop
+            Choose (C);
+         end loop;
          for I in 0 .. 3 loop
-            Pair := Value (2 * I + 1) or Shift_Left (Value (2 * I + 2), 12);
+            Pair := V (2 * I + 1) or Shift_Left (V (2 * I + 2), 12);
             P (10 + 3 * I) := Byte (Pair and 16#FF#);
             P (11 + 3 * I) := Byte (Shift_Right (Pair, 8) and 16#FF#);
             P (12 + 3 * I) := Byte (Shift_Right (Pair, 16));
          end loop;
          P (22) := Expected * 16 + Own;
          Second_Half := not Second_Half;
-         To_Mark := Natural'Max (0, To_Mark - 1);
       end if;
       Sum := Check (P (4 .. Last - 2));
       P (Last - 1) := Byte (Shift_Right (Sum, 8));
@@ -542,10 +562,20 @@ is
       Uppers := Count;
    end Set_Upper;
 
-   procedure Mark_One (Packets : Natural) is
+   procedure Set_Scheme (To : Scheme) is
    begin
-      To_Mark := Packets;
-   end Mark_One;
+      Way := To;
+      --  Out of step with each other.
+      Was_Upper := (1 | 2 | 4 => True, others => False);
+      for C in Place loop
+         Told (C) := Raw (C);
+      end loop;
+   end Set_Scheme;
+
+   procedure Move_Stick (C : Place; On : Boolean) is
+   begin
+      Moving (C) := On;
+   end Move_Stick;
 
    procedure Set_Values (V : Values) is
    begin

@@ -38,19 +38,27 @@ is
    --  The transmitter
    type Variant is (LBT_1, LBT_2, FCC_1, FCC_2);
    type Mode is (Off, Binding, Sending);
-   type Values is array (1 .. 16) of Natural;         --  0 .. 2047, raw
+   type Values is array (1 .. 16) of Natural;         --  1 .. 2046, raw
    procedure Set_Variant (V : Variant);
    procedure Transmit (What : Mode);
    procedure Set_Id (A, B : Byte);
    procedure Set_Receiver_Number (To : Byte);
    procedure Set_Bind_Flags (Telemetry_Off, Upper_Bank : Boolean);
    procedure Set_Sixteen (On : Boolean);              --  or eight channels
-   --  Between the two, 9 to 15: only the first values of every second packet
-   --  are of the upper bank.
+   --  Between the two, 9 to 15.
    subtype Upper_Count is Natural range 0 .. 8;
    procedure Set_Upper (Count : Upper_Count);
-   --  In the next packets, the third value alone is marked as an upper one.
-   procedure Mark_One (Packets : Natural);
+   --  By_Packet, as the open transmitters do it: every second packet has the
+   --  upper values there are, in its first places, and lower ones in the rest.
+   --  By_Place, as an X-Lite was seen to do it: each place alternates between
+   --  the banks by itself, but a lower value that has changed goes first; and
+   --  an upper channel that there is not is sent as 0.
+   type Scheme is (By_Packet, By_Place);
+   procedure Set_Scheme (To : Scheme);                --  after Set_Values
+   --  From now on the lower value in this place changes with every packet, by
+   --  one up and down.
+   subtype Place is Positive range 1 .. 8;
+   procedure Move_Stick (C : Place; On : Boolean);
    procedure Set_Values (V : Values);
    procedure Set_Flag (To : Byte);                    --  in every packet
    procedure Set_Audible_Offsets (From, To : Integer);

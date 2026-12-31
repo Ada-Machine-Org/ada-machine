@@ -8,8 +8,8 @@
  *
  * PROTOCOL is what the transmitter speaks: d8 (the default), or D16 as lbt1,
  * lbt2, fcc1 or fcc2 (region and version). The firmware has to be built for
- * that, or for both. --sixteen: D16 with 16 channels, a bank of eight in
- * every second packet. --hang-test is for the image that hangs on purpose.
+ * that, or for both. --sixteen: D16 with 16 channels instead of 8; both are
+ * sent as an X-Lite was seen to do it (d16_values). --hang-test is for the image that hangs on purpose.
  * --bind-with: another firmware does the binding, and the one under test
  * works with what that has stored.
  *
@@ -19,6 +19,8 @@
  *             then in operation: what the LED tells
  *   fly       the EEPROM that phase left behind; transmitter off, on, with
  *             other values, off, on
+ *   upper     D16, bound for channels 9 to 16, of which the transmitter has
+ *             some, then none
  *   unbound   erased EEPROM, no jumper
  *   no radio  another chip, or none, answers on the bus: with a binding,
  *             without one, and while binding
@@ -135,7 +137,9 @@ static struct {
 	unsigned sent, lost, replies, bad_replies, telemetry_slots;
 	uint8_t reply[18], echo;
 	uint8_t expected, own;                  /* D16: sequence numbers */
-	int upper;                              /* D16: the last packet's bank */
+	/* D16: for each place, a bit or a value */
+	unsigned uppers, was_upper;             /* upper channels that there are */
+	uint16_t raw_upper[8], told[8];         /* told: the last lower values */
 	unsigned out_of_order, asked_again;
 	int rssi, volts;                        /* D16: as last heard */
 	avr_cycle_count_t earliest, latest;     /* D16: replies, after the packet */
@@ -231,6 +235,29 @@ static int protocol_settings(void)
 	for (size_t i = 0; i < sizeof want / sizeof want[0]; i++)
 		if (cc.reg[want[i][0]] != want[i][1]) return 0;
 	return 1;
+}
+
+/* Each place alternates between the banks by itself, but a lower value that
+ * has changed goes first. 0 stands for a channel that there is not. */
+static void d16_values(uint8_t *p)
+{
+	unsigned v[8];
+	for (int i = 0; i < 8; i++) {
+		unsigned lower = tx.raw[i] - 1226U, bit = 1U << i;
+		if (tx.raw[i] != tx.told[i] || tx.was_upper & bit) {
+			v[i] = lower;
+			tx.told[i] = tx.raw[i];
+			tx.was_upper &= ~bit;
+		} else {
+			v[i] = 0x800 | (tx.uppers & bit ? tx.raw_upper[i] - 1226U : 0);
+			tx.was_upper |= bit;
+		}
+	}
+	for (int i = 0; i < 4; i++) {
+		p[9 + 3 * i] = (uint8_t)v[2 * i];
+		p[10 + 3 * i] = (uint8_t)(v[2 * i] >> 8 | v[2 * i + 1] << 4);
+		p[11 + 3 * i] = (uint8_t)(v[2 * i + 1] >> 4);
+	}
 }
 
 static void d16_reply(void)
@@ -397,17 +424,7 @@ static int d16_packet(uint8_t *p)
 		p[4] = (uint8_t)((SKIP & 3) << 6 | tx_hop());
 		p[5] = SKIP >> 2;
 		p[6] = RX_NUMBER;
-		tx.upper = sixteen && !tx.upper;
-		for (int i = 0; i < 4; i++) {
-			unsigned a = tx.raw[2 * i] - 1226U, b = tx.raw[2 * i + 1] - 1226U;
-			if (tx.upper) {             /* channels 9 to 16: anything else */
-				a = 0x800 | (0x7FF - a);
-				b = 0x800 | (0x7FF - b);
-			}
-			p[9 + 3 * i] = (uint8_t)a;
-			p[10 + 3 * i] = (uint8_t)(a >> 8 | b << 4);
-			p[11 + 3 * i] = (uint8_t)(b >> 4);
-		}
+		d16_values(p);
 		p[21] = (uint8_t)(tx.expected << 4 | tx.own);
 	}
 	uint16_t sum = d16_checksum(p + 3, n - 5);
@@ -486,6 +503,8 @@ static void transmit(int mode)
 	tx.slot = -1;
 	tx.expected = 0;
 	tx.own = 8;
+	tx.was_upper = 0x0B;                   /* out of step with each other */
+	memcpy(tx.told, tx.raw, sizeof tx.told);
 	if (mode != TX_OFF) avr_cycle_timer_register(avr, US(100), slot_start, NULL);
 }
 
@@ -617,6 +636,7 @@ static void power_up(const char *name, uint8_t *eeprom, int jumper, uint8_t part
 	memset(&cc, 0, sizeof cc);
 	cc.part = part;
 	memset(&tx, 0, sizeof tx);
+	tx.uppers = sixteen ? 0xFF : 0;
 	memset(servo, 0, sizeof servo);
 	memset(&led, 0, sizeof led);
 	reset_pulses();
@@ -712,8 +732,25 @@ static const uint16_t first[8] = {1500, 3000, 2250, 1650, 1200, 3300, 2249, 2047
 
 static void set_values(const uint16_t *v)         /* D16's range is smaller */
 {
-	for (int i = 0; i < 8; i++)
-		tx.raw[i] = kind == D8 ? v[i] : v[i] < 1226 ? 1226 : v[i] > 3273 ? 3273 : v[i];
+	for (int i = 0; i < 8; i++) {
+		tx.raw[i] = kind == D8 ? v[i] : v[i] < 1227 ? 1227 : v[i] > 3272 ? 3272 : v[i];
+		tx.raw_upper[i] = (uint16_t)(1227 + 3272 - tx.raw[i]);
+	}
+}
+
+/* The pulses so far, however few: as wide as sent, and none where the bit of
+ * the channel is 0. */
+static int as_sent(const uint16_t *want, unsigned channels)
+{
+	int ok = 1;
+	for (int i = 0; i < 8; i++) {
+		double w = want[i] * 2.0 / 3.0;
+		if (channels >> i & 1)
+			ok = ok && servo[i].count && servo[i].shortest > w - 10 && servo[i].longest < w + 10;
+		else
+			ok = ok && !servo[i].count && !servo[i].high;
+	}
+	return ok;
 }
 
 /* What the receiver has to have stored. */
@@ -849,6 +886,40 @@ static void check_flashes(const char *when, unsigned flashes)
 	      "%s: %.1f flashes every 4.2 s, no pulses", when, led.changes / 4.0);
 }
 
+/* Bound for channels 9 to 16, of which the transmitter has some, then none. */
+static void check_upper(const uint8_t *bound)
+{
+	uint8_t image[1024];
+	const unsigned some = 0xB4;                     /* not the first */
+
+	memcpy(image, bound, sizeof image);
+	image[51] |= 4;                                 /* the bank, in the details */
+	image[53] = (uint8_t)(image[53] + 4);                       /* the checksum */
+	power_up("bound for channels 9 to 16", image, 0, 0x80);
+	set_values(first);
+	tx.uppers = some;
+	transmit(TX_SEND);
+	for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
+	run(MS(1000));
+	double shortest = 1e9, longest = 0;
+	for (int i = 0; i < 8; i++) {
+		if (servo[i].shortest_frame < shortest) shortest = servo[i].shortest_frame;
+		if (servo[i].longest_frame > longest) longest = servo[i].longest_frame;
+	}
+	check(led.on && as_sent(tx.raw_upper, some) && !overlaps,
+	      "four of them are sent: these have pulses, the others none");
+	check(shortest > 19.98 && longest < 20.02, "... every 20 ms (%.3f to %.3f)", shortest, longest);
+	tx.uppers = 0;
+	avr_cycle_count_t t = avr->cycle, last = 0;
+	run(MS(2000));
+	for (int i = 0; i < 8; i++) if (servo[i].fell > last) last = servo[i].fell;
+	check(!led.on && last - t > MS(960) && last - t < MS(1040),
+	      "the transmitter is set to 8 channels: pulses end after %.0f ms", ms(last - t));
+	reset_pulses();
+	run(MS(2000));
+	check(pulses() == 0 && !led.on && tx.replies > 300, "... and stay away; the telemetry goes on");
+}
+
 static int hang_test(uint8_t *bound)
 {
 	power_up("the image that hangs on purpose", bound, 0, 0x80);
@@ -925,11 +996,13 @@ int main(int argc, char **argv)
 	run(MS(500));
 	check(pulses() == 0 && !led.on, "transmitter off: no pulses");
 	set_values(first);
+	reset_pulses();
 	avr_cycle_count_t t = avr->cycle;
 	transmit(TX_SEND);
 	for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
 	check(led.on, "transmitter on: found after %.0f ms", ms(avr->cycle - t));
 	run(MS(100));
+	check(as_sent(tx.raw, 0xFF), "no pulse that was not sent, from the first one on");
 	reset_pulses();
 	reset_counts();
 	run(MS(5000));
@@ -964,6 +1037,7 @@ int main(int argc, char **argv)
 	      "watchdog: served every %.0f ms at the latest, binding included (time-out 250, nominal)",
 	      ms(unserved));
 
+	if (kind != D8) check_upper(bound);
 	check_restart("watchdog: the radio driver hangs", bound, 1, 0);
 	check_restart("watchdog: the main loop hangs", bound, 0, 0);
 	check_restart("watchdog: the pulse interrupt stops", bound, 0, 1 << 1);

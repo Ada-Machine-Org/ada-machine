@@ -90,15 +90,21 @@ is
    Shortest : constant Pulse := 1_200;         --  800 us
    Longest  : constant Pulse := 3_300;         --  2200 us
    subtype Servo_Pulse is Pulse range Shortest .. Longest;
-   type Channels is array (Channel) of Servo_Pulse;
-   Centred : constant Channels := (others => 2_250);           --  1500 us
+
+   --  A channel that the transmitter does not send, or has not sent yet, has
+   --  no value. That is not a short pulse, but none.
+   No_Value : constant Pulse := 0;
+   subtype Channel_Value is Pulse
+     with Static_Predicate => Channel_Value in No_Value | Servo_Pulse;
+   type Channels is array (Channel) of Channel_Value;
+   No_Channels : constant Channels := (others => No_Value);
    type Channel_Banks is array (Bank) of Channels;
 
    --  What a serial output for all channels, such as S-Bus, has to tell.
    type Reception is record
-      Values      : Channel_Banks;       --  the last ones; Centred if never
-      Sixteen     : Boolean;             --  whole packets of the upper bank
-                                         --  arrive as well
+      Values      : Channel_Banks;       --  the last ones
+      Sixteen     : Boolean;             --  channels above 8 have come within
+                                         --  the last second
       Frame_Lost  : Boolean;             --  the last slot's packet
       In_Failsafe : Boolean;             --  no values for a second, or never:
                                          --  do not use Values

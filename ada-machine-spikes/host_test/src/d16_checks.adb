@@ -67,6 +67,7 @@ is
           16#1A#, 16#10#, 16#96#, 16#89#));
       Good  : Boolean := True;
       P     : D16.Packet := Captured;
+      Empty : D16.Packet := Captured;
       L     : D16.Link;
       D     : D16.Details := (Number => 16#15#, others => <>);
       V     : FrSky.Channel_Banks :=
@@ -101,6 +102,27 @@ is
       Check ("... all sticks are in the middle, 1500 us",
              Fresh = (True, False)
              and then (for all C of V (FrSky.Lower) => C = 2_250));
+
+      --  Places 1 to 8: lower 1, upper 1, lower 0, upper 0, the others lower
+      --  and in the middle.
+      Empty (10 .. 15) := (16#01#, 16#10#, 16#80#, 16#00#, 16#00#, 16#80#);
+      D16.Take_Channels (Empty, D, V, Fresh);
+      Check ("the lowest value is a pulse, 0 is none, in either bank",
+             Fresh = (True, True)
+             and then V (FrSky.Lower) (1) = 1_227
+             and then V (FrSky.Upper) (2) = 1_227
+             and then V (FrSky.Lower) (2) = 2_250
+             and then V (FrSky.Lower) (3) = FrSky.No_Value
+             and then V (FrSky.Upper) (4) = FrSky.No_Value
+             and then V (FrSky.Lower) (4) = 2_250);
+      for Pair in 0 .. 3 loop
+         Empty (10 + 3 * Pair .. 12 + 3 * Pair) := (16#00#, 16#08#, 16#80#);
+      end loop;
+      D16.Take_Channels (Empty, D, V, Fresh);
+      Check ("... and a packet of nothing but 0 brings no values",
+             Fresh = (False, False)
+             and then V (FrSky.Upper) = FrSky.No_Channels
+             and then V (FrSky.Lower) (8) = 2_250);
 
       Good := True;
       for R of Replies loop
@@ -256,7 +278,7 @@ is
       function Shown (Raw : Natural) return Natural is (Raw + 1_226);
 
       Moved : constant Link.Values :=
-        (1_024, 0, 2_047, 1, 512, 1_536, 1_023, 1_807,
+        (1_024, 1, 2_046, 2, 512, 1_536, 1_023, 1_807,
          100, 200, 300, 400, 500, 600, 700, 800);
       Other : constant Link.Values :=
         (11, 22, 33, 44, 55, 66, 77, 88,
@@ -296,6 +318,112 @@ is
          begin
             D16_Checks.Check (With_Protocol & Name & What, Ok, Got);
          end Check;
+
+         --  Each channel of a bank is as it was sent, those not mentioned
+         --  have no value.
+         function Has (B : FrSky.Bank; V : Link.Values; Count : Natural)
+           return Boolean is
+           (for all C in FrSky.Channel =>
+              Natural (Receiver.Current_Reception.Values (B) (C))
+                = (if Integer (C) > Count then 0
+                   else Shown (V (Integer (C)
+                                  + (if B in FrSky.Upper then 8 else 0)))));
+
+         --  A transmitter that behaves like an X-Lite; bound for channels 1
+         --  to 8.
+         procedure Check_By_Place is
+            Right : Boolean := True;
+            What  : Receiver.Event;
+            First : Natural := 0;              --  values in the first packet
+         begin
+            Link.Set_Scheme (Link.By_Place);
+            Link.Set_Sixteen (False);
+            Run_For (1_100, Count);
+            Run_For (3_000, Count);
+            Check ("by place, 8 channels: no more are heard",
+                   not Receiver.Hears_Sixteen and then Shows (0)
+                   and then Has (FrSky.Upper, Moved, 0)
+                   and then Count (Receiver.Signal_Lost) = 0);
+
+            --  Just switched on: what has not come yet has no value.
+            Receiver.Start (Receiver.Current_Binding);
+            Start := Link.Time;
+            while Link.Time - Start < 3_000_000 loop
+               Receiver.Poll (What);
+               if Receiver."=" (What, Receiver.New_Channels) then
+                  if First = 0 then
+                     for V of Receiver.Current_Channels loop
+                        First := First
+                          + Boolean'Pos (FrSky."/=" (V, FrSky.No_Value));
+                     end loop;
+                  end if;
+                  for C in FrSky.Channel loop
+                     Right := Right
+                       and then Natural (Receiver.Current_Channels (C))
+                         in 0 | Shown (Moved (Integer (C)));
+                  end loop;
+               end if;
+            end loop;
+            Check ("... after a start, no channel has a value it was not sent",
+                   Right and then First in 1 .. 7 and then Shows (0),
+                   First'Image & " values in the first packet");
+
+            Link.Set_Sixteen (True);
+            Pass (50);
+            Check ("... 16 now: noticed at once, all there",
+                   Receiver.Hears_Sixteen and then Shows (0)
+                   and then Has (FrSky.Upper, Moved, 8));
+            --  A stick that moves for longer than the hold time leaves no
+            --  room for the upper channel in its place.
+            Link.Move_Stick (2, True);
+            Run_For (3_000, Count);
+            Check ("... a moving stick: the upper value it displaces stays",
+                   Receiver.Hears_Sixteen
+                   and then Has (FrSky.Upper, Moved, 8)
+                   and then Count (Receiver.Signal_Lost) = 0);
+            Link.Move_Stick (2, False);
+            Link.Set_Values (Moved);
+            Pass (50);
+
+            Link.Set_Upper (4);
+            Pass (50);
+            Check ("... 12: the last four are gone, and only they",
+                   Receiver.Hears_Sixteen and then Shows (0)
+                   and then Has (FrSky.Upper, Moved, 4));
+            Link.Set_Sixteen (False);
+            Run_For (1_100, Count);
+            Check ("... 8 again: noticed after 1 s, no gap in 1 to 8",
+                   not Receiver.Hears_Sixteen and then Shows (0)
+                   and then Has (FrSky.Upper, Moved, 0)
+                   and then Count (Receiver.Signal_Lost) = 0);
+            Link.Set_Sixteen (True);
+            Link.Set_Scheme (Link.By_Packet);
+            Pass (100);
+         end Check_By_Place;
+
+         --  The same; bound for channels 9 to 16.
+         procedure Check_Upper_By_Place is
+         begin
+            Link.Set_Scheme (Link.By_Place);
+            Pass (100);
+            Check ("by place, for channels 9 to 16: all there", Shows (8));
+            Link.Set_Sixteen (False);
+            Start := Link.Time;
+            Run_For (3_000, Count, Receiver.Signal_Lost);
+            Check ("... the transmitter now has 8: signal loss after 1 s",
+                   Count (Receiver.Signal_Lost) = 1
+                   and then Count (Receiver.New_Channels) <= 1
+                   and then Link.Time - Start in 970_000 .. 1_020_000,
+                   Link.Microseconds'Image (Link.Time - Start));
+            Run_For (2_000, Count);
+            Check ("... and never a value",
+                   Count (Receiver.New_Channels) = 0
+                   and then Has (FrSky.Upper, Moved, 0)
+                   and then Receiver.Is_Locked);
+            Link.Set_Scheme (Link.By_Packet);
+            Link.Set_Sixteen (True);
+            Pass (100);
+         end Check_Upper_By_Place;
       begin
          Link.Transmit (Link.Off);
          Link.Set_Sixteen (False);
@@ -384,7 +512,7 @@ is
                 Link.Sent - Link.Delivered <= Before + 1
                 and then Count (Receiver.New_Channels) in 110 .. 112,
                 Count (Receiver.New_Channels)'Image);
-         Link.Set_Values ((others => 0));
+         Link.Set_Values ((others => 1));
          Link.Spoil (10);
          Pass (2);                    --  the packet before may not be told of
          Run_For (80, Count);
@@ -398,7 +526,7 @@ is
                 Link.Asked_Again + Link.Out_Of_Sequence = Before);
 
          --  What is not for this receiver, or not for now.
-         Link.Set_Values ((others => 0));
+         Link.Set_Values ((others => 1));
          Link.Set_Flag (16#10#);
          Run_For (500, Count);
          Check ("values for a failsafe are not put out",
@@ -484,28 +612,9 @@ is
                               = Shown (if Integer (C) <= 4
                                        then Other (8 + Integer (C))
                                        else Moved (8 + Integer (C)))));
-         Check ("... which are not 16", not Receiver.Hears_Sixteen);
+         Check ("... more than 8, that is", Receiver.Hears_Sixteen);
          Link.Set_Values (Moved);
-
-         --  8 channels, but now and then a value is marked as an upper one.
-         Link.Set_Sixteen (False);
-         Run_For (1_100, Count);
-         for I in 1 .. 5 loop
-            Link.Mark_One (3);
-            Pass (300);
-         end loop;
-         Check ("... 8, with some odd values: not 16",
-                not Receiver.Hears_Sixteen and then Shows (0));
-         --  A single whole one is not enough either.
-         Link.Set_Sixteen (True);
-         Pass (18);
-         Link.Set_Sixteen (False);
-         Pass (100);
-         Check ("... 8, after a whole packet of the upper bank: not 16",
-                not Receiver.Hears_Sixteen and then Shows (0));
-         Link.Set_Sixteen (True);
-         Pass (100);
-         Check ("... 16 once more", Receiver.Hears_Sixteen);
+         Check_By_Place;
 
          Link.Transmit (Link.Off);
          Start := Link.Time;
@@ -519,6 +628,9 @@ is
                 Receiver.Current_Reception.In_Failsafe
                 and then Receiver.Current_Reception.Frame_Lost
                 and then not Receiver.Current_Reception.Sixteen);
+         Check ("... and no value is left for when it comes back",
+                Has (FrSky.Lower, Moved, 0)
+                and then Has (FrSky.Upper, Moved, 0));
 
          --  The transmitter's other choices while binding.
          Bind_To (V, 5, Telemetry_Off => True, Upper => True, Bound => Bound);
@@ -541,6 +653,7 @@ is
          Run_For (100, Count);
          Check ("... 1 to 16 again: values again",
                 Count (Receiver.New_Channels) in 4 .. 6);
+         Check_Upper_By_Place;
       end Check_Variant;
 
       --  The transmitter's user stops while the packets are being collected,
