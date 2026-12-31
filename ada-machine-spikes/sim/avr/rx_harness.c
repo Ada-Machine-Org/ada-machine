@@ -190,6 +190,7 @@ static struct {
 	int selected, bits, have_header, index;
 	uint8_t header, in, out;
 	unsigned uncalibrated, resets, overruns;
+	unsigned cut;                           /* replies ended by the receiver */
 	avr_cycle_count_t packet_end, worst_hop;
 } cc;
 
@@ -313,6 +314,7 @@ static void send_reply(void)
 
 static void strobe(uint8_t s)
 {
+	if (cc.state == TX && s != 0x3D) cc.cut++;                 /* not SNOP */
 	switch (s) {
 	case 0x30:
 		memset(cc.reg, 0, sizeof cc.reg);
@@ -514,6 +516,7 @@ static void reset_counts(void)
 	tx.out_of_order = tx.asked_again = 0;
 	tx.earliest = tx.latest = 0;
 	cc.uncalibrated = 0;
+	cc.cut = 0;
 	cc.worst_hop = 0;
 }
 
@@ -1007,6 +1010,7 @@ int main(int argc, char **argv)
 	reset_counts();
 	run(MS(5000));
 	if (kind == D8) check_d8_link(); else check_d16_link();
+	check(cc.cut == 0, "telemetry: %u replies cut short by the receiver", cc.cut);
 	check(cc.uncalibrated == 0, "every channel used with its own calibration");
 	check_pulses("first values");
 	set_values(second);

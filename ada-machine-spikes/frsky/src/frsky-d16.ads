@@ -250,13 +250,20 @@ is
    function Wants_Reply (D : Details) return Boolean is (D.Telemetry);
 
    --  From the end of a packet. The packet is on air for 3.3 ms (LBT) or
-   --  4.3 ms (FCC), the reply for 2.0 or 2.7 ms at most, and the next packet
+   --  4.3 ms (FCC), the reply for 2.1 or 2.7 ms at most, and the next packet
    --  begins 9 ms after this one. The transmitter needs 0.7 ms (LBT) or 0.9
    --  ms (FCC) before it listens, and stops 4.8 or 4.1 ms after the end.
+   --  Listening again ends a reply that is still on air.
+   --
+   --  These are the times of an open transmitter. An X-Lite (LBT) left 16 % of
+   --  the replies unconfirmed that left 1.52 to 1.57 ms after its packet, and
+   --  4 % of those that left 16 us or more later than usual. So LBT waits a
+   --  little longer than the 1.4 ms of Betaflight, which counts from when it
+   --  has read the packet.
    function Reply_After (D : Details) return Microseconds is
-     (case D.Made_For is when LBT => 1_450, when FCC => 900);
+     (case D.Made_For is when LBT => 1_550, when FCC => 900);
    function Listen_After (D : Details) return Microseconds is
-     (case D.Made_For is when LBT => 3_700, when FCC => 4_250);
+     (case D.Made_For is when LBT => 3_850, when FCC => 4_250);
    function Grace (D : Details) return Microseconds is (3_000);
    function Own_Slots (D : Details) return Boolean is (False);
    function A1_Is_Voltage (D : Details) return Boolean is (True);
