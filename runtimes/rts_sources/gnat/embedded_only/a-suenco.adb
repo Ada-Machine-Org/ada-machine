@@ -184,7 +184,7 @@ package body Ada.Strings.UTF_Encoding.Conversions is
             Len := Len + 1;
             Result (Len) := Wide_Character'Val (R);
 
-         --  Codes in the range 16#800# .. 16#D7FF or 16#DF01# .. 16#FFFF#
+         --  Codes in the range 16#800# .. 16#D7FF or 16#E000# .. 16#FFFF#
          --    UTF-8:  1110yyyy 10yyyyxx 10xxxxxx
          --    UTF-16: yyyyyyyy_xxxxxxxx
 
@@ -198,7 +198,7 @@ package body Ada.Strings.UTF_Encoding.Conversions is
             --  Make sure that we don't have a result in the forbidden range
             --  reserved for UTF-16 surrogate characters.
 
-            if R in 16#D800# .. 16#DF00# then
+            if R in 16#D800# .. 16#DFFF# then
                Raise_Encoding_Error (Iptr - 3);
             end if;
 
@@ -215,7 +215,7 @@ package body Ada.Strings.UTF_Encoding.Conversions is
 
             --  At this stage, we check for the case where we have an overlong
             --  encoding, and the encoded value in fact lies in the single word
-            --  range (16#800# .. 16#D7FF or 16#DF01# .. 16#FFFF#). This means
+            --  range (16#800# .. 16#D7FF or 16#E000# .. 16#FFFF#). This means
             --  that the result fits in a single result word.
 
             if R <= 2#1111# then
@@ -224,7 +224,7 @@ package body Ada.Strings.UTF_Encoding.Conversions is
 
                --  Make sure we are not in the forbidden surrogate range
 
-               if R in 16#D800# .. 16#DF00# then
+               if R in 16#D800# .. 16#DFFF# then
                   Raise_Encoding_Error (Iptr - 3);
                end if;
 

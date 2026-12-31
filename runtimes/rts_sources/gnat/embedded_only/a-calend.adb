@@ -67,16 +67,20 @@ is
       Y : Year_Number) return Boolean;
    --  Check for valid Gregorian calendar date
 
+   function To_Time (Value : Time'Base) return Time;
+   --  Value. Raises Time_Error if it is out of the range of Time, whether
+   --  checks are suppressed or not. "+" and "-" calculate with Time'Base,
+   --  because Time itself has no negative values, for a Duration or for the
+   --  difference of two times.
+
    ---------
    -- "+" --
    ---------
 
    function "+" (Left : Time; Right : Duration) return Time is
       pragma Unsuppress (Overflow_Check, Time);
-      Result : Time;
    begin
-      Result := Left + Time (Right / Secs_Per_Day);
-      return Result;
+      return To_Time (Left + Time'Base (Right / Secs_Per_Day));
    exception
       when Constraint_Error =>
          raise Time_Error;
@@ -84,10 +88,8 @@ is
 
    function "+" (Left : Duration; Right : Time) return Time is
       pragma Unsuppress (Overflow_Check, Time);
-      Result : Time;
    begin
-      Result := Time (Left / Secs_Per_Day) + Right;
-      return Result;
+      return To_Time (Time'Base (Left / Secs_Per_Day) + Right);
    exception
       when Constraint_Error =>
          raise Time_Error;
@@ -99,10 +101,8 @@ is
 
    function "-" (Left : Time; Right : Duration) return Time is
       pragma Unsuppress (Overflow_Check, Time);
-      Result : Time;
    begin
-      Result  := Left - Time (Right / Secs_Per_Day);
-      return Result;
+      return To_Time (Left - Time'Base (Right / Secs_Per_Day));
    exception
       when Constraint_Error =>
          raise Time_Error;
@@ -110,7 +110,7 @@ is
 
    function "-" (Left : Time; Right : Time) return Duration is
       pragma Unsuppress (Overflow_Check, Time);
-      Temp   : Time;
+      Temp   : Time'Base;
       Result : Duration;
    begin
       Temp  := Left - Right;
@@ -320,18 +320,32 @@ is
          - Julian_Day'Base'(1524.5) - Julian_Day'Base'(240_0000.5));
    end Time_Of;
 
+   -------------
+   -- To_Time --
+   -------------
+
+   function To_Time (Value : Time'Base) return Time is
+   begin
+      if Modified_Julian_Day (Value) not in
+        0.0 .. Modified_Julian_Day (Time'Last)
+      then
+         raise Time_Error;
+      end if;
+
+      return Time (Value);
+   end To_Time;
+
    -----------
    -- Trunc --
    -----------
 
    function Trunc (Arg : Time) return Integer is
       Rounded : constant Integer := Integer (Arg);
-      Sign    : constant Integer := Rounded / abs Rounded;
    begin
-      if abs Time (Rounded) > abs Arg then
-         return Rounded - Sign;
-      else
+      if Rounded = 0 or else abs Time (Rounded) <= abs Arg then
          return Rounded;
+      else
+         return Rounded - Rounded / abs Rounded;
       end if;
    end Trunc;
 

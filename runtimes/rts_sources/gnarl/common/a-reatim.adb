@@ -576,9 +576,11 @@ is
             --  Both operands in the inner subtraction are positive. Hence,
             --  there will be no positive overflow in SC - Seconds_From_Ts. If
             --  there is a negative overflow then the result of adding SC and
-            --  TS would overflow anyway.
+            --  TS would overflow anyway. The seconds that remain can still be
+            --  too many for the multiplication by Res.
 
             if SC < Seconds_From_Ts
+              or else Time (SC - Seconds_From_Ts) > Time_Last / Res
               or else
                 Time_Last - Time (SC - Seconds_From_Ts) * Res < Remainder_Ts
             then

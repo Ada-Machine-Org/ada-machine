@@ -15,8 +15,6 @@ package System.Libm_Single is
      with Import, Convention => C, External_Name => "atanf";
    function Atan2 (Y, X : Float) return Float
      with Import, Convention => C, External_Name => "atan2f";
-   function Cos (X : Float) return Float
-     with Import, Convention => C, External_Name => "cosf";
    function Cosh (X : Float) return Float
      with Import, Convention => C, External_Name => "coshf";
    function Exp (X : Float) return Float
@@ -25,8 +23,6 @@ package System.Libm_Single is
      with Import, Convention => C, External_Name => "logf";
    function Pow (Left, Right : Float) return Float
      with Import, Convention => C, External_Name => "powf";
-   function Sin (X : Float) return Float
-     with Import, Convention => C, External_Name => "sinf";
    function Sinh (X : Float) return Float
      with Import, Convention => C, External_Name => "sinhf";
    function Sqrt (X : Float) return Float
@@ -35,6 +31,11 @@ package System.Libm_Single is
      with Import, Convention => C, External_Name => "tanf";
    function Tanh (X : Float) return Float
      with Import, Convention => C, External_Name => "tanhf";
+
+   function Cos (X : Float) return Float;
+   function Sin (X : Float) return Float;
+   --  Not outside of -1.0 .. 1.0, as Ada wants it. For some arguments near a
+   --  multiple of Pi / 2, avr-libc returns the next number, 1.0000001.
 
    function Acosh (X : Float) return Float
      with Export, Convention => C, External_Name => "acoshf";

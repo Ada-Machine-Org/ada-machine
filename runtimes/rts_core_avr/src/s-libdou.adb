@@ -12,4 +12,10 @@ package body System.Libm_Double is
    function Atanh (X : Long_Float) return Long_Float is
      (Long_Float (Libm_Single.Atanh (Float (X))));
 
+   function Cos (X : Long_Float) return Long_Float is
+     (Long_Float (Libm_Single.Cos (Float (X))));
+
+   function Sin (X : Long_Float) return Long_Float is
+     (Long_Float (Libm_Single.Sin (Float (X))));
+
 end System.Libm_Double;

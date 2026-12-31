@@ -153,7 +153,7 @@ is
       if T = Null_Task_Id then
          raise Program_Error;
       else
-         return False;
+         return not Restricted_Terminated (Convert_Ids (T));
       end if;
    end Is_Callable;
 

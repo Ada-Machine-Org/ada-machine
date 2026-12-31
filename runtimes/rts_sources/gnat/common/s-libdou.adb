@@ -332,8 +332,10 @@ package body System.Libm_Double is
          X := Multiply_Add (-K_Hi, C4, Multiply_Add (-K_Lo, C3, X));
          X := Multiply_Add (-K_Lo, C4, X);
 
-         if abs K < 2.0**62 or else abs K_Lo <= 2.0**62 then
-            Q := Quadrant ((Int_64 (Q) + Int_64 (N)) mod 4);
+         --  Larger values of K are multiples of 4
+
+         if abs K < 2.0**62 then
+            Q := Quadrant ((Int_64 (Q) + Int_64 (K)) mod 4);
          end if;
 
          exit when X in -0.26 * Pi .. 0.26 * Pi;
@@ -849,7 +851,7 @@ package body System.Libm_Double is
       N : Integer;
 
    begin
-      if abs X < LF'Last then
+      if abs X <= LF'Last then
          Reduce_Half_Pi (Y, N);
       else
          return Infinity / Infinity;

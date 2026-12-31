@@ -5,6 +5,15 @@ package body System.Libm_Single is
    function Log_1 (X : Float) return Float;
    --  Log (1.0 + X) without the loss of digits for a small X
 
+   function C_Cos (X : Float) return Float
+     with Import, Convention => C, External_Name => "cosf";
+   function C_Sin (X : Float) return Float
+     with Import, Convention => C, External_Name => "sinf";
+
+   function In_Range (X : Float) return Float is
+     (if X > 1.0 then 1.0 elsif X < -1.0 then -1.0 else X);
+   --  A NaN, the result for an infinity, is returned as it is
+
    Large : constant := 2.0 ** 12;
    --  Above it, 1.0 does not matter next to the square
 
@@ -54,5 +63,17 @@ package body System.Libm_Single is
    begin
       return Float'Copy_Sign (Log_1 (2.0 * Y / (1.0 - Y)) / 2.0, X);
    end Atanh;
+
+   ---------
+   -- Cos --
+   ---------
+
+   function Cos (X : Float) return Float is (In_Range (C_Cos (X)));
+
+   ---------
+   -- Sin --
+   ---------
+
+   function Sin (X : Float) return Float is (In_Range (C_Sin (X)));
 
 end System.Libm_Single;

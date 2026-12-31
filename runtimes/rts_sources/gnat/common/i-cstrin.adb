@@ -174,7 +174,7 @@ is
          Count : size_t;
       begin
          To_C
-           (Item       => Str (Str'First .. Str'First + Len - 1),
+           (Item       => Str (Str'First .. Str'First + (Len - 1)),
             Target     => Result_Array,
             Count      => Count,
             Append_Nul => True);
