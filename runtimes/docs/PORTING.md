@@ -67,7 +67,7 @@ For `Integer` of 16 bits there are the lists `light16` and `light_tasking16`, an
 - No unit touches a UART. Output is `System.Console`, that is, memory.
 - Registers are whole words: `Interfaces.Unsigned_32` objects with `Volatile, Import, Address`, and masks. No records with component clauses over registers unless they have `Volatile_Full_Access`.
 - What the vendor's manual limits (frequency, divider, size) is a `pragma Compile_Time_Error`, so that a wrong setting does not compile. Waiting for hardware ends after a time.
-- Our own units are in SPARK wherever that is possible: `SPARK_Mode`, `Global`, `Always_Terminates`. Nothing is assumed or justified away.
+- Our own units are in SPARK wherever that is possible: `SPARK_Mode`, `Global`, `Always_Terminates`. Nothing is assumed or justified away. Postconditions say all that an application can use, also where the body can't be proved; [PROVING.md](PROVING.md) says how such a contract is checked.
 - The stacks are at the start of the memory. The heap is what is left at the end: `__heap_start`, `__heap_end`.
 - `runtime.*.lst` may name only units that are needed, and the compiler sees every file of a directory that is on the search path. A unit for some profiles only needs a directory of its own.
 - Each file of others keeps its header and gets a row in `provenance.csv`. Each of ours begins with an SPDX line and, if it is derived, says from what.

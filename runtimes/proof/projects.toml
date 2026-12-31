@@ -7,11 +7,12 @@
 
 [console]
 leaf = "light_stm32f4"
-units = ["s-consol.adb", "s-conrin.adb", "console_fifo.ads"]
+units = ["s-consol.adb", "s-conrin.adb", "s-textio.adb", "console_fifo.ads"]
 level = 1
 #  Not with size 0: the code is then left out, and "In_Out" is no longer true
 variants = [
   { Console_Size = 1024, Console_Input_Size = 64 },
+  { Console_Size = 1, Console_Input_Size = 1 },
   { Console_Size = 2, Console_Input_Size = 2 },
   { Console_Size = 16_384, Console_Input_Size = 16_384 },
 ]
@@ -167,3 +168,126 @@ variants = [
   { CPU_MHz = 48 },
   { CPU_MHz = 24 },
 ]
+
+[strings_search]
+leaf = "light_stm32f4"
+units = ["a-strsea.adb"]
+level = 1
+
+[strings_fixed]
+leaf = "light_stm32f4"
+units = ["a-strfix.adb"]
+level = 1
+
+[strings_maps]
+leaf = "light_stm32f4"
+units = ["a-strmap.adb"]
+level = 2
+
+[strings_conversions]
+leaf = "embedded_stm32f4"
+units = ["a-chacon.adb"]
+level = 1
+
+[strings_compare]
+leaf = "embedded_stm32f4"
+units = ["a-secain.adb", "a-slcain.adb"]
+level = 1
+
+#  Not with light_stm32f4: System.Parameters has no body there, and the one of
+#  the host's runtime then disturbs the analysis
+[interfaces_c]
+leaf = "light_tasking_stm32f4"
+units = ["i-c.adb"]
+level = 2
+
+[interfaces_c_wide]
+leaf = "embedded_stm32f4"
+units = ["i-c.adb"]
+level = 2
+
+[interfaces_fortran]
+leaf = "embedded_stm32f4"
+units = ["i-fortra.adb"]
+level = 1
+
+#  Applications against a runtime, proved as a user does it: "client" is the
+#  directory of the packages. The contracts in the runtime's specifications are
+#  what they can rely on.
+
+[client_sizes]
+leaves = ["light_avr", "light_test_armv7em_dp", "light_mpfs"]
+client = "proof_clients/sizes"
+level = 0
+
+[client_own]
+leaves = ["light_stm32f4"]
+client = "proof_clients/own"
+units = ["own_clocks.adb", "own_console.adb", "own_faults.adb"]
+level = 1
+
+#  System.NRF52_Low_Clock
+[client_own_nrf52]
+leaves = ["light_nrf52"]
+client = "proof_clients/own"
+units = ["own_low_clock.adb"]
+level = 1
+
+#  System.Chip_Reset
+[client_own_riscv]
+leaves = ["light_mpfs", "light_esp32c3"]
+client = "proof_clients/own"
+units = ["own_reset.adb"]
+level = 1
+
+[client_own_embedded]
+leaves = ["embedded_test_armv7em_dp", "embedded_mpfs"]
+client = "proof_clients/own_embedded"
+level = 1
+
+#  With several clock rates: 65_536 Hz on the nRF52
+[client_tasking]
+leaves = ["light_tasking_test_armv7em_dp", "light_tasking_nrf52", "light_tasking_avr", "embedded_mpfs"]
+client = "proof_clients/tasking"
+level = 1
+
+[client_tasking_embedded]
+leaves = ["embedded_test_armv7em_dp"]
+client = "proof_clients/tasking_embedded"
+level = 1
+
+[client_strings]
+leaves = ["light_tasking_test_armv7em_dp", "light_avr"]
+client = "proof_clients/strings"
+level = 1
+
+[client_strings_embedded]
+leaves = ["embedded_test_armv7em_dp"]
+client = "proof_clients/strings_embedded"
+level = 1
+
+[client_interfaces]
+leaves = ["light_tasking_test_armv7em_dp", "light_mpfs", "light_avr"]
+client = "proof_clients/interfaces"
+level = 1
+
+[client_interfaces_embedded]
+leaves = ["embedded_test_armv7em_dp"]
+client = "proof_clients/interfaces_embedded"
+level = 1
+
+#  The table of the CRC agrees with the polynomial
+[crc32]
+leaf = "embedded_test_armv7em_dp"
+units = ["s-crc32.adb", "g-crc32.adb"]
+level = 1
+
+[client_numerics]
+leaves = ["light_tasking_test_armv7em_dp"]
+client = "proof_clients/numerics"
+level = 1
+
+[client_numerics_embedded]
+leaves = ["embedded_test_armv7em_dp"]
+client = "proof_clients/numerics_embedded"
+level = 1

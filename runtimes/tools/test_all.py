@@ -32,8 +32,10 @@ import gen_leaves  # noqa: E402
 import rts  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
-CHECKED = ('allocation', 'console', 'float_value', 'heap', 'heap_light', 'library',
-           'tasking')
+CHECKED = ('allocation', 'calendar', 'console', 'contracts_interfaces', 'contracts_numerics',
+           'contracts_own', 'contracts_strings', 'contracts_strings_embedded',
+           'contracts_tasking', 'contracts_tasking_embedded', 'float_value', 'heap',
+           'heap_light', 'library', 'tasking')
 
 
 def call(*words, checked=False):

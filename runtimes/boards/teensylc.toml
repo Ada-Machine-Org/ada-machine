@@ -1,6 +1,7 @@
 title = "Teensy LC"
 family = "teensylc"
 profiles = ["light", "light_tasking"]
+without = ["contracts_numerics"]     #  too large
 note = "The orange LED, pin 13."
 flash = '''
 With the program `teensy_loader_cli` of PJRC: start it, then press the button on the board.

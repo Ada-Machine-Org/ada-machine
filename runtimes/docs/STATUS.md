@@ -38,8 +38,8 @@ All images of [boards/](../boards/) for these boards have passed, on 2026-12-30.
 - **Pico, not in the images**: `wake_up`, `own_fault_handler` and its variants `_event`, `_instruction`, `_line`, `_raise` and `_task`, 15 runs in the three profiles, built outside of CI from an earlier state of the fault handler, before its last corrections. With the old context switch a wake-up was late until the next alarm, up to 2 s.
 - **ESP8266, clock**: in `light_tasking` and `embedded` the flashes came 1.00 s apart, measured with the clock of the computer over a few seconds. So the processor runs at its 160 MHz.
 - **ESP8266, `exceptions_deep`** takes 11 minutes, with the LED on all the time; the Teensy needs 20 s. One task interrupts the other after a fixed time, so a slow chip has hardly any time left for the other one.
-- **ESP32, found on the board**: up to `e2711b4` every program with tasking stopped at its first delay, because the chip takes the alarm "never" for one that has passed. QEMU does not. The images of `light` were not affected. The 33 images that passed have the correction; they were built with a GNAT-LLVM 16.1.8-dev on macOS, not with the compiler of CI.
-- **Not run on any board**: the other fault handler tests. The images ran only until their result was read, most of them for less than a minute.
+- **ESP32, found on the board**: up to `e2711b4` every program with tasking stopped at its first delay, because the chip takes the alarm "never" for one that has passed. QEMU does not. The images of `light` were not affected. The 33 images that passed have the correction, with a limit of 2 ** 62 ticks for the alarm. QEMU needs a lower one, so it is 2 ** 50 since then, which has not run on the board. The images were built with a GNAT-LLVM 16.1.8-dev on macOS, not with the compiler of CI.
+- **Not run on any board**: the other fault handler tests, and the images `contracts_*`, which are newer than these runs. The images ran only until their result was read, most of them for less than a minute.
 
 The families `test_*` are QEMU boards for our tests of a processor core. They are not runtimes for a product.
 

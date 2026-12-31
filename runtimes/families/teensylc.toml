@@ -66,6 +66,9 @@ memory_start = 0x1FFFF800
 "mcg Summary" = "core {CPU_MHz} MHz, .*, PLL"
 "sim Stopped" = "True"
 
+[checked]
+without = ["contracts_numerics"]       #  more than 64 KB of code
+
 #  What tools/test_all.py builds
 [[variants]]
 CPU_MHz = 48

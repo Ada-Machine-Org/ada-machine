@@ -1,6 +1,7 @@
 title = "Arduino Nano Every"
 family = "avr"
 profiles = ["light", "light_tasking"]
+without = ["contracts_numerics"]     #  too large
 note = "The yellow LED, pin 13."
 flash = '''
 Open and close the port with 1200 baud, then write the image and the fuse that selects the oscillator with 16 MHz (the same value as the Arduino IDE writes):

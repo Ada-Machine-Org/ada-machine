@@ -71,4 +71,4 @@ without = ["containers"]      #  needs 122 KB of data memory; there are 80 KB
 [[variants]]
 Run_From = "ram"
 CPU_MHz = 80
-without = ["containers", "numerics"]       #  numerics needs 33 KB of code
+without = ["containers", "contracts_numerics", "numerics"]    #  numerics needs 33 KB of code

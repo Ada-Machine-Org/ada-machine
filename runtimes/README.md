@@ -1,6 +1,6 @@
 # Runtimes
 
-The Ada runtimes of Ada Machine, for [gnat-llvm](https://github.com/Ada-Machine-Org/gnat-llvm). That compiler comes without a runtime for any target, so everything a program needs is here: the Ada library, the tasking kernel, the compiler's support routines, start-up code and linker scripts. [docs/STATUS.md](docs/STATUS.md) says for each runtime what has been tested, and where; [docs/PROFILES.md](docs/PROFILES.md) what each profile has to do. Boards, settings and flashing: [docs/chips/](docs/chips/).
+The Ada runtimes of Ada Machine, for [gnat-llvm](https://github.com/Ada-Machine-Org/gnat-llvm). That compiler comes without a runtime for any target, so everything a program needs is here: the Ada library, the tasking kernel, the compiler's support routines, start-up code and linker scripts. [docs/STATUS.md](docs/STATUS.md) says for each runtime what has been tested, and where; [docs/PROFILES.md](docs/PROFILES.md) what each profile has to do; [docs/PROVING.md](docs/PROVING.md) what GNATprove can prove about a program that uses them. Boards, settings and flashing: [docs/chips/](docs/chips/).
 
 ## Using one
 
@@ -69,7 +69,7 @@ Only a leaf is compiled; the others are sources. A unit is taken from the first 
 | `tools/board.py [BOARD...]` | builds the tests as images for real boards, with the result on the LED; see [boards/](boards/) |
 | `tools/uf2.py IMAGE` | makes the file to copy to an RP2040 or RP2350 board |
 | `tools/teensy_hex.py IMAGE` | checks a program for a Teensy board and makes the file for its loader |
-| `tools/prove.py` | runs GNATprove on the units of `proof/projects.toml`; `proof/unproved.txt` lists the checks that are still open |
+| `tools/prove.py` | runs GNATprove on the units of `proof/projects.toml`, and on the small applications in `proof_clients/`; `proof/unproved.txt` lists the checks that are still open |
 | `tools/check_closure.py ADALIB` | finds units and symbols that a runtime lacks |
 | `tools/esp_image.py --chip CHIP ELF IMAGE` | makes the flash image for a chip of Espressif |
 | `tools/provenance.py` | checks `provenance.csv`, which names the origin of each file that others wrote |

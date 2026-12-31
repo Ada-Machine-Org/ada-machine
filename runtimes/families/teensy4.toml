@@ -115,7 +115,8 @@ Device = "teensy40"
 Code_Memory = "itcm"
 CPU_MHz = 528
 OCRAM_Cached = false
-without = ["allocation", "containers", "library"]
+without = ["allocation", "containers", "contracts_numerics", "contracts_numerics_embedded",
+           "contracts_strings_embedded", "library"]
 
 [[variants]]
 Device = "teensy_micromod"

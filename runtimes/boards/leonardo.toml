@@ -2,7 +2,7 @@ title = "Arduino Leonardo"
 family = "avr"
 profiles = ["light"]
 note = "The LED L, pin 13."
-without = ["avr_interrupt_tca"]
+without = ["avr_interrupt_tca", "contracts_numerics"]   #  the latter is too large
 flash = '''
 Press the reset button. The boot loader then waits for 8 seconds, under a serial port of its own:
 

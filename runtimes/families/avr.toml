@@ -271,7 +271,8 @@ Device = "atmega328p"
 Console_Size = 400
 Secondary_Stack_Size = 64
 Main_Stack_Size = 200
-without = ["avr_interrupt_tca", "bit_arrays", "own_fault_handler_tca"]
+without = ["avr_interrupt_tca", "bit_arrays", "contracts_interfaces", "contracts_numerics",
+           "contracts_strings", "own_fault_handler_tca"]
 
 [[variants]]
 profile = "light"
@@ -287,7 +288,8 @@ without = ["avr_interrupt", "bit_arrays", "own_fault_handler_avr", "tiny"]
 profile = "light"
 Device = "attiny85"
 without = ["atomics", "avr_interrupt", "avr_interrupt_tca", "bit_arrays", "c_types",
-           "console", "float_value", "heap_light", "last_chance", "long_float_value", "numerics",
+           "console", "contracts_interfaces", "contracts_numerics", "contracts_own",
+           "contracts_strings", "float_value", "heap_light", "last_chance", "long_float_value", "numerics",
            "own_fault_handler_avr", "own_fault_handler_tca", "own_last_chance"]
 
 [[variants]]
