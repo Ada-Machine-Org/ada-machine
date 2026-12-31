@@ -6,9 +6,8 @@ D16, output eight servo signals and send its signal strength back.
 The design is described in [SPIKES.md, Appendix E](../../SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801).
 
 > **D16 has run on an RX-F801 with a Taranis X-Lite (EU)** on 31 December 2026, and so have the detection of D16, the
-> watchdog, and an update over RX and TX: [Results](#results). The rule that tells 8 channels from 16 was made from packets of
-> that transmitter, but has itself run in the simulators only, like D8. Nothing has been tried at a distance, with a servo
-> or for long: **do not fly with it.**
+> watchdog, the rule that tells 8 channels from 16, and an update over RX and TX: [Results](#results). D8 has run in the
+> simulators only. Nothing has been tried at a distance, with a servo or for long: **do not fly with it.**
 
 ## Pins
 
@@ -155,7 +154,7 @@ Then bind.
 
 ## Update over RX and TX
 
-**This has worked three times on the board**, with a CP2102N adapter: 5.3 seconds each, and the binding was still there. Twice it was
+**This has worked several times on the board**, with a CP2102N adapter: 5 to 6 seconds each, and the binding was still there. Most times it was
 `programmer` alone, started again and again until the receiver was switched on.
 An ESP8266 devkit as the adapter got no answer from the loader; we have not found out why.
 
@@ -301,6 +300,13 @@ That other firmware was one that also reports each packet over the pad TX. From 
 
 With the present rule for [8 or 16 channels](#8-or-16-channels), the LED gives two flashes with `CH1-8` and three after changing to `CH1-16`.
 With the present time of the reply (below), the X-Lite's telemetry was steady while we watched it, a minute or so; before, it was lost now and then.
+
+In the evening, the first firmware that keeps its binding in the [two places](#variants-of-d16), written over RX and TX:
+
+| | Seen |
+|---|---|
+| The binding that the firmware before had stored, in the old format | found; no new binding was needed |
+| Binding again | works |
 
 **Replies that are not confirmed.** Each reply asks for the transmitter's next packet by number, and its own number should move on. When it does
 not, the transmitter has probably not heard the reply. The next reply says the same again, so nothing is lost but one report of the signal strength.

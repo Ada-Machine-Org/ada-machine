@@ -216,7 +216,7 @@ Both the epoch and the RNG word are *latched* the instant a read-direction trans
 
 The first spike that is a whole product's firmware and not a demonstration: an RX-F801, an 8-channel radio-control receiver (ATmega328P plus a 2.4 GHz chip of the CC2500 class), receiving the FrSky protocols D8 and D16; binding finds out which one the transmitter speaks. It asks what the first four could not: does the layering hold when the timing is set from outside? The transmitter changes channel every 9 ms, and with D8 the receiver has 1.8 ms between the end of one packet and the start of the next to follow it, while servo pulses have to stay accurate to microseconds.
 
-**Status: D16 has run on an RX-F801 with an X-Lite: binding, channels, failsafe and telemetry work at a metre's distance. The watchdog restarts it, and the boot loader has taken an update over the serial line. The present rule for 8 or 16 channels comes from logged packets of that transmitter, but has not run with it. D8 has run in a simulator only.** Results, pins, crystal, and what to do before you flash it: see the [spike's README](ada-machine-spikes/spike5_rx_f801/README.md).
+**Status: D16 has run on an RX-F801 with an X-Lite: binding, channels, failsafe and telemetry work at a metre's distance. The watchdog restarts it, and the boot loader has taken an update over the serial line. The binding is kept in the record store there. D8 has run in a simulator only.** Results, pins, crystal, and what to do before you flash it: see the [spike's README](ada-machine-spikes/spike5_rx_f801/README.md).
 
 **Stack.** `spike5_rx_f801` → `atmega328p_hal`, `frsky` → `cc2500` → `machine`, and `machine_blocking`.
 

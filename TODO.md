@@ -1285,8 +1285,8 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       formals (`Ticks`, `Ticks_Per_Ms`, `Now`).
 - [x] A signature for non-volatile storage: `Machine.NVM.Generic_Byte_Memory`, and
       `Machine.Blocking.Record_Store` over it. The binding is kept that way.
-- [ ] The new way to store the binding on the board: update over the serial line, see that the
-      old binding still works, bind again. So far in simavr only.
+- [x] The new way to store the binding, seen on the board: after an update over the serial line
+      the old binding still works, and so does binding again.
 - [ ] A signature for flash that is erased by sectors, and a record store for it. First user:
       the calibration of spike 6 (#20). Second instance: STM32G4 or RP2040.
 - [ ] A second memory for `Generic_Byte_Memory`, to see whether the signature fits.
