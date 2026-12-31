@@ -1264,7 +1264,7 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       transmitter here.
 - [ ] D8 telemetry reports the signal strength as dBm in two's complement (-88 is 16#A8#).
       Betaflight sends FrSky's own number there (44), so a transmitter probably shows a
-      wrong value. `FrSky_D16.To_Display` computes it. Not changed, as the simulators
+      wrong value. `FrSky.D16.To_Display` computes it. Not changed, as the simulators
       expect the present value; decide with a D8 transmitter.
 - [ ] The simulators take 7.2 ms for a D8 packet, which assumes a sync word of 4 bytes.
       `MDMCFG2 = 16#11#` means 2, and thus about 6.7 ms. It makes the simulated deadline
@@ -1370,7 +1370,7 @@ range check among ~40 accepted Bosch-arithmetic residuals.
       in the other.
 - [ ] Remaining uses in portable crates: buffer lengths and indices (`Byte_Array`'s
       `Positive` index, `Last : Natural`) are bounded by memory and harmless, but still
-      platform types; `cc2500`/`frsky`/`frsky_d8` convert through `Integer`; the spikes' mains log
+      platform types; `cc2500`/`frsky` convert through `Integer`; the spikes' mains log
       `Integer (M.Temperature / Celsius'(0.01))`.
 
 ### 20. AZ-Envy: ESP8266, SHT30, MQ-2 (spike 6, Appendix F)

@@ -5,7 +5,7 @@
 --  moving a byte (as long as on the ATmega328P's software SPI) or waiting.
 --
 --  The transmitter is written from the protocol description separately from
---  FrSky_D8: it shares no code with what it tests.
+--  FrSky.D8: it shares no code with what it tests.
 with Machine; use Machine;
 with Machine.GPIO;
 with Machine.SPI;

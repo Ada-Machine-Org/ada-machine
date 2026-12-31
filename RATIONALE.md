@@ -137,13 +137,13 @@ Beginners' integer pins (§12, D9) are not affected: `maker` numbers the pins of
 
 **Problem.** The receiver of spike 5 spoke D8. A transmitter without D8 made a second protocol necessary, D16. The two share the hard part: finding the frequency offset while binding, finding a hopping transmitter, staying in step through lost packets, giving up after a second, answering in time. They share almost no data: packets, checksum, hop order, register values, the time of the answer.
 
-**Rule as adopted.** The state machine is generic over a signature, `FrSky.Generic_Protocol`: a generic package without code whose formals say what a protocol is. Each protocol is a crate of pure functions with one library-level instance of it. The program picks one of them by a renaming, and an Alire variable picks the file with the renaming.
+**Rule as adopted.** The state machine is generic over a signature, `FrSky.Generic_Protocol`: a generic package without code whose formals say what a protocol is. Each protocol is a child package of `FrSky`, pure functions, with one library-level instance of it. The program picks one of them by a renaming, and an Alire variable picks the file with the renaming.
 
 **Rejected.**
 
 - *A copy of the receiver per protocol.* Every correction would have to be made twice.
 - *A tagged type or a record of subprograms.* The choice would be made at run time, on a chip with 2 KB of RAM, and both protocols would be in the image. A receiver never changes its protocol while running.
-- *Both protocols in one crate with `case` statements.* Each `case` is a place where a change to one breaks the other, and the proof of one would include the other.
+- *Both protocols in one package with `case` statements.* Each `case` is a place where a change to one breaks the other, and the proof of one would include the other.
 - *A preprocessor or `if Config.Protocol = D8`.* The compiler would still see one text for both, and packets of 20 and of 35 bytes need different types.
 
 **What it cost.** D8's image grew by 340 bytes of 32 KB, for radio settings that are values and no longer literals. The signature has some formals that only one protocol needs (`One_Length`, `Own_Slots`); they are static, so the other branch is not in the image. The regions and versions of D16 are *not* separate protocols but data in one of them, because the user does not know which one the transmitter speaks and binding has to find out.

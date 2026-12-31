@@ -6,7 +6,7 @@ with Machine.Blocking.Bitbang_SPI;
 with Machine.Blocking.Generic_SPI_Master, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with Machine.SPI.Generic_Chip_Select;
-with CC2500, FrSky.Receiver, FrSky_D8.Protocol;
+with CC2500, FrSky.Receiver, FrSky.D8.Protocol;
 with Mock_D8_Link;
 with Pulse_Train;
 with Vital_Signs;
@@ -27,7 +27,7 @@ is
    package Radio is new CC2500 (Bus, CS, Wait);
    package GDO0 is new Machine.GPIO.Generic_Digital_In (Link.GDO0);
    package Receiver is new FrSky.Receiver
-     (FrSky_D8.Protocol, Radio, GDO0, Link.Ticks, 1_000, Link.Now);
+     (FrSky.D8.Protocol, Radio, GDO0, Link.Ticks, 1_000, Link.Now);
    use type Receiver.Event, Radio.Device_Status;
 
    Ok_So_Far : Boolean := True;
@@ -58,7 +58,7 @@ is
 
    procedure Check_Radio_Link is
       Count  : Tally;
-      B      : FrSky_D8.Protocol.Full_Binding;
+      B      : FrSky.D8.Protocol.Full_Binding;
       Start  : Link.Microseconds;
       Before : Natural;
       Reply  : Byte_Array (1 .. 18);

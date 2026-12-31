@@ -7,8 +7,8 @@
 --      once, while binding, on radio channel 0.
 --    * The receiver answers with telemetry, among it its signal strength.
 --
---  FrSky.Generic_Protocol is the signature of what differs; FrSky_D8 and
---  FrSky_D16 conform to it. FrSky.Receiver is the state machine for both.
+--  FrSky.Generic_Protocol is the signature of what differs; FrSky.D8 and
+--  FrSky.D16 conform to it. FrSky.Receiver is the state machine for both.
 with Machine; use Machine;
 package FrSky
   with Pure, SPARK_Mode

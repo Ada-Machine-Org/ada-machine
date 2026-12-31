@@ -218,14 +218,14 @@ The first spike that is a whole product's firmware and not a demonstration: an R
 
 **Status: D16 has run on an RX-F801 with an X-Lite: binding, channels, failsafe and telemetry work at a metre's distance. D8 has run in a simulator only.** Results, pins, crystal, and what to do before you flash it: see the [spike's README](ada-machine-spikes/spike5_rx_f801/README.md).
 
-**Stack.** `spike5_rx_f801` → `atmega328p_hal`, `frsky_d8` or `frsky_d16` → `frsky` → `cc2500` → `machine`, and `machine_blocking`.
+**Stack.** `spike5_rx_f801` → `atmega328p_hal`, `frsky` → `cc2500` → `machine`, and `machine_blocking`.
 
 | Unit | What it is |
 |---|---|
 | [`cc2500`](ada-machine-spikes/cc2500/) | The component: a portable driver for TI's CC2500 over `Generic_SPI_Master`, `Generic_Chip_Select` and `Generic_Delays`. Registers, strobes, FIFOs, calibration; no radio protocol. SPARK. |
 | [`frsky`](ada-machine-spikes/frsky/) | What FrSky's protocols share. `FrSky.Generic_Protocol`: the signature of a protocol. `FrSky.Receiver`: the state machine over any protocol that conforms (bind with frequency search, find, hop, reply, signal loss), polled, never waiting for the radio. |
-| [`frsky_d8`](ada-machine-spikes/frsky_d8/) | The D8 protocol: packets, hop table, telemetry frame, as pure SPARK functions, and their instance of the signature. |
-| [`frsky_d16`](ada-machine-spikes/frsky_d16/) | The same for ACCST D16: EU (LBT) and FCC, versions 1 and 2, told apart while binding. |
+| `FrSky.D8` | The D8 protocol: packets, hop table, telemetry frame, as pure SPARK functions, and their instance of the signature. |
+| `FrSky.D16` | The same for ACCST D16: EU (LBT) and FCC, versions 1 and 2, told apart while binding. |
 | `Machine.Blocking.Bitbang_SPI` | An SPI master on three GPIO pins. The ATmega328P's SPI pins are servo outputs 5 to 7 on this board, and the radio's data lines (PD5, PD6) are not those of USART0 either. |
 | `ATmega328P.Generic_Pin`, `.Timer1`, `.EEPROM`, `.Supply`, `.Watchdog` | New in the HAL: a pin of any port that can be set while an interrupt changes its neighbours; a 0.5 µs clock with a compare interrupt; the EEPROM; the MCU's own supply voltage, for the telemetry; the watchdog and the causes of a reset. |
 | `Pulse_Train` | Eight servo pulses, one after the other, from one compare interrupt. Portable. |

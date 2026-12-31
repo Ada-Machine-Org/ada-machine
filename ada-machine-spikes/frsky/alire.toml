@@ -1,7 +1,7 @@
 name = "frsky"
 version = "0.1.0-dev"
-description = "What FrSky's radio-control protocols share: a receiver over the CC2500"
-long-description = "What FrSky's radio-control protocols share: types, a signature for a protocol, and a receiver state machine over the cc2500 driver"
+description = "FrSky's radio-control protocols D8 and D16: a receiver over the CC2500"
+long-description = "FrSky's radio-control protocols D8 (V8/D) and ACCST D16, as pure SPARK functions, a signature that both conform to, and one receiver state machine for them over the cc2500 driver"
 authors = ["Manuel Stahl"]
 maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
 maintainers-logins = ["thymythos"]

@@ -1,6 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Rx_Checks -- spike 5's portable parts: CC2500, FrSky.Receiver with
---  FrSky_D8, Bitbang_SPI and Pulse_Train.
+--  FrSky.D8, Bitbang_SPI and Pulse_Train.
 package Rx_Checks
   with SPARK_Mode
 is

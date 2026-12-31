@@ -30,8 +30,6 @@ machine          = "*"
 machine_blocking = "*"
 cc2500           = "*"
 frsky            = "*"
-frsky_d8         = "*"
-frsky_d16        = "*"
 atmega328p_hal   = "*"
 avrada_rts       = "*"
 
@@ -40,7 +38,5 @@ machine          = { path = "../machine" }
 machine_blocking = { path = "../machine_blocking" }
 cc2500           = { path = "../cc2500" }
 frsky            = { path = "../frsky" }
-frsky_d8         = { path = "../frsky_d8" }
-frsky_d16        = { path = "../frsky_d16" }
 atmega328p_hal   = { path = "../atmega328p_hal" }
 avrada_rts       = { path = "../avrada_rts" }

@@ -5,7 +5,7 @@
 --  moving a byte or waiting.
 --
 --  The transmitter is written from the protocol description separately from
---  FrSky_D16: it shares no code with what it tests, not even the checksum.
+--  FrSky.D16: it shares no code with what it tests, not even the checksum.
 --  Its times are those of the open transmitter (DIY-Multiprotocol-TX-Module):
 --  when it sends, when it has switched to listening, when it stops.
 with Machine; use Machine;

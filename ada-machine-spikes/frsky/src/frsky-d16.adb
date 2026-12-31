@@ -1,5 +1,5 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-package body FrSky_D16
+package body FrSky.D16
   with SPARK_Mode
 is
 
@@ -242,4 +242,4 @@ is
          when 2 => FCC_V1,
          when 3 => Modem ((Made_For => FCC, Speaks => V2, others => <>)));
 
-end FrSky_D16;
+end FrSky.D16;

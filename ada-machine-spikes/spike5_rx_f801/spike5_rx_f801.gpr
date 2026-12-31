@@ -3,8 +3,6 @@ with "../machine/machine.gpr";
 with "../machine_blocking/machine_blocking.gpr";
 with "../cc2500/cc2500.gpr";
 with "../frsky/frsky.gpr";
-with "../frsky_d8/frsky_d8.gpr";
-with "../frsky_d16/frsky_d16.gpr";
 with "../atmega328p_hal/atmega328p_hal.gpr";
 with "../avrada_rts/avrada_rts.gpr";
 with "../avrada_rts/avr_tool_options.gpr";

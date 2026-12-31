@@ -1,8 +1,8 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
---  FrSky_D8 -- the packets of FrSky's D8 (V8/D) radio-control protocol, as
+--  FrSky.D8 -- the packets of FrSky's D8 (V8/D) radio-control protocol, as
 --  a receiver sees them. Pure computation: no radio, no clock, no state, so
 --  it is proved and tested on the host. FrSky.Receiver is the state machine
---  that uses it, through FrSky_D8.Protocol.
+--  that uses it, through FrSky.D8.Protocol.
 --
 --  Protocol, as published by the open transmitter and receiver projects
 --  (sources in spike5_rx_f801/README.md); this is an implementation of its
@@ -14,9 +14,7 @@
 --    * Which 47 channels, and the transmitter's identity, the receiver
 --      learns once, while binding: ten packets with five entries each, on
 --      radio channel 0.
-with Machine; use Machine;
-with FrSky; use FrSky;
-package FrSky_D8
+package FrSky.D8
   with Pure, SPARK_Mode
 is
    --  A packet as read from the radio: a length byte, the 17 bytes it
@@ -165,4 +163,4 @@ is
      (Settings);
    function Modem (D : Details) return Modem_Settings is (Settings);
 
-end FrSky_D8;
+end FrSky.D8;

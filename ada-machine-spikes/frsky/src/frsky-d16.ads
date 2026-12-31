@@ -1,9 +1,9 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
---  FrSky_D16 -- the packets of FrSky's ACCST D16 radio-control protocol
+--  FrSky.D16 -- the packets of FrSky's ACCST D16 radio-control protocol
 --  (called D16 or X in transmitter menus), as a receiver sees them. Pure
 --  computation: no radio, no clock, no state, so it is proved and tested on
 --  the host. FrSky.Receiver is the state machine that uses it, through
---  FrSky_D16.Protocol.
+--  FrSky.D16.Protocol.
 --
 --  Protocol, as published by the open transmitter and receiver projects
 --  (sources in spike5_rx_f801/README.md); this is an implementation of its
@@ -18,9 +18,7 @@
 --      Neither understands the other: another way to bind, a hop table that
 --      follows from the identity, and the chip's checksum added to the
 --      protocol's own. Binding finds out the variant.
-with Machine; use Machine;
-with FrSky; use FrSky;
-package FrSky_D16
+package FrSky.D16
   with Pure, SPARK_Mode
 is
    type Region  is (LBT, FCC);
@@ -214,4 +212,4 @@ is
    function Modem_To_Bind (A : Bind_Attempt) return Modem_Settings;
    function Modem (D : Details) return Modem_Settings;
 
-end FrSky_D16;
+end FrSky.D16;

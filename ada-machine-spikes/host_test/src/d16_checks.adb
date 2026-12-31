@@ -4,14 +4,14 @@ with Machine; use Machine;
 with Machine.Blocking.Generic_SPI_Master, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with Machine.SPI.Generic_Chip_Select;
-with CC2500, FrSky.Receiver, FrSky_D16.Protocol;
+with CC2500, FrSky.Receiver, FrSky.D16.Protocol;
 with Mock_D16_Link;
 
 package body D16_Checks
   with SPARK_Mode => Off     --  prints; spike 5's Rx_Board proves the receiver
 is
    package Link renames Mock_D16_Link;
-   package D16  renames FrSky_D16;
+   package D16  renames FrSky.D16;
    use type Link.Microseconds, Link.Variant;
    use type FrSky.Transmitter_Id, FrSky.RSSI_dBm;
    use type FrSky.Servo_Pulse;
@@ -27,7 +27,7 @@ is
    package Radio is new CC2500 (Bus, CS, Wait);
    package GDO0 is new Machine.GPIO.Generic_Digital_In (Link.GDO0);
    package Receiver is new FrSky.Receiver
-     (FrSky_D16.Protocol, Radio, GDO0, Link.Ticks, 1_000, Link.Now);
+     (FrSky.D16.Protocol, Radio, GDO0, Link.Ticks, 1_000, Link.Now);
    use type Receiver.Event;
 
    Ok_So_Far : Boolean := True;
@@ -249,7 +249,7 @@ is
       Name   : constant String := V'Image & ": ";
       Count  : Tally;
       Bound  : Boolean;
-      B      : FrSky_D16.Protocol.Full_Binding;
+      B      : FrSky.D16.Protocol.Full_Binding;
       Before : Natural;
       Start  : Link.Microseconds;
 

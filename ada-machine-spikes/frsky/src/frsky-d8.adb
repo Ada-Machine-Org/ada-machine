@@ -1,5 +1,5 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-package body FrSky_D8
+package body FrSky.D8
   with SPARK_Mode
 is
 
@@ -97,4 +97,4 @@ is
       Reply := Telemetry (Id, A1, A2, RSSI, L.To_Echo);
    end Make_Reply;
 
-end FrSky_D8;
+end FrSky.D8;

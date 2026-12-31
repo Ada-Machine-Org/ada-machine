@@ -183,8 +183,6 @@ HOST_CRATES := \
 	bme280 \
 	cc2500 \
 	frsky \
-	frsky_d8 \
-	frsky_d16 \
 	sht3x \
 	mq2 \
 	avr_isp \
