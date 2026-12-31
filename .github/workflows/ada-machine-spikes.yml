@@ -136,6 +136,7 @@ jobs:
             ada-machine-spikes/spike5_rx_f801/bin/spike5_rx_f801
             ada-machine-spikes/spike5_rx_f801/bin/d8/spike5_rx_f801
             ada-machine-spikes/spike5_rx_f801/bin/d16/spike5_rx_f801
+            ada-machine-spikes/spike5_rx_f801/bin/lr12/spike5_rx_f801
             ada-machine-spikes/spike5_rx_f801/bin/hang_test/hang_test_not_for_use
           if-no-files-found: error
 
@@ -284,8 +285,8 @@ jobs:
           name: spike2_avr-atmega328p-testmode-elf
           path: elfs
 
-      # As above: rx/spike5_rx_f801 (both protocols), rx/d8/spike5_rx_f801,
-      # rx/d16/spike5_rx_f801, and rx/hang_test/hang_test_not_for_use.
+      # As above: rx/spike5_rx_f801 (all protocols), those for one protocol in
+      # rx/d8, rx/d16 and rx/lr12, and rx/hang_test/hang_test_not_for_use.
       - name: Download the spike5_rx_f801 ELFs
         uses: actions/download-artifact@v8
         with:

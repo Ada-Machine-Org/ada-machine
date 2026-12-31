@@ -16,7 +16,7 @@ project Spike5_Rx_F801 is
 
    --  The radio protocol is set in alire.toml. -XRX_PROTOCOL is for building
    --  every variant without editing it, as the Makefile does.
-   type Protocol_Kind is ("Auto", "D8", "D16");
+   type Protocol_Kind is ("Auto", "D8", "D16", "LR12");
    Protocol : Protocol_Kind :=
      external ("RX_PROTOCOL", Spike5_Rx_F801_Config.Protocol);
 
@@ -43,6 +43,9 @@ project Spike5_Rx_F801 is
       when "D16" =>
          Protocol_Dir := "/d16";
          Protocol_Sources := "src/d16";
+      when "LR12" =>
+         Protocol_Dir := "/lr12";
+         Protocol_Sources := "src/lr12";
    end case;
 
    --  portable/ is also compiled, and tested, by host_test.

@@ -1,7 +1,7 @@
 name = "spike5_rx_f801"
 version = "0.1.0-dev"
 description = "Ada Machine spike 5: radio-control receiver firmware for the RX-F801"
-long-description = "Ada Machine spike 5: FrSky D8 and D16 compatible 8-channel receiver on the RX-F801 (ATmega328P + CC2500)"
+long-description = "Ada Machine spike 5: FrSky D8, D16 and LR12 compatible 8-channel receiver on the RX-F801 (ATmega328P + CC2500)"
 authors = ["Manuel Stahl"]
 maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
 maintainers-logins = ["thymythos"]
@@ -14,11 +14,11 @@ executables = ["spike5_rx_f801"]
 [configuration]
 generate_c = false
 
-#  The radio protocol. "Auto" speaks both, and finds out while binding which
-#  one the transmitter uses. "D8" and "D16" are for a smaller image: the other
-#  protocol is not in it. See README.md.
+#  The radio protocol. "Auto" speaks all of them, and finds out while binding
+#  which one the transmitter uses. "D8", "D16" and "LR12" are for a smaller
+#  image: the other protocols are not in it. See README.md.
 [configuration.variables]
-Protocol = { type = "Enum", values = ["Auto", "D8", "D16"], default = "Auto" }
+Protocol = { type = "Enum", values = ["Auto", "D8", "D16", "LR12"], default = "Auto" }
 
 [configuration.values]
 #  The crystal of the RX-F801.

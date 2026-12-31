@@ -6,10 +6,11 @@
  *   rx_harness [-v] [-p PROTOCOL] [--sixteen] [--hang-test]
  *              [--bind-with <elf>] <elf>
  *
- * PROTOCOL is what the transmitter speaks: d8 (the default), or D16 as lbt1,
- * lbt2, fcc1 or fcc2 (region and version). The firmware has to be built for
- * that, or for both. --sixteen: D16 with 16 channels instead of 8; both are
- * sent as an X-Lite was seen to do it (d16_values). --hang-test is for the image that hangs on purpose.
+ * PROTOCOL is what the transmitter speaks: d8 (the default), D16 as lbt1,
+ * lbt2, fcc1 or fcc2 (region and version), or lr12. The firmware has to be
+ * built for that, or for all of them. --sixteen: D16 with 16 channels instead
+ * of 8; both, and LR12's 12, are sent as an X-Lite was seen to do it
+ * (d16_values). --hang-test is for the image that hangs on purpose.
  * --bind-with: another firmware does the binding, and the one under test
  * works with what that has stored.
  *
@@ -24,6 +25,8 @@
  *   failsafe  D16, with settings for the failsafe in the transmitter: heard,
  *             stored, put out; then with what is stored: power-up, restart by
  *             the watchdog, other resets, a dead radio chip; binding anew
+ *             LR12, with settings of the same transmitter's D16 in the EEPROM:
+ *             not put out, and cleared by binding anew
  *   old       a binding as the firmware of before the record store kept it:
  *             used; damaged; replaced, with the power failing on the way
  *   worn      a byte of the EEPROM cannot be written
@@ -41,7 +44,9 @@
  * their durations. It hears a packet if it was listening on the packet's
  * channel from the start (within the preamble), with the protocol's radio
  * settings, at a frequency offset the transmitter is audible at. There is no
- * noise and no RF.
+ * RF, and noise only when the chip is set up for LR12: it is simulated chip
+ * by chip then (those of the code), so it finds sync words where there are
+ * none, and its FIFO overflows if it is not read in time.
  *
  * The D16 transmitter's times (when it listens for a reply) are those of the
  * open DIY-Multiprotocol-TX-Module; FrSky's own are not published.
@@ -85,8 +90,8 @@ static struct {
 	avr_cycle_count_t first;                /* from the reset to the first */
 } wd;
 static int verbose, failures, sixteen;
-static enum { D8, LBT1, LBT2, FCC1, FCC2 } kind = D8;
-static const char *const KIND[] = {"d8", "lbt1", "lbt2", "fcc1", "fcc2"};
+static enum { D8, LBT1, LBT2, FCC1, FCC2, LR12 } kind = D8;
+static const char *const KIND[] = {"d8", "lbt1", "lbt2", "fcc1", "fcc2", "lr12"};
 
 static avr_irq_t *pin_irq(pin_t p)
 {
@@ -117,7 +122,7 @@ enum { TX_OFF, TX_BIND, TX_SEND };
 static const uint8_t ID[2] = {0xD7, 0x2D};
 #define HEARD_FROM 20                      /* FSCTRL0 values it is heard at */
 #define HEARD_TO 60
-#define SLOT US(9000)
+#define SLOT US(kind == LR12 ? 18000 : 9000)
 #define AIR US(7200)
 #define PREAMBLE US(500)
 #define RX_NUMBER 7
@@ -157,6 +162,7 @@ static struct {
 	unsigned out_of_order, asked_again;
 	int rssi, volts;                        /* D16: as last heard */
 	avr_cycle_count_t earliest, latest;     /* D16: replies, after the packet */
+	unsigned received;                      /* LR12: read to the last chip */
 } tx;
 
 static uint8_t hop(int i)
@@ -179,9 +185,8 @@ static uint8_t hop(int i)
 static int tx_hop(void) { return kind == D8 ? tx.slot % 47 : tx.slot * SKIP % 47; }
 static uint8_t tx_channel(void) { return tx.mode == TX_BIND ? 0 : hop(tx_hop()); }
 
-static uint16_t d16_checksum(const uint8_t *p, int n)
+static uint16_t checksum(const uint8_t *p, int n, uint16_t sum)
 {
-	uint16_t sum = 0;
 	while (n--) {
 		uint16_t t = (uint16_t)(sum >> 8 ^ *p++);
 		for (int i = 0; i < 8; i++) t = t & 1 ? t >> 1 ^ 0x8408 : t >> 1;
@@ -190,10 +195,12 @@ static uint16_t d16_checksum(const uint8_t *p, int n)
 	return sum;
 }
 
+static uint16_t d16_checksum(const uint8_t *p, int n) { return checksum(p, n, 0); }
+
 /* ---- CC2500 ------------------------------------------------------------ */
 
 enum { ADDR = 0x09, CHANNR = 0x0A, FSCTRL0 = 0x0C, FSCAL1 = 0x25 };
-enum { IDLE, RX, TX, CAL };
+enum { IDLE, RX, TX, CAL, OVERFLOWED };
 
 static struct {
 	uint8_t part, reg[0x2F];
@@ -206,16 +213,113 @@ static struct {
 	unsigned uncalibrated, resets, overruns;
 	unsigned cut;                           /* replies ended by the receiver */
 	avr_cycle_count_t packet_end, worst_hop;
+	/* LR12: a stream of chips */
+	avr_cycle_count_t next_chip;
+	unsigned last_chips, n_chips, synced, in_byte;
+	uint8_t ends[64];                       /* with this byte ends a packet */
+	unsigned overflows, misread;
 } cc;
+static unsigned sent_in_lr12;        /* commands to send, bytes to be sent */
 
-static void gdo0(void) { avr_raise_irq(pin_irq(GDO0), cc.rx_n > cc.rx_at); }
+static void gdo0(void)
+{
+	int fill = cc.rx_n - cc.rx_at;
+	avr_raise_irq(pin_irq(GDO0), cc.reg[2] ? fill > 0 : fill >= 4 * ((cc.reg[3] & 15) + 1));
+}
 
-static void enter(int state) { cc.state = state; cc.since = avr->cycle; }
+static void enter(int state)
+{
+	cc.state = state;
+	cc.since = avr->cycle;
+	cc.synced = cc.n_chips = 0;
+	cc.next_chip = avr->cycle + US(90);                 /* the synthesizer */
+}
 
 static uint8_t calibration_of(uint8_t channel) { return channel ^ 0x5A; }
 
+/* ---- LR12, chip by chip ------------------------------------------------ */
+
+#define CHIP US(8)
+#define LR12_CHIPS (184 * 11)
+static uint8_t lr12_air[LR12_CHIPS];                    /* the present packet */
+
+static unsigned noise(void)
+{
+	static uint32_t seed = 4711;
+	seed = (uint32_t)((uint64_t)seed * 48271 % 2147483647);
+	return seed >> 9 & 1;
+}
+
+static int lr12_settings(void)
+{
+	static const uint8_t want[][2] = {
+		{0x02, 0x00}, {0x03, 0x03}, {0x04, 0x6F}, {0x05, 0x12},
+		{0x07, 0x00}, {0x08, 0x02}, {0x0B, 0x0A}, {0x0D, 0x5C},
+		{0x0E, 0x76}, {0x0F, 0x27}, {0x10, 0x5C}, {0x11, 0x3B},
+		{0x12, 0x01}, {0x13, 0x23}, {0x14, 0x7A}, {0x15, 0x47}};
+	for (size_t i = 0; i < sizeof want / sizeof want[0]; i++)
+		if (cc.reg[want[i][0]] != want[i][1]) return 0;
+	return 1;
+}
+
+static void receive_chip(void)
+{
+	int offset = (int8_t)cc.reg[FSCTRL0], at = -1;
+	unsigned chip;
+	if (kind == LR12 && tx.mode != TX_OFF && cc.next_chip >= tx.start && tx.slot >= 0 &&
+	    cc.reg[CHANNR] == tx_channel() && offset >= HEARD_FROM && offset <= HEARD_TO)
+		at = (int)((cc.next_chip - tx.start) / CHIP);
+	if (at >= LR12_CHIPS) at = -1;
+	chip = at >= 0 ? lr12_air[at] : noise();
+	cc.last_chips = (cc.last_chips << 1 | chip) & 0xFFFF;
+	if (!cc.synced) {
+		if (cc.n_chips < 16) cc.n_chips++;
+		if (cc.n_chips == 16 && __builtin_popcount(cc.last_chips ^ 0x6F12) <= 1) {
+			cc.synced = 1;
+			cc.in_byte = 0;
+			if (cc.reg[FSCAL1] != calibration_of(cc.reg[CHANNR])) cc.uncalibrated++;
+		}
+	} else if (++cc.in_byte == 8) {
+		cc.in_byte = 0;
+		if (cc.rx_at) {
+			memmove(cc.rx, cc.rx + cc.rx_at, (size_t)(cc.rx_n - cc.rx_at));
+			memmove(cc.ends, cc.ends + cc.rx_at, (size_t)(cc.rx_n - cc.rx_at));
+			cc.rx_n -= cc.rx_at;
+			cc.rx_at = 0;
+		}
+		if (cc.rx_n == 64) {
+			cc.overflows++;
+			cc.state = OVERFLOWED;
+			return;
+		}
+		/* The packet's last chip is in this byte, or this byte's first one
+		 * is the first behind it. */
+		int gone = (int)((cc.next_chip - tx.start) / CHIP) - (LR12_CHIPS - 1);
+		cc.ends[cc.rx_n] = kind == LR12 && tx.mode == TX_SEND && gone >= 0 && gone < 8;
+		cc.rx[cc.rx_n++] = (uint8_t)cc.last_chips;
+		gdo0();
+	}
+}
+
+static void receive_chips(void)
+{
+	if (cc.state != RX || !lr12_settings()) return;
+	while (cc.state == RX && cc.next_chip <= avr->cycle) {
+		receive_chip();
+		cc.next_chip += CHIP;
+	}
+}
+
+static avr_cycle_count_t chip_clock(avr_t *a, avr_cycle_count_t when, void *param)
+{
+	(void)a; (void)param;
+	receive_chips();
+	return when + 4 * CHIP;
+}
+
 static void settle(void)                      /* transitions of its own accord */
 {
+	receive_chips();
 	if (cc.state == TX && avr->cycle - cc.since >= reply_air()) cc.state = IDLE;
 	if (cc.state == CAL && avr->cycle - cc.since >= US(721)) {
 		cc.reg[FSCAL1] = calibration_of(cc.reg[CHANNR]);
@@ -317,6 +421,11 @@ static void d16_reply(void)
 
 static void send_reply(void)
 {
+	if (lr12_settings()) {                              /* never wanted */
+		sent_in_lr12++;
+		enter(TX);
+		return;
+	}
 	if (kind != D8) { d16_reply(); return; }
 	/* For the telemetry slot that begins about now: it must not start on
 	 * the transmitter's own packet, nor after it has begun to listen. */
@@ -348,6 +457,7 @@ static void strobe(uint8_t s)
 		break;
 	case 0x33: enter(CAL); break;
 	case 0x34:
+		if (cc.state == OVERFLOWED) break;
 		enter(RX);
 		if (cc.packet_end) {
 			avr_cycle_count_t t = avr->cycle - cc.packet_end;
@@ -356,8 +466,11 @@ static void strobe(uint8_t s)
 		}
 		break;
 	case 0x35: send_reply(); cc.packet_end = 0; break;   /* no hop to measure */
-	case 0x36: enter(IDLE); break;
-	case 0x3A: cc.rx_n = cc.rx_at = 0; break;
+	case 0x36: if (cc.state != OVERFLOWED) enter(IDLE); break;
+	case 0x3A:
+		cc.rx_n = cc.rx_at = 0;
+		if (cc.state == OVERFLOWED) enter(IDLE);
+		break;
 	case 0x3B: cc.tx_n = 0; break;
 	}
 	gdo0();
@@ -370,7 +483,7 @@ static uint8_t next_out(void)            /* what the next data byte will return 
 	uint8_t a = cc.header & 0x3F;
 	if (!(cc.header & 0x80)) return 0;
 	if (a == 0x3F) return cc.rx_at < cc.rx_n ? cc.rx[cc.rx_at] : 0;
-	if (a >= 0x30) return a == 0x30 ? cc.part : 0;
+	if (a >= 0x30) return a == 0x30 ? cc.part : a == 0x34 ? 0xE0 : 0;
 	return a < 0x2F ? cc.reg[a] : 0;
 }
 
@@ -385,9 +498,15 @@ static void byte_done(uint8_t v)
 		return;
 	}
 	if (a == 0x3F && (cc.header & 0x80)) {
+		/* While it receives, the last byte may come out wrong (errata). */
+		if (lr12_settings()) {
+			if (cc.rx_n - cc.rx_at < (cc.state == RX ? 2 : 1)) cc.misread++;
+			else tx.received += cc.ends[cc.rx_at];
+		}
 		if (cc.rx_at < cc.rx_n && ++cc.rx_at == cc.rx_n) cc.rx_at = cc.rx_n = 0;
 		gdo0();
 	} else if (a == 0x3F) {
+		sent_in_lr12 += (unsigned)lr12_settings();
 		if (cc.tx_n < 64) cc.txf[cc.tx_n++] = v; else cc.overruns++;
 	} else if (a < 0x2F && !(cc.header & 0x80)) {
 		cc.reg[a] = v;
@@ -423,6 +542,52 @@ static void on_sck(avr_irq_t *irq, uint32_t value, void *param)
 }
 
 /* ---- on air ------------------------------------------------------------ */
+
+/* LR12: 6 bytes preamble and the packet, lowest bit first, each bit as eleven
+ * chips. Six places, each for a channel or the sixth after it. */
+static void lr12_packet(void)
+{
+	static const char code[] = "11100010010";
+	uint8_t p[23], *q = p + 6;
+	uint16_t sum;
+	memset(p, 0xAA, 6);
+	memset(q, 0, 17);
+	q[0] = 0x4E;
+	if (tx.mode == TX_BIND) {
+		q[4] = ID[0]; q[5] = ID[1];
+		q[6] = (uint8_t)(5 * tx.slot);
+		for (int i = 0; i < 5; i++) q[7 + i] = q[6] + i < 47 ? hop(q[6] + i) : 0;
+		q[12] = 2; q[13] = RX_NUMBER;
+	} else {
+		unsigned v[6];
+		q[1] = ID[0]; q[2] = ID[1]; q[3] = 2;
+		q[4] = (uint8_t)((SKIP & 3) << 6 | tx_hop());
+		q[5] = SKIP >> 2;
+		for (int i = 0; i < 6; i++) {
+			unsigned bit = 1U << i;
+			if (tx.raw[i] != tx.told[i] || tx.was_upper & bit) {
+				v[i] = tx.raw[i] - 1226U;
+				tx.told[i] = tx.raw[i];
+				tx.was_upper &= ~bit;
+			} else {
+				v[i] = 0x800 | (i < 2 ? tx.raw[6 + i] - 1226U : 1024);
+				tx.was_upper |= bit;
+			}
+		}
+		for (int i = 0; i < 3; i++) {
+			q[6 + 3 * i] = (uint8_t)v[2 * i];
+			q[7 + 3 * i] = (uint8_t)(v[2 * i] >> 8 | v[2 * i + 1] << 4);
+			q[8 + 3 * i] = (uint8_t)(v[2 * i + 1] >> 4);
+		}
+		tx.sent++;
+	}
+	sum = checksum(q + 1, 14, tx.mode == TX_SEND ? RX_NUMBER : 0);
+	q[15] = (uint8_t)(sum >> 8);
+	q[16] = (uint8_t)sum;
+	for (int bit = 0; bit < 184; bit++)
+		for (int i = 0; i < 11; i++)
+			lr12_air[11 * bit + i] = (code[i] == '1') == (p[bit / 8] >> bit % 8 & 1);
+}
 
 /* A D16 packet with its two status bytes; its size. */
 static int d16_packet(uint8_t *p)
@@ -513,7 +678,9 @@ static avr_cycle_count_t slot_start(avr_t *a, avr_cycle_count_t when, void *para
 	if (tx.mode == TX_OFF) return 0;
 	tx.start = when;
 	tx.slot = (tx.slot + 1) % (tx.mode == TX_BIND ? 10 : 188);
-	if (kind != D8 || tx.mode == TX_BIND || tx.slot % 4 != 3) {
+	if (kind == LR12)
+		lr12_packet();
+	else if (kind != D8 || tx.mode == TX_BIND || tx.slot % 4 != 3) {
 		tx.pending = 1;
 		avr_cycle_timer_register(a, packet_air() - (a->cycle - when), packet_end, NULL);
 	} else
@@ -536,6 +703,7 @@ static void transmit(int mode)
 
 static void reset_counts(void)
 {
+	tx.received = 0;
 	tx.sent = tx.lost = tx.replies = tx.bad_replies = tx.telemetry_slots = 0;
 	tx.out_of_order = tx.asked_again = 0;
 	tx.earliest = tx.latest = 0;
@@ -673,6 +841,7 @@ static void power_up(const char *name, uint8_t *eeprom, int jumper, uint8_t part
 	avr_irq_register_notify(pin_irq(LED), on_led, NULL);
 	for (int i = 0; i < 8; i++)
 		avr_irq_register_notify(pin_irq(SERVO[i]), on_servo, (void *)(intptr_t)i);
+	avr_cycle_timer_register(avr, 4 * CHIP, chip_clock, NULL);
 }
 
 /* The processor was reset: its pins are inputs now, without simavr telling
@@ -689,6 +858,7 @@ static void after_reset(void)
 	}
 	if (led.on) { led.on = 0; led.changes++; led.last = avr->cycle; }
 	pin_irq(LED)->value = 0;
+	avr_cycle_timer_register(avr, 4 * CHIP, chip_clock, NULL);
 	if (tx.mode == TX_OFF) return;
 	if (tx.pending)
 		avr_cycle_timer_register(avr, tx.start + packet_air() - avr->cycle, packet_end, NULL);
@@ -843,12 +1013,14 @@ static void read_eeprom(uint8_t *to)
 /* What the receiver has to have stored in an EEPROM that was erased. */
 static void check_binding(const uint8_t *eeprom, int old)
 {
-	static const uint8_t details[] = {0, 8, 10, 9, 11};  /* region, version, telemetry on */
+	static const uint8_t details[][2] = {    /* D16: region, version, telemetry on */
+		{0, 0}, {8, RX_NUMBER}, {10, RX_NUMBER}, {9, RX_NUMBER}, {11, RX_NUMBER},
+		{RX_NUMBER, 0}};
 	const uint8_t *b = old ? eeprom : eeprom + PLACE + 2;
 	int table = b[1] == ID[0] && b[2] == ID[1];
 	for (int i = 0; i < 47; i++) table = table && b[4 + i] == hop(i);
 	check(table, "EEPROM: the transmitter's id and hop table");
-	check(b[0] == (kind == D8 ? 0xD8 : 0x16), "EEPROM: the protocol's tag");
+	check(b[0] == (kind == D8 ? 0xD8 : kind == LR12 ? 0x12 : 0x16), "EEPROM: the protocol's tag");
 	if (old)
 		check(b[old_size()] == old_sum(b) && is_erased(eeprom, old_size() + 1, 1024),
 		      "EEPROM: the old format, and nothing else");
@@ -857,10 +1029,11 @@ static void check_binding(const uint8_t *eeprom, int old)
 		      && is_erased(eeprom, PLACE + PLACE_SIZE, 1024),
 		      "EEPROM: one intact record, and nothing else");
 	if (kind != D8 || !old)
-		check(kind == D8 ? !b[DETAILS] && !b[DETAILS + 1]
-		      : b[DETAILS] == details[kind] && b[DETAILS + 1] == RX_NUMBER,
-		      "EEPROM: variant (%u) and receiver number (%u)", b[DETAILS], b[DETAILS + 1]);
-	check((int8_t)b[3] >= 37 && (int8_t)b[3] <= 43,
+		check(!memcmp(b + DETAILS, details[kind], 2),
+		      "EEPROM: the protocol's own part (%u, %u)", b[DETAILS], b[DETAILS + 1]);
+	/* LR12 is searched for in steps of 16, the others in steps of 4. */
+	int off = kind == LR12 ? 8 : 3;
+	check((int8_t)b[3] >= 40 - off && (int8_t)b[3] <= 40 + off,
 	      "EEPROM: frequency offset %d, the middle is 40", (int8_t)b[3]);
 }
 
@@ -888,6 +1061,14 @@ static void check_d16_link(void)
 	      "telemetry: %.2f V, with a supply of 3.30 V", tx.volts * 26.4 / 255);
 	check(!tx.out_of_order && !tx.asked_again,
 	      "telemetry: %u out of sequence, %u requests to repeat", tx.out_of_order, tx.asked_again);
+}
+
+static void check_lr12_link(void)
+{
+	check(tx.sent >= 277 && tx.received + 1 >= tx.sent,
+	      "5 s: %u packets sent, %u read to the end", tx.sent, tx.received);
+	check(!cc.overflows && !cc.misread,
+	      "the FIFO overflowed %u times, and was read too early %u times", cc.overflows, cc.misread);
 }
 
 /* An endless loop where the main program is now; interrupts go on. */
@@ -1248,6 +1429,37 @@ static void check_failsafe(const uint8_t *bound)
 	check(lost() && pulses() == 0, "transmitter lost: no pulses");
 }
 
+/* LR12 has no settings, and those of the same transmitter's D16 are not its. */
+static void check_no_failsafe(const uint8_t *bound)
+{
+	uint8_t image[1024], after[1024], *p = image + FS_PLACE;
+
+	memcpy(image, bound, sizeof image);
+	p[0] = 1; p[1] = 0xF5;
+	p[2] = 0x16; p[3] = ID[0]; p[4] = ID[1]; p[5] = 8; p[6] = RX_NUMBER;
+	for (int i = 0; i < 16; i++) { p[7 + 2 * i] = 2250 >> 8; p[8 + 2 * i] = 2250 & 0xFF; }
+	uint16_t c = crc(p, FS_SIZE - 2);
+	p[FS_SIZE - 2] = (uint8_t)(c >> 8);
+	p[FS_SIZE - 1] = (uint8_t)c;
+	power_up("failsafe: stored for D16, bound with LR12", image, 0, 0x80);
+	set_values(first);
+	found();
+	run(MS(500));
+	check(led.on && as_sent(tx.raw, 0xFF), "works");
+	check(lost() && pulses() == 0, "transmitter lost: no pulses");
+	read_eeprom(after);
+	check(!memcmp(after, image, sizeof after), "... nothing was written");
+
+	power_up("failsafe: stored for D16, bound anew with LR12", image, 1, 0x80);
+	run(MS(200));
+	transmit(TX_BIND);
+	for (int i = 0; i < 12000 && led.changes < 2; i++) run(MS(1));
+	read_eeprom(after);
+	int zeros = 1;
+	for (int i = 2; i < FS_SIZE - 2; i++) zeros = zeros && !after[FS_PLACE + FS_SIZE + i];
+	check(!led.on && zeros && after[FS_PLACE + FS_SIZE] == 2, "the settings are cleared");
+}
+
 static void check_worn(uint8_t *erased)
 {
 	uint8_t after[1024];
@@ -1297,14 +1509,14 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-p") && i + 1 < argc) {
 			int k = 0;
 			i++;
-			while (k <= FCC2 && strcmp(argv[i], KIND[k])) k++;
-			if (k > FCC2) { elf = NULL; break; }
+			while (k <= LR12 && strcmp(argv[i], KIND[k])) k++;
+			if (k > LR12) { elf = NULL; break; }
 			kind = k;
 		}
 		else elf = argv[i];
 	if (!elf || elf_read_firmware(elf, &tested) ||
 	    (binder && elf_read_firmware(binder, &fw))) {
-		fprintf(stderr, "usage: rx_harness [-v] [-p d8|lbt1|lbt2|fcc1|fcc2] [--sixteen] [--hang-test] [--bind-with <elf> [--old-format]] <elf>\n");
+		fprintf(stderr, "usage: rx_harness [-v] [-p d8|lbt1|lbt2|fcc1|fcc2|lr12] [--sixteen] [--hang-test] [--bind-with <elf> [--old-format]] <elf>\n");
 		return 64;
 	}
 	if (!binder) fw = tested;
@@ -1324,12 +1536,13 @@ int main(int argc, char **argv)
 
 	if (!hangs) {
 		run(MS(100));
-		check_flashes("transmitter still binding", kind == D8 ? 1 : 2);
+		check_flashes("transmitter still binding", kind == D8 ? 1 : kind == LR12 ? 4 : 2);
 		set_values(first);
 		transmit(TX_SEND);
 		run(MS(3000));
-		check_flashes("transmitter in operation", kind == D8 ? 1 : sixteen ? 3 : 2);
-		check(tx.replies > 100, "... and answered already: %u replies", tx.replies);
+		check_flashes("transmitter in operation", kind == D8 ? 1 : kind == LR12 ? 4 : sixteen ? 3 : 2);
+		if (kind != LR12)
+			check(tx.replies > 100, "... and answered already: %u replies", tx.replies);
 	}
 
 	avr_cycle_count_t unserved = wd.longest;
@@ -1349,8 +1562,8 @@ int main(int argc, char **argv)
 	reset_pulses();
 	reset_counts();
 	run(MS(5000));
-	if (kind == D8) check_d8_link(); else check_d16_link();
-	check(cc.cut == 0, "telemetry: %u replies cut short by the receiver", cc.cut);
+	if (kind == D8) check_d8_link(); else if (kind == LR12) check_lr12_link(); else check_d16_link();
+	if (kind != LR12) check(cc.cut == 0, "telemetry: %u replies cut short by the receiver", cc.cut);
 	check(cc.uncalibrated == 0, "every channel used with its own calibration");
 	check_pulses("first values");
 	set_values(second);
@@ -1381,9 +1594,10 @@ int main(int argc, char **argv)
 	      "watchdog: served every %.0f ms at the latest, binding included (time-out 250, nominal)",
 	      ms(unserved));
 
-	if (kind != D8) check_upper(bound);
-	if (kind != D8 && !old) check_failsafe(bound);
-	if (!old) check_old_format(bound);
+	if (kind != D8 && kind != LR12) check_upper(bound);
+	if (kind != D8 && kind != LR12 && !old) check_failsafe(bound);
+	if (kind == LR12) check_no_failsafe(bound);
+	if (!old && kind != LR12) check_old_format(bound);
 	if (!binder && !sixteen) check_worn(erased);
 	check_restart("watchdog: the radio driver hangs", bound, 1, 0);
 	check_restart("watchdog: the main loop hangs", bound, 0, 0);
@@ -1411,6 +1625,7 @@ int main(int argc, char **argv)
 	power_up("no radio, binding", erased, 1, 0x00);
 	blinks("radio does not answer, jumper set", 10);
 
+	check(sent_in_lr12 == 0, "it never sends when set up for LR12");
 	check(driven_inputs == 0, "the radio's outputs are never driven by the MCU");
 	printf("sim-rx: ");
 	if (failures) printf("%d checks FAILED (%s)\n", failures, KIND[kind]);
