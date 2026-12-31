@@ -175,6 +175,7 @@ HOST_CRATES := \
 	frsky_d8 \
 	sht3x \
 	mq2 \
+	avr_isp \
 	time_rng_target \
 	rp2040_pac \
 	rp2040_hal \

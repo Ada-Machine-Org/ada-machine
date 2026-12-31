@@ -8,7 +8,7 @@ maintainers-logins = ["thymythos"]
 licenses = "Apache-2.0 WITH LLVM-exception"
 tags = ["embedded", "machine", "test", "bme280", "i2c", "rng"]
 
-executables = ["host_test", "dump_log_stream"]
+executables = ["host_test", "dump_log_stream", "isp_over_pipe"]
 
 #  Ada-only project; skip Alire's C-header generation for the config unit.
 [configuration]
@@ -25,6 +25,7 @@ cc2500          = "*"
 frsky_d8        = "*"
 sht3x           = "*"
 mq2             = "*"
+avr_isp         = "*"
 
 [[pins]]
 machine         = { path = "../machine" }
@@ -37,6 +38,7 @@ cc2500          = { path = "../cc2500" }
 frsky_d8        = { path = "../frsky_d8" }
 sht3x           = { path = "../sht3x" }
 mq2             = { path = "../mq2" }
+avr_isp         = { path = "../avr_isp" }
 
 # The only crate in this spike meant to be built with the *host* GNAT
 # (no MCU HAL/PAC, no cross runtime) -- it exercises exactly the part

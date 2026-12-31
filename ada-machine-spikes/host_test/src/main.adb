@@ -34,6 +34,7 @@ with Rx_Checks;
 with Bitbang_I2C_Checks;
 with SHT3x_Checks;
 with MQ2_Checks;
+with Avr_Isp_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -331,6 +332,16 @@ begin
       end if;
       MQ2_Checks.Run (Envy_Ok);
       if not Envy_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  Spike 7: programmer for the ATmega328P.
+   declare
+      Isp_Ok : Boolean;
+   begin
+      Avr_Isp_Checks.Run (Isp_Ok);
+      if not Isp_Ok then
          Failed := True;
       end if;
    end;
