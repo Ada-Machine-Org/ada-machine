@@ -246,6 +246,18 @@ is
       Check ("pulses: one per channel, as long as asked, one after the other",
              Length = (3_000, 2_000, 4_400) and then not Overlap);
       Check ("pulses: the frame keeps its length", Total = 40_000);
+      Train.Step (W);
+      Train.Set ((1_000, 1_000, 1_000));
+      Train.Set ((2_001, 2_002, 2_003));
+      Train.Step (W);
+      Check ("pulses: Set, even twice, does not touch the running frame",
+             W = 2_000);
+      Train.Step (W);
+      Check ("... to its last pulse", W = 4_400);
+      Train.Step (W);
+      One_Frame (4);
+      Check ("... and the last order is the next frame",
+             Length = (2_001, 2_002, 2_003) and then Total = 40_000);
       Train.Step (W);                          --  the next frame has begun
       Train.Stop;
       Train.Step (W);

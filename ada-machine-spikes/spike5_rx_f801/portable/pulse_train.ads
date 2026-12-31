@@ -4,8 +4,9 @@
 --  calls Step at every edge; Step moves the pins and says how long to wait
 --  for the next one.
 --
---  Set and Stop belong to the main program, Step to the interrupt. The
---  caller keeps them from interrupting each other (Critical_Section).
+--  Set and Stop belong to the main program, Step to the interrupt. Step may
+--  interrupt them anywhere, so nobody has to hold interrupts off, which
+--  would move an edge. The main program must not interrupt Step.
 --  Either takes effect with the next frame, so a pulse is never cut short.
 generic
    type Channel is range <>;
@@ -31,7 +32,7 @@ is
    type Widths is array (Channel) of Width;
 
    procedure Set (W : Widths)          --  and run
-     with Global => (Output => Orders);
+     with Global => (In_Out => Orders);
    procedure Stop                      --  no pulses: all pins stay low
      with Global => (In_Out => Orders);
    procedure Step (Wait : out Ticks);

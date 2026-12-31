@@ -1,15 +1,19 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 package body Pulse_Train
   with SPARK_Mode,
-       Refined_State => (Orders   => (Wanted, Running),
+       Refined_State => (Orders   => (Wanted, Newest, Running),
                          Progress => (Current, In_Gap, Active, Used))
 is
-   --  Volatile, so that what the main program orders is in memory when the
-   --  interrupt comes.
-   Wanted  : Widths := (others => 0)
+   --  Two sets of widths: Step reads the newest, Set writes the other one
+   --  and then declares it the newest. Volatile, so that this order holds in
+   --  memory; Atomic, so that a flag is either old or new.
+   type Pair is array (Boolean) of Widths;
+   Wanted  : Pair := (others => (others => 0))
      with Volatile, Async_Readers, Async_Writers;
+   Newest  : Boolean := False
+     with Atomic, Async_Readers, Async_Writers;
    Running : Boolean := False
-     with Volatile, Async_Readers, Async_Writers;
+     with Atomic, Async_Readers, Async_Writers;
 
    --  Step's own:
    Current : Widths := (others => 0);
@@ -18,8 +22,10 @@ is
    Used    : Ticks := 0;               --  of the frame, by its pulses so far
 
    procedure Set (W : Widths) is
+      In_Use : constant Boolean := Newest;
    begin
-      Wanted := W;
+      Wanted (not In_Use) := W;
+      Newest := not In_Use;
       Running := True;
    end Set;
 
@@ -29,7 +35,8 @@ is
    end Stop;
 
    procedure Step (Wait : out Ticks) is
-      Go : constant Boolean := Running;
+      Go     : constant Boolean := Running;
+      Latest : constant Boolean := Newest;
    begin
       if not In_Gap then
          Drive (Active, High => False);
@@ -39,16 +46,18 @@ is
             return;
          end if;
          Active := Active + 1;
+         Drive (Active, High => True);
       elsif Go then
-         Current := Wanted;
-         In_Gap := False;
          Active := Channel'First;
+         Drive (Active, High => True);
+         --  Only now: the time for copying would be missing from the pulse.
+         Current := Wanted (Latest);
+         In_Gap := False;
          Used := 0;
       else
          Wait := Frame;
          return;
       end if;
-      Drive (Active, High => True);
       Wait := Current (Active);
       Used := Used + Wait;
    end Step;

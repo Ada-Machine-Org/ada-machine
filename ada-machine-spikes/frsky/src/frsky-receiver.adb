@@ -148,9 +148,18 @@ is
       Listen (Bind.Hops (Hop), Calibrated (Hop));
    end Search;
 
+   procedure Reply_If_Due is
+      T : constant Ticks := Now;
+   begin
+      if T - Last_Good >= To_Ticks (Reply_After (Extra)) then
+         Radio.Command (STX, Condition);       --  idle again when it is out
+         State := Reply_Sent;
+      end if;
+   end Reply_If_Due;
+
    --  The radio is idle and tuned: get everything ready, so that only the
    --  command to send is left for the moment it is due. On a slow bus the
-   --  frame takes longer than the wait.
+   --  frame takes longer than the wait, and that moment is now.
    procedure Prepare_Reply is
       Reply : Frame;
    begin
@@ -158,6 +167,7 @@ is
       Make_Reply (Bind.Id, Partner, Strength, Ana1, Ana2, Reply);
       Radio.Write_FIFO (Byte_Array (Reply), Condition);
       State := Reply_Due;
+      Reply_If_Due;
    end Prepare_Reply;
 
    --  The slot whose packet was due at Due is over: on to the next one.
@@ -350,10 +360,7 @@ is
             end if;
 
          when Reply_Due =>
-            if T - Last_Good >= To_Ticks (Reply_After (Extra)) then
-               Radio.Command (STX, Condition); --  idle again when it is out
-               State := Reply_Sent;
-            end if;
+            Reply_If_Due;
 
          when Reply_Sent =>
             if T - (Due + To_Ticks (Listen_After (Extra))) < Ticks'Last / 2

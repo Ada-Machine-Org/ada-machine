@@ -4,10 +4,13 @@ package body Machine.Blocking.Bitbang_SPI
 is
    use Machine.GPIO, Machine.SPI;
 
+   --  Not Integer: on AVR counting that in 16 bits took a fifth of the time.
+   type Bit_Number is range 1 .. 8;
+
    procedure Exchange_Byte (Data : in out Byte) is
       In_Level : Level;
    begin
-      for I in 1 .. 8 loop
+      for Bit in Bit_Number loop
          MOSI.Set (if Data >= 16#80# then High else Low);
          Half_Clock;
          SCK.Set (High);                       --  the device samples here

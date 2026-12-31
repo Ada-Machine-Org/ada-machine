@@ -40,9 +40,14 @@ is
    Longest_Ticks : constant :=
      FrSky.Pulse'Pos (FrSky.Longest) * (2 * Timer1.Ticks_Per_Ms) / 3_000;
 
-   type Product is range 0 .. 2 ** 31 - 1;
+   --  In 16 bits: in 32, the eight divisions took 0.3 ms, and D16's telemetry
+   --  reply waits for them.
+   Ticks_Per_3_Pulse : constant := Timer1.Ticks_Per_Ms / 500;
+   pragma Compile_Time_Error
+     (Timer1.Ticks_Per_Ms mod 500 /= 0,
+      "a servo pulse cannot be computed exactly at this F_CPU");
    function To_Ticks (P : FrSky.Servo_Pulse) return Unsigned_16 is
-     (Unsigned_16 (Product (P) * (2 * Timer1.Ticks_Per_Ms) / 3_000))
+     (Unsigned_16 (P) * Ticks_Per_3_Pulse / 3)
      with Post => To_Ticks'Result <= Longest_Ticks;
 
    package Pulses is new Pulse_Train
@@ -109,22 +114,17 @@ is
    end Check_Radio;
 
    procedure Drive_Servos (Values : FrSky.Channels) is
-      W    : Pulses.Widths;
-      Mask : Critical_Section.Mask_State;
+      W : Pulses.Widths;
    begin
       for C in W'Range loop
          W (C) := To_Ticks (Values (C));
       end loop;
-      Mask := Critical_Section.Enter;
       Pulses.Set (W);
-      Critical_Section.Leave (Mask);
    end Drive_Servos;
 
    procedure Stop_Servos is
-      Mask : constant Critical_Section.Mask_State := Critical_Section.Enter;
    begin
       Pulses.Stop;
-      Critical_Section.Leave (Mask);
    end Stop_Servos;
 
 end Rx_Board;
