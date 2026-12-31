@@ -12,7 +12,7 @@
 #   make run-rx     run the receiver firmware against a simulated CC2500 and
 #                   transmitter (rx_harness.c): the build that detects the
 #                   protocol, with every transmitter there is; the ones for D8
-#                   and D16 alone with theirs
+#                   and D16 alone with theirs. Several runs at a time
 #   make clean      remove the harness binaries and captured logs
 #
 # Variables:
@@ -25,6 +25,8 @@
 #                   in hang_test/
 #   BOOT_HEX        the image with the boot loader, and UPDATE_HEX the one that
 #                   it is given: `make sim-boot` one directory up makes both
+#   RX_JOBS         how many runs of run-rx go on at the same time (default:
+#                   half as many as there are processors)
 #   OUT_DIR         where captured USART0 bytes and decoded logs go (logs/)
 #   SIMAVR_PREFIX   install prefix of simavr (include/simavr, lib/libsimavr.a,
 #                   linked statically); if unset, pkg-config is used. Set by
@@ -105,7 +107,7 @@ runcase() { \
 }
 endef
 
-.PHONY: all run run-diag run-rx clean
+.PHONY: all run run-diag run-rx run-boot clean
 
 # The real check: hardware-faithful SPIF/TWINT behaviour, no diagnostics.
 run: avr_harness
@@ -133,19 +135,45 @@ run-diag: avr_harness
 	if [ -n "$$failed" ]; then echo "sim-avr diagnostics failed:$$failed"; exit 1; fi; \
 	echo "sim-avr diagnostics: all $$total cases passed."
 
+# The receiver's runs, each with its name and what the harness is told. They
+# do not depend on each other, so several go on at the same time: half as many
+# as there are processors, or RX_JOBS. What a run prints is in $(OUT_DIR), one
+# file each; here one line, or all of it if a check has failed. The other runs
+# still go on to their end then.
+RX_both-d8       = -p d8 $(RX_ELF)
+RX_both-lbt1     = -p lbt1 $(RX_ELF)
+RX_both-lbt2     = -p lbt2 $(RX_ELF)
+RX_both-fcc1     = -p fcc1 $(RX_ELF)
+RX_both-fcc2     = -p fcc2 $(RX_ELF)
+RX_both-lbt1-16  = -p lbt1 --sixteen $(RX_ELF)
+RX_both-fcc2-16  = -p fcc2 --sixteen $(RX_ELF)
+RX_hang-test     = --hang-test $(RX_HANG_ELF)
+RX_bound-by-d8   = --bind-with $(RX_D8_ELF) $(RX_ELF)
+RX_bound-by-d16  = -p lbt1 --bind-with $(RX_D16_ELF) $(RX_ELF)
+RX_d16-bound-by-both = -p lbt1 --bind-with $(RX_ELF) $(RX_D16_ELF)
+RX_d8            = $(RX_D8_ELF)
+RX_d16-lbt1      = -p lbt1 $(RX_D16_ELF)
+RX_d16-lbt2      = -p lbt2 $(RX_D16_ELF)
+RX_d16-fcc1      = -p fcc1 $(RX_D16_ELF)
+RX_d16-fcc2      = -p fcc2 $(RX_D16_ELF)
+RX_RUNS := both-d8 both-lbt1 both-lbt2 both-fcc1 both-fcc2 both-lbt1-16 \
+	both-fcc2-16 hang-test bound-by-d8 bound-by-d16 d16-bound-by-both d8 \
+	d16-lbt1 d16-lbt2 d16-fcc1 d16-fcc2
+RX_JOBS ?= $(shell n=`getconf _NPROCESSORS_ONLN`; expr $$n / 2 \| 1)
+
 run-rx: rx_harness
-	for p in d8 lbt1 lbt2 fcc1 fcc2 "lbt1 --sixteen" "fcc2 --sixteen"; do \
-		echo "==> both protocols, $$p"; \
-		./rx_harness -p $$p $(RX_ELF) || exit 1; \
-	done
-	./rx_harness --hang-test $(RX_HANG_ELF)
-	./rx_harness --bind-with $(RX_D8_ELF) $(RX_ELF)
-	./rx_harness -p lbt1 --bind-with $(RX_D16_ELF) $(RX_ELF)
-	./rx_harness -p lbt1 --bind-with $(RX_ELF) $(RX_D16_ELF)
-	./rx_harness $(RX_D8_ELF)
-	for p in lbt1 lbt2 fcc1 fcc2; do \
-		echo "==> D16, $$p"; ./rx_harness -p $$p $(RX_D16_ELF) || exit 1; \
-	done
+	@mkdir -p $(OUT_DIR)
+	@$(MAKE) --no-print-directory -k -j$(RX_JOBS) $(RX_RUNS:%=rx-%)
+	@echo "sim-rx: all $(words $(RX_RUNS)) runs passed."
+
+.PHONY: $(RX_RUNS:%=rx-%)
+$(RX_RUNS:%=rx-%): rx-%: rx_harness
+	@out=$(OUT_DIR)/rx-$*.txt; \
+	if ./rx_harness $(RX_$*) > $$out 2>&1; then \
+		echo "==> $*: OK, `grep -c '^PASS' $$out` checks"; \
+	else \
+		echo "==> $*: FAILED"; cat $$out; exit 1; \
+	fi
 
 run-boot: boot_harness
 	./boot_harness $(BOOT_HEX) $(UPDATE_HEX)

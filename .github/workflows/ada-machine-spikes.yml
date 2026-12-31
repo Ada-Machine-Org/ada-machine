@@ -328,7 +328,9 @@ jobs:
         run: make -C ada-machine-spikes/sim/avr run ELF_DIR="$GITHUB_WORKSPACE/elfs"
 
       - name: Run the receiver firmware
-        run: make -C ada-machine-spikes/sim/avr run-rx RX_ELF="$GITHUB_WORKSPACE/rx/spike5_rx_f801"
+        run: >-
+          make -C ada-machine-spikes/sim/avr run-rx RX_JOBS="$(nproc)"
+          RX_ELF="$GITHUB_WORKSPACE/rx/spike5_rx_f801"
 
       - name: Run the boot loader
         run: >-
