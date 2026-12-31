@@ -5,9 +5,10 @@ The RX-F801 is a small 8-channel radio-control receiver: an ATmega328P and a
 D16, output eight servo signals and send its signal strength back.
 The design is described in [SPIKES.md, Appendix E](../../SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801).
 
-> **D16 has run on an RX-F801 with a Taranis X-Lite (EU)** on 31 December 2026: [Results](#results).
-> The watchdog restarts it, seen with the image that hangs on purpose. **Telling 8 channels from 16 went wrong** on that
-> transmitter ([below](#8-or-16-channels)). D8 has run in a simulator only. Nothing has been tried at a distance, with a servo or for long: **do not fly with it.**
+> **D16 has run on an RX-F801 with a Taranis X-Lite (EU)** on 31 December 2026, and so have the detection of D16, the
+> watchdog, and an update over RX and TX: [Results](#results). The rule that tells 8 channels from 16 was made from packets of
+> that transmitter, but has itself run in the simulators only, like D8. Nothing has been tried at a distance, with a servo
+> or for long: **do not fly with it.**
 
 ## Pins
 
@@ -43,16 +44,28 @@ For another transmitter, or after a change of protocol, bind again.
 
 This is not part of binding: the transmitter does not tell, and the receiver looks at the packets in operation. Each
 value in them is marked as one of channels 1 to 8 or of 9 to 16. You can change *Ch. Range* at any time without a new binding. The servo outputs carry channels 1 to 8
-(or 9 to 16, if you choose that while binding). With 16 channels, each value comes every 18 ms instead of 9. The other
-eight channels are received and kept for a serial output, which does not exist yet. If you have bound for channels 9 to
-16 and then set the transmitter to 8 channels, there is nothing for the servos: the pulses end, as in failsafe.
+(or 9 to 16, if you choose that while binding). The other eight channels are received and kept for a serial output, which
+does not exist yet.
 
-**Open:** the X-Lite was set to `CH1-8`, and yet the receiver reported 16 (three flashes). Channels 1 to 8 are right in
-any case, since the values are kept apart. At that time, one value a second that was marked as an upper one was enough.
-Now it takes two whole packets of them within a second or so. This is what a transmitter with 16 channels sends, but
-we do not know whether it gives the right answer for the X-Lite: that radio module may send the upper channels with
-`CH1-8` too. None of the sources tells. Until the packets have been looked at, two or three flashes both mean
-"bound, D16", and no more.
+**What the X-Lite sends,** from logs of 4,400 packets with `CH1-8` and 5,100 with `CH1-16`:
+
+- With `CH1-8`, too, about half of the values are marked as channels 9 to 16. All of these are 0. With `CH1-16` none is 0;
+  a channel that nothing is assigned to is 1024, the middle.
+- So 0 means "there is no such channel". It should never be a real value: open transmitters limit those to 1 to 2046. The logs
+  do not show the X-Lite at the end of its range; their lowest value is 266.
+- Each of the eight places in a packet changes between lower and upper channel by itself, usually with every packet. But a
+  lower value that has changed goes first. While a stick moves, the upper channel in its place waits; up to 0.25 s were seen.
+
+**What the receiver makes of it.** It reports more than 8 channels if a value other than 0 has come for one of them within the last
+second. One value is enough: each packet has a checksum of 16 bits, and a channel that does not exist is marked as such.
+A channel that waits keeps its last value; there is no time limit for a single channel, because a moving stick would
+exceed any.
+
+**A channel without a value gets no pulse,** neither the 817 us that 0 would be, nor 1500 us. That is so
+
+- for a channel that the transmitter says it does not have,
+- after switching on, for a channel whose first value has not come yet (it usually takes two packets),
+- if you have bound for channels 9 to 16 and then set the transmitter to `CH1-8`: all pulses end after a second, as in failsafe.
 
 ### Firmware for one protocol
 
@@ -60,9 +73,9 @@ The Alire variable `Protocol` selects what is in the firmware:
 
 | `Protocol` | File | Flash | Static RAM |
 |---|---|---|---|
-| `Auto` (default) | `bin/spike5_rx_f801` | 13.3 KB | 435 bytes |
-| `D8` | `bin/d8/spike5_rx_f801` | 9.5 KB | 417 bytes |
-| `D16` | `bin/d16/spike5_rx_f801` | 11.5 KB | 430 bytes |
+| `Auto` (default) | `bin/spike5_rx_f801` | 13.1 KB | 429 bytes |
+| `D8` | `bin/d8/spike5_rx_f801` | 9.4 KB | 411 bytes |
+| `D16` | `bin/d16/spike5_rx_f801` | 11.3 KB | 424 bytes |
 
 There are 32 KB and 2 KB. The linker allows 30,592 bytes of flash, so that the [boot loader](#update-over-rx-and-tx) always fits. Set it in [`alire.toml`](alire.toml), under
 `[configuration.values]`:
@@ -128,7 +141,9 @@ Then bind.
 
 ## Update over RX and TX
 
-**Tried in a simulator only**, there with our `programmer`.
+**This has worked once on the board**, with a CP2102N adapter: 5.3 seconds, and the binding was still there. There, a script had
+already begun to talk to the loader when `programmer` started. The steps below, with `programmer` alone, have run in the simulator only.
+An ESP8266 devkit as the adapter got no answer from the loader; we have not found out why.
 
 **Wiring.** You need a serial adapter with **3.3 V levels**. One with 5 V levels is not acceptable on a board that runs at 3.3 V: it can
 destroy the MCU, and through the MCU's supply the radio chip.
@@ -186,7 +201,7 @@ The flashing also means: the receiver never starts half a firmware.
 | on, with the jumper | binding |
 | one flash every four seconds, with the jumper | bound, D8 |
 | two flashes every four seconds, with the jumper | bound, D16 (8 channels, or the transmitter is still binding) |
-| three flashes every four seconds, with the jumper | bound, D16, and the transmitter sends channels 9 to 16 too; an X-Lite was seen to cause this with `CH1-8` ([open](#8-or-16-channels)) |
+| three flashes every four seconds, with the jumper | bound, D16, and the transmitter sends channels above 8 too |
 | on | the transmitter is heard |
 | on, with a short gap every second | the same, but the watchdog has restarted the receiver since power-up |
 | off | the transmitter is not heard |
@@ -247,12 +262,40 @@ The same day, with the image of `make spike5_rx_f801-hang_test`, which speaks bo
 
 | | Seen |
 |---|---|
-| Binding | at once; then **three** flashes, where two were expected: [open](#8-or-16-channels) |
+| Binding | at once: D16 is detected. Then three flashes, where two were expected; the [rule](#8-or-16-channels) has been changed since |
 | Watchdog | a restart every 10.6 s; the pulses are away for 0.35 to 0.41 s each time, and return without a new binding; the LED shows the short gaps |
 
 The widths come from slow sampling and are good to about 0.2 ms. The second after which failsafe should set in is too short for that measurement.
 
-**Not tried:** `CH1-16`, channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC, and D8.
+Later that day, with the [boot loader](../rx_f801_boot/README.md):
+
+| | Seen |
+|---|---|
+| Image with firmware and boot loader, written with the programmer | runs, binds |
+| Boot loader with the jumper | the LED flashes for 3 seconds |
+| Another firmware over RX and TX | 5.3 s, "Written and compared"; it runs, and the binding is still there |
+
+That other firmware was one that also reports each packet over the pad TX. From its logs, about a metre apart:
+
+| | `CH1-8` | `CH1-16` |
+|---|---|---|
+| Values marked as channels 9 to 16 | all 0 | never 0 |
+| Packets lost | 3.6 to 3.9 %, nearly all single; 12 of the 47 radio channels lose 10 % or more, about 15 none | the same |
+| Replies that the transmitter did not confirm | 13 % | 17 % |
+
+**Replies that are not confirmed.** Each reply asks for the transmitter's next packet by number, and its own number should move on. When it does
+not, the transmitter has probably not heard the reply. The next reply says the same again, so nothing is lost but one report of the signal strength.
+
+- Our numbers are not the cause. They are what Betaflight sends, also after a lost packet and after a restart of the
+  numbering, and the missing confirmations are spread evenly over all numbers and all radio channels.
+- The time may be. The reply left 1.52 to 1.57 ms after the packet (simulator). A packet that the receiver noticed 16 us or more after its
+  usual time was answered later by as much; of those replies, 4 % were not confirmed, of the others 16 %. So replies now
+  leave 1.57 to 1.62 ms after the packet. **Whether that helps has not been measured.**
+- Once, for 9 seconds, hardly any reply was confirmed, while the packets went on arriving. This is not explained. The receiver was still
+  wired to the devkit then, and somebody was handling the transmitter.
+
+**Not tried:** the present rule for 8 and 16 channels and the present time of the reply, channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC,
+D8, `programmer` without help, and avrdude.
 
 ### Listen before talk
 

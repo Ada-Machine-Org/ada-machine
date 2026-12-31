@@ -3,7 +3,9 @@
 Takes a new firmware over the serial line, on the pads RX and TX. It is made for [spike 5](../spike5_rx_f801/README.md),
 where you find [how to use it](../spike5_rx_f801/README.md#update-over-rx-and-tx). This page is about how it works.
 
-> **Tried in a simulator only.** It has not run on a board yet.
+> **It has run on an RX-F801** on 31 December 2026: it waited with the jumper, took a firmware over a CP2102N adapter in 5.3 seconds,
+> and started it; the binding was kept. Our `programmer` did the upload, but a script had sent the loader `0` and `P` before, so that it
+> waited. `programmer` alone and avrdude have not been tried on the board. An ESP8266 devkit as the adapter got no answer; the reason is not known.
 
 It has 1.7 of the 2 KB from 0x7800 on, where the chip starts if the fuse `BOOTRST` is programmed. On our board it is.
 
@@ -82,7 +84,7 @@ with simulated flash. `make gnatprove-rx_f801_boot` proves it.
 **Assumed, not tested:**
 
 - simavr replaces a whole page and knows no time for that, so the harness has its own model of writing the flash, after the data sheet.
-- Nothing here knows how good the serial line is with the real 2.1 %.
+- Nothing here knows how good the serial line is with the real 2.1 %. With one adapter (CP2102N) it was good enough.
 - avrdude's commands are imitated. avrdude itself has not been tried; our `programmer` has, through a pseudo-terminal.
 
 Outside SPARK: `ATmega328P.Flash.Load` and `.Store` in the HAL (the instructions `LPM` and `SPM`), `Boot_Board.Start_Program` (a jump to

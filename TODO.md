@@ -1253,18 +1253,21 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 - [x] Crystal (16 MHz), and the pins to the radio, LED and channels:
       `spike5_rx_f801/src/rx_wiring.ads`, and the same table in `sim/avr/rx_harness.c`.
 - [x] Detect D8 and D16 while binding (`FrSky.Auto`, the default).
-- [ ] Detect 8 or 16 channels. An X-Lite set to `CH1-8` was taken for one that sends 16. What
-      the sources tell: OpenTX gives FrSky's module no upper values then; DIY-Multiprotocol
-      and Deviation send none with 8 channels; none says what FrSky's own module does. It now
-      takes two whole packets of upper values, not a single value. Whether that is the cure
-      is not known: log the packets of the X-Lite with `CH1-8` and `CH1-16` first, then
-      decide. For 9 to 15 channels OpenTX mixes both banks in one packet, so a rule must not
-      expect whole packets of the lower one either.
+- [x] Detect 8 or 16 channels. The packets of the X-Lite have been logged: it mixes both banks
+      place by place, and with `CH1-8` sends 0 for the channels that there are not
+      ([rule](ada-machine-spikes/spike5_rx_f801/README.md#8-or-16-channels)).
+- [ ] See that rule on the board: two flashes with `CH1-8`, three with `CH1-16`.
+- [ ] 13 to 17 % of our replies to the X-Lite are not confirmed. A reply that left 16 us or more later
+      than usual was confirmed far more often, so replies leave 0.1 ms later now. Measure it: let the
+      receiver change the time of its reply from packet to packet, 1.45 to 1.9 ms, and count for
+      each time how often the transmitter's number does not move on. One log of a minute
+      compares all of them under the same conditions. If the time is not it, do the same with
+      the transmit power, and at 5 m instead of 1 m.
 - [ ] First run on hardware, against a real D8 transmitter. Check in particular what the
       simulation had to assume: how late the transmitter still hears a reply (500 us
       after the slot's start), and that a packet is heard if listening begins within its
       preamble.
-- [x] The same for D16 with the X-Lite (EU). It speaks version 1, and hears a reply that starts
+- [x] The same for D16 with the X-Lite (EU). It speaks version 1, and hears most replies that start
       1.5 ms after its packet's end.
 - [ ] D16, what the first run did not show: channels 3, 4 and 8, a servo on a supply of its own,
       5 V at the receiver, the time until failsafe sets in, distance, and whether the
@@ -1318,9 +1321,10 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       fuses, and how: `avr_isp.py` refuses on principle.
 - [x] A UART boot loader at 0x7800: [`rx_f801_boot`](ada-machine-spikes/rx_f801_boot/README.md),
       `make rx_f801-combined`, `make sim-boot`.
-- [ ] The boot loader on a board. What only that can tell: whether 2.1 % too many baud are
-      good enough for the adapter; the times of writing the flash; whether the adapter's TX
-      keeps a receiver alive whose supply is off, and 4.7 kOhm cure that.
+- [x] The boot loader on a board: an update in 5.3 s through a CP2102N, the binding kept.
+- [ ] The boot loader, still to be seen: `programmer` without a script that holds the loader first;
+      avrdude; why the ESP8266 devkit got no answer as the adapter; whether the adapter's
+      TX keeps a receiver alive whose supply is off, and 4.7 kOhm cure that.
 - [ ] Our `programmer` (ada-web-ide) ignores the answer to its last command, `Q`. The boot
       loader refuses there a firmware that is not complete, and the tool still reports
       success. Worth a change there.
