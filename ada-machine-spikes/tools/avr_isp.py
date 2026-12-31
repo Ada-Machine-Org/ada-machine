@@ -407,7 +407,8 @@ def read_hex(path):
 
 
 def load_image(path):
-    """The flash contents from address 0 on, in whole pages."""
+    """The flash contents from address 0 on, in whole pages, without the
+    empty ones at the end: a file made from a whole flash has them."""
     data = read_hex(path)
     if not data:
         raise Unfit(path + ": no data in it")
@@ -416,9 +417,12 @@ def load_image(path):
                     % (path, max(data), FLASH_SIZE - 1))
     if 0 not in data or 1 not in data:
         raise Unfit(path + ": nothing at address 0, where the chip starts")
-    image = bytearray(b"\xff" * ((max(data) // PAGE + 1) * PAGE))
+    last = max(address for address, value in data.items()
+               if value != 0xFF or address < 2)
+    image = bytearray(b"\xff" * ((last // PAGE + 1) * PAGE))
     for address, value in data.items():
-        image[address] = value
+        if address <= last:
+            image[address] = value
     # The reset vector: JMP or RJMP.
     first = image[0] | image[1] << 8
     if first & 0xFE0E != 0x940C and first & 0xF000 != 0xC000:

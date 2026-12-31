@@ -227,6 +227,11 @@ with tempfile.TemporaryDirectory() as folder:
     r = Run(["write", path("full.hex"), "--erase"], OLD + " high=222")
     r.expect("no program over the boot section that starts", 1,
              "Nothing was changed", also=r.flash == old)
+    r = Run(["write", hex_file(program.ljust(FLASH, b"\xff"), "back.hex"),
+             "--erase"], OLD + " high=218")
+    r.expect("a whole flash with an empty boot section", 0,
+             "Written and compared", 1,
+             r.flash == program.ljust(FLASH, b"\xff") and r.pages == 16)
     r = Run(write, OLD + " signature=38166")            # 95 16
     r.expect("write to another chip", 1, "Nothing was changed",
              also=r.flash == old)

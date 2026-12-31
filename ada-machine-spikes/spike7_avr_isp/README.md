@@ -93,6 +93,13 @@ The image of spike 5, after `make spike5_rx_f801`, in `spike5_rx_f801/`:
 alr exec -- avr-objcopy -O ihex -R .eeprom bin/spike5_rx_f801 bin/spike5_rx_f801.hex
 ```
 
+To write back a flash that `read` has saved, make a HEX file of it, also in `spike5_rx_f801/`. The EEPROM
+cannot be written back.
+
+```bash
+alr exec -- avr-objcopy -I binary -O ihex ../original.bin ../original.hex
+```
+
 Other programs that speak STK500 version 1 can read with this firmware, but not write: they erase through the command
 `UNIVERSAL`, which only reads here.
 
