@@ -53,4 +53,13 @@ is
       Critical_Section.Leave (Mask);
    end Enable;
 
+   procedure Back_To_Reset is
+      Mask : constant Critical_Section.Mask_State := Critical_Section.Enter;
+   begin
+      Serve;
+      Write_Timed (WDTCSR_WDCE + WDTCSR_WDE, 0);
+      Serve;
+      Critical_Section.Leave (Mask);
+   end Back_To_Reset;
+
 end ATmega328P.Watchdog;

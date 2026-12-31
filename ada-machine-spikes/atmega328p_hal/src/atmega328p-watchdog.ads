@@ -14,7 +14,7 @@ with ATmega328P.Critical_Section;
 with ATmega328P_PAC.Watchdog;
 
 package ATmega328P.Watchdog
-  with SPARK_Mode,
+  with Preelaborate, SPARK_Mode,
        Abstract_State => (Count with External => (Async_Readers,
                                                   Async_Writers)),
        Initializes    => Count
@@ -35,10 +35,16 @@ is
                      T_1_S, T_2_S, T_4_S, T_8_S);
 
    --  From now on, reset the processor when Serve has not been called for
-   --  this long. Whether the watchdog was on before does not matter. There is
-   --  no way to switch it off here.
+   --  this long. Whether the watchdog was on before does not matter.
    --  Inline_Always, on both: see ATmega328P.Delays.Spin.
    procedure Enable (After : Time_Out)
+     with Inline_Always,
+          Global => (Output => (Regs.WDTCSR, Count, Critical_Section.State));
+
+   --  As after a reset: off, unless the watchdog was the cause of the last
+   --  one and Take_Reset_Causes has not been called since. Then it stays on,
+   --  with 16 ms. For a boot loader, before it starts the program.
+   procedure Back_To_Reset
      with Inline_Always,
           Global => (Output => (Regs.WDTCSR, Count, Critical_Section.State));
 
