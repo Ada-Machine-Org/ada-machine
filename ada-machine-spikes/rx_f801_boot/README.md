@@ -4,8 +4,7 @@ Takes a new firmware over the serial line, on the pads RX and TX. It is made for
 where you find [how to use it](../spike5_rx_f801/README.md#update-over-rx-and-tx). This page is about how it works.
 
 > **It has run on an RX-F801** on 31 December 2026: it waited with the jumper, took a firmware over a CP2102N adapter in 5.3 seconds,
-> and started it; the binding was kept. Our `programmer` did the upload, but a script had sent the loader `0` and `P` before, so that it
-> waited. `programmer` alone and avrdude have not been tried on the board. An ESP8266 devkit as the adapter got no answer; the reason is not known.
+> and started it; the binding was kept. This was done three times, twice with our `programmer` alone. avrdude has not been tried on the board. An ESP8266 devkit as the adapter got no answer; the reason is not known.
 
 It has 1.7 of the 2 KB from 0x7800 on, where the chip starts if the fuse `BOOTRST` is programmed. On our board it is.
 

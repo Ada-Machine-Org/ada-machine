@@ -141,8 +141,8 @@ Then bind.
 
 ## Update over RX and TX
 
-**This has worked once on the board**, with a CP2102N adapter: 5.3 seconds, and the binding was still there. There, a script had
-already begun to talk to the loader when `programmer` started. The steps below, with `programmer` alone, have run in the simulator only.
+**This has worked three times on the board**, with a CP2102N adapter: 5.3 seconds each, and the binding was still there. Twice it was
+`programmer` alone, started again and again until the receiver was switched on.
 An ESP8266 devkit as the adapter got no answer from the loader; we have not found out why.
 
 **Wiring.** You need a serial adapter with **3.3 V levels**. One with 5 V levels is not acceptable on a board that runs at 3.3 V: it can
@@ -283,19 +283,30 @@ That other firmware was one that also reports each packet over the pad TX. From 
 | Packets lost | 3.6 to 3.9 %, nearly all single; 12 of the 47 radio channels lose 10 % or more, about 15 none | the same |
 | Replies that the transmitter did not confirm | 13 % | 17 % |
 
+With the present rule for [8 or 16 channels](#8-or-16-channels), the LED gives two flashes with `CH1-8` and three after changing to `CH1-16`.
+With the present time of the reply (below), the X-Lite's telemetry was steady while we watched it, a minute or so; before, it was lost now and then.
+
 **Replies that are not confirmed.** Each reply asks for the transmitter's next packet by number, and its own number should move on. When it does
 not, the transmitter has probably not heard the reply. The next reply says the same again, so nothing is lost but one report of the signal strength.
 
 - Our numbers are not the cause. They are what Betaflight sends, also after a lost packet and after a restart of the
   numbering, and the missing confirmations are spread evenly over all numbers and all radio channels.
-- The time may be. The reply left 1.52 to 1.57 ms after the packet (simulator). A packet that the receiver noticed 16 us or more after its
-  usual time was answered later by as much; of those replies, 4 % were not confirmed, of the others 16 %. So replies now
-  leave 1.57 to 1.62 ms after the packet. **Whether that helps has not been measured.**
+- The time was. The reply left 1.52 to 1.57 ms after the packet (simulator), and that is just too early for the X-Lite. A test firmware
+  that changed the time from packet to packet showed it, in one log of 90 seconds:
+
+  | Reply due after | Not confirmed |
+  |---|---|
+  | 1.45 ms | 542 of 2222, 24 % |
+  | 1.60 ms | 3 of 2206, 0.1 % |
+  | 1.75 ms | 4 of 2211, 0.2 % |
+  | 1.90 ms | 4 of 2218, 0.2 % |
+
+  It leaves a little after it is due. Now it is due after 1.75 ms. The time made no difference to the packets lost, 5.8 % in this log.
 - Once, for 9 seconds, hardly any reply was confirmed, while the packets went on arriving. This is not explained. The receiver was still
   wired to the devkit then, and somebody was handling the transmitter.
 
-**Not tried:** the present rule for 8 and 16 channels and the present time of the reply, channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC,
-D8, `programmer` without help, and avrdude.
+**Not tried:** channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC,
+D8, and avrdude.
 
 ### Listen before talk
 

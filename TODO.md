@@ -1256,13 +1256,12 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 - [x] Detect 8 or 16 channels. The packets of the X-Lite have been logged: it mixes both banks
       place by place, and with `CH1-8` sends 0 for the channels that there are not
       ([rule](ada-machine-spikes/spike5_rx_f801/README.md#8-or-16-channels)).
-- [ ] See that rule on the board: two flashes with `CH1-8`, three with `CH1-16`.
-- [ ] 13 to 17 % of our replies to the X-Lite are not confirmed. A reply that left 16 us or more later
-      than usual was confirmed far more often, so replies leave 0.1 ms later now. Measure it: let the
-      receiver change the time of its reply from packet to packet, 1.45 to 1.9 ms, and count for
-      each time how often the transmitter's number does not move on. One log of a minute
-      compares all of them under the same conditions. If the time is not it, do the same with
-      the transmit power, and at 5 m instead of 1 m.
+- [x] See that rule on the board: two flashes with `CH1-8`, three with `CH1-16`.
+- [x] 13 to 17 % of our replies to the X-Lite were not confirmed: they left just too early. Measured with
+      a reply time that changed from packet to packet, 0.1 to 0.2 % from 1.6 ms on, against
+      24 % at 1.45 ms. Now 1.75 ms.
+- [ ] 4 to 6 % of the X-Lite's packets are lost at a metre's distance, more on some radio channels than on
+      others. Other users of the band, or our receiver? Log it in another place, and at 5 m.
 - [ ] First run on hardware, against a real D8 transmitter. Check in particular what the
       simulation had to assume: how late the transmitter still hears a reply (500 us
       after the slot's start), and that a packet is heard if listening begins within its

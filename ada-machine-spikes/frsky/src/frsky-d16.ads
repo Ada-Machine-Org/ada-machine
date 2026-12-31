@@ -255,15 +255,15 @@ is
    --  ms (FCC) before it listens, and stops 4.8 or 4.1 ms after the end.
    --  Listening again ends a reply that is still on air.
    --
-   --  These are the times of an open transmitter. An X-Lite (LBT) left 16 % of
-   --  the replies unconfirmed that left 1.52 to 1.57 ms after its packet, and
-   --  4 % of those that left 16 us or more later than usual. So LBT waits a
-   --  little longer than the 1.4 ms of Betaflight, which counts from when it
-   --  has read the packet.
+   --  These are the times of an open transmitter. Measured with an X-Lite
+   --  (LBT): of the replies due after 1_450 us, a quarter was not confirmed;
+   --  of those due after 1_600, 1_750 and 1_900 us, 2 in 1_000. So LBT takes
+   --  the middle of what worked. Betaflight's 1.4 ms count from when it has
+   --  read the packet.
    function Reply_After (D : Details) return Microseconds is
-     (case D.Made_For is when LBT => 1_550, when FCC => 900);
+     (case D.Made_For is when LBT => 1_750, when FCC => 900);
    function Listen_After (D : Details) return Microseconds is
-     (case D.Made_For is when LBT => 3_850, when FCC => 4_250);
+     (case D.Made_For is when LBT => 4_050, when FCC => 4_250);
    function Grace (D : Details) return Microseconds is (3_000);
    function Own_Slots (D : Details) return Boolean is (False);
    function A1_Is_Voltage (D : Details) return Boolean is (True);
