@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ATmega328P.Critical_Section;
+with ATmega328P.Supply;
 with Interfaces; use Interfaces;
 with Machine.GPIO;
 with Pulse_Train;
@@ -98,6 +99,9 @@ is
          Servo_8.Configure_Output (Low);
       end if;
 
+      if Rx_Protocol.Shows_Voltage then
+         Supply.Start;
+      end if;
       Timer1.Enable;
       if not Bind_Jumper then
          Timer1.Start_Compare (After => Timer1.Ticks_Per_Ms);
@@ -121,6 +125,33 @@ is
       end loop;
       Pulses.Set (W);
    end Drive_Servos;
+
+   Settled : Boolean := False;            --  the first result is no good
+
+   procedure Measure_Supply is
+      --  FrSky's receivers measure 13.2 V in 255 steps and report every
+      --  second one: 0.1035 V for each count of A1.
+      type Count is range 0 .. 32_767;
+      One_Count_mV_x_255 : constant := 26_400;
+      A1_Times_Reading   : constant :=
+        Supply.Reference_mV * Supply.Full_Scale * 255 / One_Count_mV_x_255;
+      --  A smaller reading would be more than 5.5 V, too much for the MCU.
+      subtype Plausible is Supply.Reading range 190 .. Supply.Reading'Last;
+
+      Ready : constant Boolean := Supply.Is_Ready;
+      R     : Supply.Reading;
+   begin
+      if Ready then
+         Supply.Take (R);
+         if Settled and then R in Plausible then
+            Receiver.Set_Analogue
+              (A1 => FrSky.Analogue_Value
+                 ((Count'(A1_Times_Reading) + Count (R) / 2) / Count (R)),
+               A2 => 0);
+         end if;
+         Settled := True;
+      end if;
+   end Measure_Supply;
 
    procedure Stop_Servos is
    begin

@@ -30,6 +30,7 @@ package FrSky_D16.Protocol is new FrSky.Generic_Protocol
    Wants_Reply    => Wants_Reply,
    Reply_After    => Reply_After,
    Listen_After   => Listen_After,
+   A1_Is_Voltage  => True,
    Frame_Index    => Frame_Index,
    Frame          => Telemetry_Frame,
    Make_Reply     => Make_Reply,

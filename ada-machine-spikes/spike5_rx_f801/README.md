@@ -103,6 +103,9 @@ Flashing replaces the original firmware, and we know of no way to read that out 
 | two flashes a second | nothing is bound (or for the other protocol) |
 | ten flashes a second | the radio chip does not answer |
 
+Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inputs, RSSI output, the original's
+boot loader on channel 2 ([TODO.md #16](../../TODO.md)).
+
 ### With an X-Lite
 
 Build and flash the `D16` variant. On the X-Lite (OpenTX 2.3; the names are those of its
@@ -116,7 +119,7 @@ small display):
 6. Select *[Bnd]*, and in the menu that opens *Ch1-8 Telem ON*. *Ch9-16* makes the receiver put out channels 9 to 16, *Telem OFF* makes it silent. The receiver obeys both.
 7. Wait until the receiver's LED goes off. Then leave binding on the transmitter.
 8. Switch the receiver off, remove the jumper, switch it on. The LED is on once it hears the transmitter.
-9. On the page *TELEMETRY*, choose *Discover new sensors*. *RSSI* appears.
+9. On the page *TELEMETRY*, choose *Discover new sensors*. *RSSI* and *RxBt* appear.
 
 If the LED stays on for more than ten seconds in step 7, the receiver hears nothing that it
 understands. Keep a metre between the two, and check *Mode* again.
@@ -124,7 +127,7 @@ understands. Keep a metre between the two, and check *Mode* again.
 What differs from an original receiver:
 
 - **Failsafe** is always "no pulses". What is set as *Failsafe* on the transmitter has no effect.
-- **Telemetry** is the signal strength (*RSSI*). *RxBt* reads zero, and there are no sensors behind an S.Port.
+- **Telemetry** is the signal strength (*RSSI*) and the receiver's supply (*RxBt*). There are no sensors behind an S.Port. *RxBt* is the voltage at the MCU, about 3.3 V and not that of the battery, and only good to 10 %: the MCU compares it with a reference that is no better.
 
 ### Listen before talk
 
@@ -133,9 +136,6 @@ free. The receiver answers for about 2 ms on the channel on which it has just re
 packet, and only then: after a lost packet it stays silent. It does not listen before it
 answers, and neither do the open receivers that we know of (Betaflight, ArduPilot). Whether
 that satisfies the rules at your place is not something this project can tell you.
-
-Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inputs, RSSI output, the original's
-boot loader on channel 2 ([TODO.md #16](../../TODO.md)).
 
 ## Build and test
 

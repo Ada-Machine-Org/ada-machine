@@ -58,6 +58,10 @@ is
 
    --  Output these values, one pulse per channel every 20 ms, until told
    --  otherwise; and: no pulses.
+   --  Take the last measurement of the supply voltage, if there is one, for
+   --  the telemetry, and start the next. Does not wait.
+   procedure Measure_Supply;
+
    procedure Drive_Servos (Values : FrSky.Channels);
    procedure Stop_Servos;
 

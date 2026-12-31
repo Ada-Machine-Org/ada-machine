@@ -76,6 +76,10 @@ generic
    with function Reply_After (D : Details) return Microseconds;
    with function Listen_After (D : Details) return Microseconds;
 
+   --  The transmitter shows A1 as the receiver's voltage, in steps of 0.1 V.
+   --  Otherwise its user decides what A1 is.
+   A1_Is_Voltage : Boolean;
+
    type Frame_Index is range <>;
    type Frame is array (Frame_Index) of Byte;
    with procedure Make_Reply (Id     : Transmitter_Id;
@@ -94,4 +98,7 @@ is
       Common  : Binding;
       Details : Generic_Protocol.Details;
    end record;
+
+   --  For the main program, which does not see an instance's formals.
+   Shows_Voltage : constant Boolean := A1_Is_Voltage;
 end FrSky.Generic_Protocol;

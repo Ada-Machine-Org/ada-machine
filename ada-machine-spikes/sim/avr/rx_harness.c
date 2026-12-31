@@ -578,6 +578,7 @@ static void power_up(const char *name, uint8_t *eeprom, int jumper, uint8_t part
 	avr_init(avr);
 	avr_load_firmware(avr, &fw);
 	avr->frequency = FREQ;
+	avr->vcc = avr->avcc = avr->aref = 3300;
 	avr->log = verbose ? LOG_TRACE : LOG_ERROR;
 	avr->sleep = no_sleep;
 	avr_eeprom_desc_t d = {.ee = eeprom, .offset = 0, .size = 1024};
@@ -667,6 +668,8 @@ static void check_d16_link(void)
 	check(tx.latest - tx.earliest < US(200),
 	      "telemetry: sent %.2f to %.2f ms after a packet's end", ms(tx.earliest), ms(tx.latest));
 	check(tx.rssi == 44, "telemetry: signal strength %d", tx.rssi);
+	check(tx.volts == 32,
+	      "telemetry: %.2f V, with a supply of 3.30 V", tx.volts * 26.4 / 255);
 	check(!tx.out_of_order && !tx.asked_again,
 	      "telemetry: %u out of sequence, %u requests to repeat", tx.out_of_order, tx.asked_again);
 }

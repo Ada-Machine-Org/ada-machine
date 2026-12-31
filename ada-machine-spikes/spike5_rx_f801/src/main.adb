@@ -69,6 +69,9 @@ begin
          when Receiver.New_Channels =>
             Drive_Servos (Receiver.Current_Channels);
             LED.Set (High);
+            if Rx_Protocol.Shows_Voltage then
+               Measure_Supply;
+            end if;
          when Receiver.Signal_Lost =>
             Stop_Servos;
             LED.Set (Low);

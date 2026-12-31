@@ -1273,7 +1273,8 @@ Builds, and passes in simavr (`make sim-rx`). Open, in this order:
 - [ ] A signature for non-volatile storage; `ATmega328P.EEPROM` conforms to nothing.
 - [ ] Outputs of the original firmware: CPPM on channel 4 (PB2), S-Bus (PD1), RSSI; hub
       telemetry (PD0, a serial input to pass on in the telemetry frame); A1/A2 telemetry
-      through the ADC (`FrSky.Receiver.Set_Analogue` is there, nothing calls it).
+      from the analogue inputs (D16 reports the MCU's supply as A1, D8 zeros). The ADC has
+      a package for the supply only, `ATmega328P.Supply`.
 - [ ] D16: S.Port data in both directions; storing the transmitter's failsafe values.
 - [ ] A watchdog. If the main loop hung, the pulse interrupt would go on repeating the
       last values for ever, which is the opposite of a failsafe.
