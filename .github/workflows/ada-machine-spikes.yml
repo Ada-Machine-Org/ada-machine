@@ -139,6 +139,14 @@ jobs:
             ada-machine-spikes/spike5_rx_f801/bin/hang_test/hang_test_not_for_use
           if-no-files-found: error
 
+      # The boot loader's images: with spike 5, alone, and two updates for it.
+      - name: Upload rx_f801_boot (ATmega328P) hex files
+        uses: actions/upload-artifact@v7
+        with:
+          name: rx_f801_boot-atmega328p-hex
+          path: ada-machine-spikes/rx_f801_boot/bin/*.hex
+          if-no-files-found: error
+
       - name: Upload spike4_g474 (STM32G474) ELF
         uses: actions/upload-artifact@v7
         with:
@@ -284,6 +292,12 @@ jobs:
           name: spike5_rx_f801-atmega328p-elf
           path: rx
 
+      - name: Download the boot loader's hex files
+        uses: actions/download-artifact@v8
+        with:
+          name: rx_f801_boot-atmega328p-hex
+          path: boot
+
       # simavr v1.7, the version nixpkgs provides for local runs
       # (sim/avr/shell.nix), built from source: Ubuntu 24.04 through 26.04
       # only package 1.6, whose TWI model differs (the I2C cases fail there).
@@ -315,6 +329,12 @@ jobs:
 
       - name: Run the receiver firmware
         run: make -C ada-machine-spikes/sim/avr run-rx RX_ELF="$GITHUB_WORKSPACE/rx/spike5_rx_f801"
+
+      - name: Run the boot loader
+        run: >-
+          make -C ada-machine-spikes/sim/avr run-boot
+          BOOT_HEX="$GITHUB_WORKSPACE/boot/firmware_and_boot_loader.hex"
+          UPDATE_HEX="$GITHUB_WORKSPACE/boot/other_firmware_update.hex"
 
       # Same cases with the SPIF-in-ISR and TWINT-after-STOP behaviours
       # relaxed in the model (see TODO.md #15): shows that the harness and the

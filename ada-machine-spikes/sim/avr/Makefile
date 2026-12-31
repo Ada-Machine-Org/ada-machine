@@ -2,11 +2,13 @@
 # simavr harnesses for spike2_avr's test-mode ELFs (TODO.md #15 Step 3) and
 # for spike 5's receiver firmware.
 #
-#   make            build avr_harness and rx_harness
+#   make            build avr_harness, rx_harness and boot_harness
 #   make run-diag   the same cases with two model behaviours relaxed (see below)
 #   make run        run the five cases (SPI/I2C x good/wrong-chip-id sensor,
 #                   and I2C without a sensor) against the test-mode ELFs and
 #                   print a pass/fail summary
+#   make run-boot   run the RX-F801's boot loader with the receiver firmware
+#                   behind it (boot_harness.c)
 #   make run-rx     run the receiver firmware against a simulated CC2500 and
 #                   transmitter (rx_harness.c): the build that detects the
 #                   protocol, with every transmitter there is; the ones for D8
@@ -21,6 +23,8 @@
 #                   those for one protocol, RX_D8_ELF and RX_D16_ELF, are in
 #                   d8/ and d16/ beside it, and the one that hangs on purpose
 #                   in hang_test/
+#   BOOT_HEX        the image with the boot loader, and UPDATE_HEX the one that
+#                   it is given: `make sim-boot` one directory up makes both
 #   OUT_DIR         where captured USART0 bytes and decoded logs go (logs/)
 #   SIMAVR_PREFIX   install prefix of simavr (include/simavr, lib/libsimavr.a,
 #                   linked statically); if unset, pkg-config is used. Set by
@@ -37,6 +41,8 @@ RX_ELF  ?= ../../spike5_rx_f801/bin/spike5_rx_f801
 RX_D8_ELF  ?= $(dir $(RX_ELF))d8/$(notdir $(RX_ELF))
 RX_D16_ELF ?= $(dir $(RX_ELF))d16/$(notdir $(RX_ELF))
 RX_HANG_ELF ?= $(dir $(RX_ELF))hang_test/hang_test_not_for_use
+BOOT_HEX ?= ../../rx_f801_boot/bin/firmware_and_boot_loader.hex
+UPDATE_HEX ?= ../../rx_f801_boot/bin/other_firmware_update.hex
 OUT_DIR ?= logs
 DECODE  := ../../tools/decode_log.py
 PYTHON  ?= python3
@@ -57,13 +63,16 @@ SHELL := /bin/bash
 # Wrong chip id: 0x58 is what a real BMP280 answers.
 BAD_ID := 0x58
 
-all: avr_harness rx_harness
+all: avr_harness rx_harness boot_harness
 
 avr_harness: avr_harness.c bme280_model.c bme280_model.h
 	$(CC) $(CFLAGS) -o $@ avr_harness.c bme280_model.c $(SIM_LIBS)
 
 rx_harness: rx_harness.c
 	$(CC) $(CFLAGS) -o $@ rx_harness.c $(SIM_LIBS)
+
+boot_harness: boot_harness.c
+	$(CC) $(CFLAGS) -o $@ boot_harness.c $(SIM_LIBS)
 
 # Cases: name bus chip-id expected-verdict expected-exit-status [harness flags]
 WRONG := FAIL INIT-WRONG_CHIP_ID
@@ -138,5 +147,9 @@ run-rx: rx_harness
 		echo "==> D16, $$p"; ./rx_harness -p $$p $(RX_D16_ELF) || exit 1; \
 	done
 
+run-boot: boot_harness
+	./boot_harness $(BOOT_HEX) $(UPDATE_HEX)
+
 clean:
-	rm -rf avr_harness avr_harness.dSYM rx_harness rx_harness.dSYM $(OUT_DIR)
+	rm -rf avr_harness avr_harness.dSYM rx_harness rx_harness.dSYM \
+	    boot_harness boot_harness.dSYM $(OUT_DIR)

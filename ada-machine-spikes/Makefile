@@ -150,7 +150,8 @@
 #
 # `make sim-rx` runs spike 5's receiver firmware in simavr against a simulated
 # radio chip and transmitter (sim/avr/rx_harness.c), built for D8 and for D16.
-# It needs what sim-avr needs.
+# It needs what sim-avr needs. `make sim-boot` runs the boot loader with that
+# firmware (sim/avr/boot_harness.c): starts, uploads, broken uploads, noise.
 #
 # Usage:
 #   make             build every crate, report a pass/fail summary
@@ -159,6 +160,7 @@
 #   make cross-test  cross-build the test-mode variants (see above)
 #   make sim-avr     run spike2_avr's test-mode ELFs in simavr (5 cases)
 #   make sim-rx      run spike5_rx_f801's firmware in simavr
+#   make sim-boot    run the RX-F801's boot loader in simavr
 #   make sim-rp2040  run spike1_pico's test-mode ELF in Wokwi (2 cases, token)
 #   make cross-esp32c3       build spike3_esp's ESP-IDF image (needs IDF 6.x)
 #   make cross-test-esp32c3  the test-mode image
@@ -245,10 +247,10 @@ GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 # earlier build (`make all` leaves out the AVR crates).
 WRITE_CONFIG = $(ALR) build --stop-after=generation
 
-.PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
+.PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-boot sim-rp2040 check-wokwi-token \
         cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 cross-esp8266-spike7 test-decoder test-avr-isp test-avr-image test-radio-report list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         spike5_rx_f801-auto spike5_rx_f801-d8 spike5_rx_f801-d16 \
-        rx_f801-combined rx_f801-loader rx_f801-update \
+        rx_f801-combined rx_f801-loader rx_f801-update rx_f801-other_update \
         spike5_rx_f801-hang_test gnatprove-spike5_rx_f801-d8 gnatprove-spike5_rx_f801-d16 \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
@@ -276,7 +278,8 @@ cross:
 	@set -e; \
 	failed=""; \
 	for c in $(BOARD_CRATES) $(AVR_CRATES) spike2_avr-i2c spike5_rx_f801-d8 spike5_rx_f801-d16 \
-	    spike5_rx_f801-hang_test rx_f801-combined rx_f801-loader rx_f801-update; do \
+	    spike5_rx_f801-hang_test rx_f801-combined rx_f801-loader rx_f801-update \
+	    rx_f801-other_update; do \
 		echo "==> $$c"; \
 		if $(MAKE) --no-print-directory ALR="$(ALR)" $$c; then \
 			echo "==> $$c: OK"; \
@@ -322,6 +325,10 @@ sim-avr-diag: cross-test-avr
 # Spike 5's firmware against a simulated radio and transmitter.
 sim-rx: spike5_rx_f801-auto spike5_rx_f801-d8 spike5_rx_f801-d16 spike5_rx_f801-hang_test
 	$(MAKE) -C sim/avr run-rx
+
+# Its boot loader.
+sim-boot: rx_f801-combined rx_f801-other_update
+	$(MAKE) -C sim/avr run-boot
 
 # Wokwi runs of the spike1_pico test-mode ELF (needs wokwi-cli and the token,
 # see header). The token check comes first so a missing token fails before the
@@ -477,6 +484,12 @@ rx_f801-update: spike5_rx_f801-auto
 	mkdir -p rx_f801_boot/bin
 	$(PYTHON) tools/avr_image.py update spike5_rx_f801/bin/spike5_rx_f801 \
 	    rx_f801_boot/bin/firmware_update.hex
+
+# For the simulator, which uploads another program than the one there: D8's.
+rx_f801-other_update: spike5_rx_f801-d8
+	mkdir -p rx_f801_boot/bin
+	$(PYTHON) tools/avr_image.py update spike5_rx_f801/bin/d8/spike5_rx_f801 \
+	    rx_f801_boot/bin/other_firmware_update.hex
 
 test: host_test tasking_test test-decoder test-avr-isp test-avr-image test-radio-report
 	./host_test/bin/host_test
