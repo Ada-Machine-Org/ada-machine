@@ -10,9 +10,12 @@
 #    fma         "fma" if it has fused multiply-add, else "no_fma"
 #    unwind      "arm" (EHABI) or "dwarf"
 #    builtins    table of rts_builtins/sets.toml
-#    target_properties
-#                a file of this directory that replaces what the compiler
-#                believes about sizes and alignments (-gnateT)
+#    properties  file of this directory with the sizes and alignments of the
+#                types, for GNATprove (-gnateT), which knows only those of the
+#                host. The compiler has written it: llvm-gcc -gnatet=FILE
+#    compiler_properties
+#                true if the compiler has to read it as well, because it is
+#                wrong about them
 #    link        more switches for the linker
 #    tests       label for the status table
 #    rts_c       more switches for the C files of the runtime itself
@@ -21,6 +24,7 @@
 
 [thumbv6m]
 triple = "thumbv6m-none-eabi"
+properties = "arm.atp"
 ada = ["-mcpu=cortex-m0plus", "-matomics-32"]
 c = ["-mcpu=cortex-m0plus", "-mfloat-abi=soft", "-Xclang", "-target-feature", "-Xclang", "+atomics-32"]
 bits = 32
@@ -34,6 +38,7 @@ builtins = "armv6m"
 #  "eabi" chooses only how parameters are passed: without -mno-fpregs the
 #  compiler would still compute with the FPU registers
 triple = "thumbv7em-none-eabi"
+properties = "arm.atp"
 ada = ["-mcpu=cortex-m4", "-mno-fpregs"]
 c = ["-mcpu=cortex-m4", "-mfloat-abi=soft"]
 bits = 32
@@ -45,6 +50,7 @@ builtins = "armv7m"
 
 [thumbv7em_sp]
 triple = "thumbv7em-none-eabihf"
+properties = "arm.atp"
 ada = ["-mcpu=cortex-m4"]
 c = ["-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-DCOMPILER_RT_ARMHF_TARGET"]
 bits = 32
@@ -56,6 +62,7 @@ builtins = "armv7m"
 
 [thumbv7em_dp]
 triple = "thumbv7em-none-eabihf"
+properties = "arm.atp"
 ada = ["-mcpu=cortex-m7"]
 c = ["-mcpu=cortex-m7", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-DCOMPILER_RT_ARMHF_TARGET"]
 bits = 32
@@ -67,6 +74,7 @@ builtins = "armv7m"
 
 [thumbv8m_sp]
 triple = "thumbv8m.main-none-eabihf"
+properties = "arm.atp"
 ada = ["-mcpu=cortex-m33"]
 c = ["-mcpu=cortex-m33", "-mfpu=fpv5-sp-d16", "-mfloat-abi=hard", "-DCOMPILER_RT_ARMHF_TARGET"]
 bits = 32
@@ -78,6 +86,7 @@ builtins = "armv7m"
 
 [rv32imc]
 triple = "riscv32-none-elf"
+properties = "riscv32.atp"
 ada = ["-march=rv32imc_zicsr", "-mabi=ilp32", "-mforced-atomics"]
 c = ["-march=rv32imc_zicsr", "-mabi=ilp32", "-Xclang", "-target-feature", "-Xclang", "+forced-atomics"]
 bits = 32
@@ -89,6 +98,7 @@ builtins = "riscv32"
 
 [rv64gc]
 triple = "riscv64-none-elf"
+properties = "riscv64.atp"
 ada = ["-march=rv64gc", "-mabi=lp64d", "-mcmodel=medany"]
 c = ["-march=rv64gc", "-mabi=lp64d", "-mcmodel=medany"]
 bits = 64
@@ -99,7 +109,7 @@ unwind = "dwarf"
 builtins = "riscv64"
 
 #  Xtensa. The compiler believes that no object needs an alignment above 4 and
-#  then rejects Long_Float in system.ads; hence the target_properties. Square
+#  then rejects Long_Float in system.ads; hence compiler_properties. Square
 #  root is a call of the library function, never an instruction.
 #
 #  Clang 21 compiles for Xtensa but refuses to call the linker ("unknown target
@@ -117,7 +127,8 @@ sqrt_dp = "soft"
 fma = "no_fma"
 unwind = "dwarf"
 builtins = "xtensa"
-target_properties = "xtensa.atp"
+properties = "xtensa.atp"
+compiler_properties = true
 link = ["--target=avr", "-Wno-avr-rtlib-linking-quirks", "-Qunused-arguments"]
 
 [lx6_esp32]
@@ -130,7 +141,8 @@ sqrt_dp = "soft"
 fma = "no_fma"
 unwind = "dwarf"
 builtins = "xtensa"
-target_properties = "xtensa.atp"
+properties = "xtensa.atp"
+compiler_properties = true
 link = ["--target=avr", "-Wno-avr-rtlib-linking-quirks", "-Qunused-arguments"]
 
 #  No atomic instruction: a read-modify-write is a call of __sync_*, which
@@ -145,7 +157,8 @@ sqrt_dp = "soft"
 fma = "no_fma"
 unwind = "dwarf"
 builtins = "xtensa"
-target_properties = "xtensa.atp"
+properties = "xtensa.atp"
+compiler_properties = true
 link = ["--target=avr", "-Wno-avr-rtlib-linking-quirks", "-Qunused-arguments"]
 
 #  -mcpu/-mmcu come from the variable Device (key "mcu" of the family). double
@@ -153,6 +166,7 @@ link = ["--target=avr", "-Wno-avr-rtlib-linking-quirks", "-Qunused-arguments"]
 #  for the 64 bits of Long_Long_Float.
 [avr]
 triple = "avr"
+properties = "avr.atp"
 ada = []
 c = []
 rts_c = ["-mdouble=64"]

@@ -424,12 +424,23 @@ abstract project Target_Options is
         t += self.gen_mcu(triple)
         t += '''   Section_Switches := ("-ffunction-sections", "-fdata-sections");
 '''
-        properties = ''
-        if 'target_properties' in a:
-            self.write('ada_target_properties', open(f'{ROOT}/families/{a["target_properties"]}').read())
-            properties = '\n     & ("-gnateT=" & Project\'Project_Dir & "ada_target_properties")'
-        t += f'''   Ada_Switches := Target_Ada & Section_Switches{properties};
-   C_Switches   := Target_C & Section_Switches & ("-ffreestanding");
+        self.write('ada_target_properties', open(f'{ROOT}/families/{a["properties"]}').read())
+        properties = '("-gnateT=" & Project\'Project_Dir & "ada_target_properties")'
+        t += f'''   Ada_Switches := Target_Ada & Section_Switches''' + (
+            f'\n     & {properties}' if a.get('compiler_properties') else '') + f''';
+
+   --  GNATprove accepts no switches for the code. But it has to know the sizes
+   --  and alignments of the chip's types instead of those of the host.
+   GPR_Tool := external ("GPR_TOOL", "");
+   case GPR_Tool is
+      when "gnatprove" =>
+         Ada_Switches :=
+           {properties};
+      when others      => null;
+   end case;
+
+'''
+        t += f'''   C_Switches   := Target_C & Section_Switches & ("-ffreestanding");
 
    Optimize := ("{opt}", "-g");
    Checks   := ("-gnatp", "-gnatn2");
