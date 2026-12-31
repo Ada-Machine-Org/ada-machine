@@ -39,6 +39,8 @@ const notes = new Set();
 //   interrupt saves, which was put off until its end and so got lost. No use of
 //   the FPU was noted in CONTROL, so tasks shared the registers.
 //   A return from a nested interrupt was a fault as long as that save was due.
+// - VMAXNM, VMINNM, and what rounds to an integer, were taken for VSEL. The last
+//   ones are an undefined instruction now.
 // - Loads and stores of bytes and half words with acquire or release accessed a
 //   word.
 //
@@ -97,7 +99,15 @@ function accumulate(r, high, low, h, l) {
   r[high] = ((r[high] >>> 0) + (h >>> 0) + (sum > 0xffffffff ? 1 : 0)) >>> 0;
 }
 `;
-const FPU = [['function fpuExecute(core, hw0, hw1) {', 'function fpuOther(core, hw0, hw1) {', 1]];
+const FPU = [
+  ['function fpuExecute(core, hw0, hw1) {', 'function fpuOther(core, hw0, hw1) {', 1],
+  ['if ((hw0 & 0xff00) === 0xfe00) {', `if ((hw0 & 0xffb0) === 0xfe80) {       // VMAXNM, VMINNM
+        const a = regs.s[getSn(hw0, hw1)], b = regs.s[getSm(hw0, hw1)];
+        regs.s[getSd(hw0, hw1)] = a !== a ? b : b !== b ? a : hw1 & 0x40 ? Math.min(a, b) : Math.max(a, b);
+        return 1;
+    }
+    if ((hw0 & 0xff80) === 0xfe00) {`, 1],
+];
 const FPU_MORE = `
 //  Moves, loads and stores by bits: a JavaScript number changes some NaN
 function fpuExecute(core, hw0, hw1) {

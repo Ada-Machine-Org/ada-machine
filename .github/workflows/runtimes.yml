@@ -208,5 +208,6 @@ jobs:
           key: gnat-llvm-${{ hashFiles('runtimes/families/compiler.toml', 'runtimes/ci/build-compiler.sh') }}
           fail-on-cache-miss: true
       - run: |
+          ci/fetch.sh "$FSF/$GPRBUILD" "$GPRBUILD_SHA" ~/gprbuild
           ci/fetch.sh "$FSF/$GNATPROVE" "$GNATPROVE_SHA" ~/gnatprove
-          PATH=~/gnatprove/bin:~/gnat-llvm/bin:$PATH tools/prove.py -j 4
+          PATH=~/gnatprove/bin:~/gnat-llvm/bin:~/gprbuild/bin:$PATH tools/prove.py -j 4
