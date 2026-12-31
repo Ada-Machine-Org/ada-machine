@@ -29,6 +29,13 @@ is
                  = Checksum (P (Last - 3)) * 256 + Checksum (P (Last - 2));
    end Is_Intact;
 
+   procedure Take_Piece (A    : in out Assembly;
+                         Data : Piece;
+                         How  : out Progress) is
+   begin
+      How := Hopeless;
+   end Take_Piece;
+
    --  ---- Binding ----
 
    subtype Flag is Byte_Array (1 .. 4);
@@ -278,12 +285,12 @@ is
      (PKTLEN   => 16#23#, PKTCTRL1 => 16#05#, PKTCTRL0 => 16#01#,
       FSCTRL1  => 16#08#, FREQ1    => 16#80#, FREQ0    => 16#00#,
       MDMCFG4  => 16#7B#, MDMCFG3  => 16#F8#, MDMCFG2  => 16#03#,
-      DEVIATN  => 16#53#);
+      DEVIATN  => 16#53#, others => <>);
    Modem_FCC_V1 : constant Modem_Settings :=
      (PKTLEN   => 16#1E#, PKTCTRL1 => 16#05#, PKTCTRL0 => 16#01#,
       FSCTRL1  => 16#0A#, FREQ1    => 16#76#, FREQ0    => 16#27#,
       MDMCFG4  => 16#7B#, MDMCFG3  => 16#61#, MDMCFG2  => 16#13#,
-      DEVIATN  => 16#51#);
+      DEVIATN  => 16#51#, others => <>);
 
    function Modem (D : Details) return Modem_Settings is
       M : Modem_Settings :=

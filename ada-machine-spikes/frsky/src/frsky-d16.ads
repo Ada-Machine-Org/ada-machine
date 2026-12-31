@@ -115,6 +115,16 @@ is
    function Raw_Signal (P : Packet; D : Details) return Raw_Signal_Strength is
      (if P (1) = Long_Packet then P (34) else P (31));
 
+   --  A whole packet fits into the chip's FIFO.
+   function In_Pieces (D : Details) return Boolean is (False);
+   type Assembly is null record;
+   procedure Start_Packet (A : in out Assembly) is null;
+   procedure Take_Piece (A    : in out Assembly;
+                         Data : Piece;
+                         How  : out Progress);
+   function To_Packet (A : Assembly; Signal : Raw_Signal_Strength)
+     return Packet is (others => 0);
+
    --  ---- While binding ----
 
    --  As stored: a Stored_Variant, and the receiver number.
@@ -149,6 +159,9 @@ is
      (Made_For => (case S is when LBT => LBT, when FCC_V1 | FCC_V2 => FCC),
       Speaks   => (case S is when LBT | FCC_V1 => V1, when FCC_V2 => V2),
       others   => <>);
+   --  Bind packets come every 9 ms.
+   function Tuning (S : Bind_Signal) return Tuning_Plan is
+     ((Step => 4, Time => 25_000));
    procedure Learn (P    : Packet;
                     S    : Bind_Signal;
                     B    : in out Binding;
@@ -200,6 +213,7 @@ is
    procedure Follow (P : Packet; D : Details; L : in out Link);
    procedure Next_Slot (L : in out Link) is null;
    function Step (L : Link) return Hop_Index is (L.Step);
+   function Slot_Time (D : Details) return Microseconds is (9_000);
 
    --  Values are pulse widths in units of 2/3 us; 1024 is 1500 us. The place
    --  that has a setting for the failsafe is left out: see Take_Failsafe.

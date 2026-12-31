@@ -10,16 +10,13 @@ is
    function To_Ticks (T : Machine.Microseconds) return Ticks is
      (Ticks (T) * Ms / 1_000);
 
-   Slot_Time : constant Ticks := 9 * Ms;
    Hold      : constant Ticks := Hold_Ms * Ms;
    Burst_Ms  : constant := Failsafe.Burst_Ms;      --  GNAT needs the detour
    Burst     : constant Ticks := Burst_Ms * Ms;
-   --  A listener that stays on one channel hears it after 47 slots, or 94
-   --  if the first time was the receiver's own slot; then try another
-   --  channel.
+   --  A listener that stays on one channel hears it after 47 slots; that is
+   --  0.85 s if they take 18 ms. Of 9 ms, there is time for 94, in case the
+   --  first time was the receiver's own slot. Then try another channel.
    Search_Time : constant Ticks := 1_000 * Ms;
-   --  Bind packets follow each other every 9 ms.
-   Tuning_Time : constant Ticks := 25 * Ms;
    --  Bind packets that end before all is learnt: the transmitter's user has
    --  stopped, perhaps to choose another protocol. Start over.
    Learning_Time : constant Ticks := 2_000 * Ms;
@@ -27,9 +24,7 @@ is
    --  Register values common to all protocols, transmitters and receivers.
    --  The others follow from Modem_Settings.
    Common_Settings : constant Radio.Settings :=
-     ((IOCFG0,   16#01#),        --  GDO0: a whole packet is in the FIFO ...
-      (FIFOTHR,  16#0E#),        --  ... and not merely a part of one
-      (FREQ2,    16#5C#),
+     ((FREQ2,    16#5C#),
       (MDMCFG1,  16#23#), (MDMCFG0, 16#7A#),
       (MCSM1,    16#0C#),        --  after a packet: keep receiving
       (MCSM0,    16#08#),        --  calibrate only on command
@@ -58,6 +53,10 @@ is
    Strength   : RSSI_dBm := RSSI_dBm'First;
    Partner    : Protocol.Link;         --  what the transmitter said last
    Ana1, Ana2 : Analogue_Value := 0;
+
+   --  For packets that come in pieces.
+   Parts      : Protocol.Assembly;
+   Measured   : Raw_Signal_Strength := 0;
 
    Calibrated : array (Hop_Index) of Radio.Calibration :=
      (others => Radio.No_Calibration);
@@ -95,7 +94,6 @@ is
    Searched  : Search_Count := 0;
 
    --  Tuning: go through the offsets, note the first and last one heard.
-   Offset_Step  : constant := 4;
    First_Offset : constant := -124;
    Last_Offset  : constant := 124;
    Silent_Steps : constant := 3;       --  so many without a packet: past it
@@ -115,7 +113,17 @@ is
       Radio.Tune (Radio.Channel_Number (On), Using, Condition);
       Radio.Command (SFRX, Condition);
       Radio.Command (SRX, Condition);
+      Start_Packet (Parts);
    end Listen;
+
+   --  What is in the FIFO, or on its way, is of no use. Stay on the channel.
+   procedure Listen_Anew is
+   begin
+      Radio.Command (SIDLE, Condition);
+      Radio.Command (SFRX, Condition);
+      Radio.Command (SRX, Condition);
+      Start_Packet (Parts);
+   end Listen_Anew;
 
    procedure Set_Offset (To : Frequency_Offset) is
    begin
@@ -134,7 +142,11 @@ is
           (MDMCFG4,  Radio.Register_Value (M.MDMCFG4)),
           (MDMCFG3,  Radio.Register_Value (M.MDMCFG3)),
           (MDMCFG2,  Radio.Register_Value (M.MDMCFG2)),
-          (DEVIATN,  Radio.Register_Value (M.DEVIATN))),
+          (DEVIATN,  Radio.Register_Value (M.DEVIATN)),
+          (SYNC1,    Radio.Register_Value (M.SYNC1)),
+          (SYNC0,    Radio.Register_Value (M.SYNC0)),
+          (IOCFG0,   Radio.Register_Value (M.IOCFG0)),
+          (FIFOTHR,  Radio.Register_Value (M.FIFOTHR))),
          Condition);
    end Set_Modem;
 
@@ -165,6 +177,24 @@ is
       Intact := Is_Intact (P, Extra);
    end Read_Packet;
 
+   --  P is a packet if How is Complete.
+   procedure Read_Piece (P : out Packet; How : out Progress) is
+      Data  : Piece;
+      Level : Radio.Register_Value;
+   begin
+      P := (others => 0);
+      Radio.Read_FIFO (Data, Condition);
+      Take_Piece (Parts, Data, How);
+      case How is
+         when Incomplete | Hopeless => null;
+         when Begun =>
+            Radio.Read (Radio.RSSI, Level, Condition);
+            Measured := Raw_Signal_Strength (Level);
+         when Complete =>
+            P := To_Packet (Parts, Measured);
+      end case;
+   end Read_Piece;
+
    --  ---- Slots ----
 
    procedure Search (On : Hop_Index) is
@@ -188,7 +218,11 @@ is
    --  The radio is idle and tuned: get everything ready, so that only the
    --  command to send is left for the moment it is due. On a slow bus the
    --  frame takes longer than the wait, and that moment is now.
-   procedure Prepare_Reply is
+   --  Only from here does State become Reply_Due, and only in that state does
+   --  the radio send: never, if the protocol wants no reply.
+   procedure Prepare_Reply
+     with Pre => Wants_Reply (Extra)
+   is
       Reply : Frame;
       Last  : Frame_Index;
    begin
@@ -202,11 +236,13 @@ is
 
    --  The slot whose packet was due at Due is over: on to the next one.
    --  Answer: the packet was received, so a telemetry slot may be used.
-   procedure Next_Slot (Answer : Boolean) is
+   procedure Next_Slot (Answer : Boolean)
+     with Pre => (if Answer then Wants_Reply (Extra))
+   is
    begin
       Hop := Hop + Step (Partner);
       Next_Slot (Partner);
-      Due := Due + Slot_Time;
+      Due := Due + To_Ticks (Slot_Time (Extra));
       if not (Own_Slots (Extra) and then Is_Reply_Slot (Partner)) then
          State := Listening;
          Listen (Bind.Hops (Hop), Calibrated (Hop));
@@ -374,7 +410,11 @@ is
          end if;
          Start_Tuning;
       else
-         Try_Offset (Trial + Offset_Step);
+         Try_Offset
+           (Frequency_Offset
+              (Integer'Min (Integer (Trial)
+                              + Integer (Tuning (Bind_To).Step),
+                            Last_Offset)));
       end if;
    end Next_Offset;
 
@@ -446,13 +486,23 @@ is
    procedure Take_Packet (T : Ticks; What : in out Event; Used : out Boolean)
      with Pre => State in Tuning | Learning | Searching | Listening
    is
-      P : Packet;
+      P   : Packet;
+      How : Progress;
    begin
-      Read_Packet (P, Used);
-      if not Used then                         --  debris: empty the FIFO
-         Radio.Command (SIDLE, Condition);
-         Radio.Command (SFRX, Condition);
-         Radio.Command (SRX, Condition);
+      if In_Pieces (Extra) then
+         Read_Piece (P, How);
+         Used := How = Complete and then Is_Intact (P, Extra);
+         if How in Complete | Hopeless then    --  what follows is noise
+            Listen_Anew;
+         end if;
+      else
+         Read_Packet (P, Used);
+         if not Used then                      --  debris
+            Listen_Anew;
+         end if;
+      end if;
+      if not Used then
+         null;
       elsif State in Tuning | Learning then
          Used := Is_Bind_Packet (P, Bind_To);
          if Used then
@@ -479,7 +529,7 @@ is
             null;
 
          when Tuning =>
-            if T - Due >= Tuning_Time then
+            if T - Due >= To_Ticks (Tuning (Bind_To).Time) then
                Next_Offset (Packet_Heard => False);
             end if;
 

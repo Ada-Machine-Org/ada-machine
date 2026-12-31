@@ -29,6 +29,18 @@ generic
    with function Raw_Signal (P : Packet; D : Details)
      return Raw_Signal_Strength;
 
+   --  If packets come in pieces (see FrSky.Piece), they are put together in
+   --  an Assembly, and Last_Byte is not asked.
+   with function In_Pieces (D : Details) return Boolean;
+   type Assembly is private;
+   with procedure Start_Packet (A : in out Assembly);
+   with procedure Take_Piece (A    : in out Assembly;
+                              Data : Piece;
+                              How  : out Progress);
+   --  Signal: as measured. Asked when Take_Piece has said Complete.
+   with function To_Packet (A : Assembly; Signal : Raw_Signal_Strength)
+     return Packet;
+
    --  ---- Binding ----
 
    --  A stored binding keeps the first Stored_Details bytes of the Details'
@@ -45,6 +57,7 @@ generic
    --  every variant of the protocol; binding then goes through all of these.
    type Bind_Signal is (<>);
    with function Modem_To_Bind (S : Bind_Signal) return Modem_Settings;
+   with function Tuning (S : Bind_Signal) return Tuning_Plan;
    --  What is known from listening for S, before a packet tells more.
    with function Expected (S : Bind_Signal) return Details;
    with function Is_Bind_Packet (P : Packet; S : Bind_Signal) return Boolean;
@@ -68,6 +81,7 @@ generic
    with procedure Next_Slot (L : in out Link);
    with function Step (L : Link) return Hop_Index;
                                        --  in the hop table, per slot
+   with function Slot_Time (D : Details) return Microseconds;
 
    --  Take the packet's values. Fresh says for which banks it had any. A
    --  channel that the transmitter says it does not have becomes No_Value.

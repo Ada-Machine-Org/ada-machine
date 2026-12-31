@@ -36,6 +36,16 @@ is
             D8.Raw_Signal (P (D8.Packet_Index), (null record)),
          when Family_D16 => D16.Raw_Signal (P, D.As_D16));
 
+   --  Of either protocol, a whole packet fits into the chip's FIFO.
+   function In_Pieces (D : Details) return Boolean is (False);
+   type Assembly is null record;
+   procedure Start_Packet (A : in out Assembly) is null;
+   procedure Take_Piece (A    : in out Assembly;
+                         Data : Piece;
+                         How  : out Progress);
+   function To_Packet (A : Assembly; Signal : Raw_Signal_Strength)
+     return Packet is (others => 0);
+
    --  ---- While binding ----
 
    type Bind_Signal is (D8_Any, D16_LBT, D16_FCC_V1, D16_FCC_V2);
@@ -50,6 +60,10 @@ is
      (case S is
          when D8_Any     => D8.Modem_To_Bind (D8.D8_Any),
          when D16_Signal => D16.Modem_To_Bind (To_D16 (S)));
+   function Tuning (S : Bind_Signal) return Tuning_Plan is
+     (case S is
+         when D8_Any     => D8.Tuning (D8.D8_Any),
+         when D16_Signal => D16.Tuning (To_D16 (S)));
    function Expected (S : Bind_Signal) return Details is
      (case S is
          when D8_Any     => (Speaks => Family_D8, As_D16 => <>),
@@ -104,6 +118,10 @@ is
      (case L.Speaks is
          when Family_D8  => D8.Step (L.As_D8),
          when Family_D16 => D16.Step (L.As_D16));
+   function Slot_Time (D : Details) return Microseconds is
+     (case D.Speaks is
+         when Family_D8  => D8.Slot_Time ((null record)),
+         when Family_D16 => D16.Slot_Time (D.As_D16));
 
    procedure Take_Channels (P      : Packet;
                             D      : Details;

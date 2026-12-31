@@ -3,6 +3,13 @@ package body FrSky.D8
   with SPARK_Mode
 is
 
+   procedure Take_Piece (A    : in out Assembly;
+                         Data : Piece;
+                         How  : out Progress) is
+   begin
+      How := Hopeless;
+   end Take_Piece;
+
    procedure Learn (P    : Packet;
                     S    : Bind_Signal;
                     B    : in out Binding;

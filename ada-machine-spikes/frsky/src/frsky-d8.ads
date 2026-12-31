@@ -71,12 +71,25 @@ is
    function Raw_Signal (P : Packet; D : Details) return Raw_Signal_Strength is
      (P (19));
 
+   --  A whole packet fits into the chip's FIFO.
+   function In_Pieces (D : Details) return Boolean is (False);
+   type Assembly is null record;
+   procedure Start_Packet (A : in out Assembly) is null;
+   procedure Take_Piece (A    : in out Assembly;
+                         Data : Piece;
+                         How  : out Progress);
+   function To_Packet (A : Assembly; Signal : Raw_Signal_Strength)
+     return Packet is (others => 0);
+
    --  ---- While binding ----
 
    type Bind_Signal is (D8_Any);       --  one setting of the radio hears all
    function Is_Bind_Packet (P : Packet; S : Bind_Signal) return Boolean is
      (Is_Bind_Start (P (Bind_Start'Range)));
    function Expected (S : Bind_Signal) return Details is (null record);
+   --  Bind packets come every 9 ms.
+   function Tuning (S : Bind_Signal) return Tuning_Plan is
+     ((Step => 4, Time => 25_000));
 
    function Stored_Details (F : Family) return Details_Count is (0);
    function To_Image (D : Details) return Details_Image is (0, 0);
@@ -114,6 +127,7 @@ is
    procedure Follow (P : Packet; D : Details; L : in out Link);
    procedure Next_Slot (L : in out Link);
    function Step (L : Link) return Hop_Index is (1);
+   function Slot_Time (D : Details) return Microseconds is (9_000);
    function Is_Reply_Slot (L : Link) return Boolean is
      (Is_Telemetry_Slot (L.Counter));
 
@@ -171,7 +185,7 @@ is
       PKTCTRL0 => 16#05#,
       FSCTRL1  => 16#08#, FREQ1   => 16#76#, FREQ0   => 16#27#,
       MDMCFG4  => 16#AA#, MDMCFG3 => 16#39#, MDMCFG2 => 16#11#,
-      DEVIATN  => 16#42#);
+      DEVIATN  => 16#42#, others => <>);
    function Modem_To_Bind (S : Bind_Signal) return Modem_Settings is
      (Settings);
    function Modem (D : Details) return Modem_Settings is (Settings);

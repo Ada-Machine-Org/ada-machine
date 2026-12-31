@@ -151,6 +151,34 @@ is
       PKTLEN, PKTCTRL1, PKTCTRL0                      : Register_Value;
       FSCTRL1, FREQ1, FREQ0                           : Register_Value;
       MDMCFG4, MDMCFG3, MDMCFG2, DEVIATN              : Register_Value;
+      --  As D8 and D16 have them: the chip's own sync word, and GDO0 is high
+      --  while a whole packet is in the FIFO.
+      SYNC1   : Register_Value := 16#D3#;
+      SYNC0   : Register_Value := 16#91#;
+      IOCFG0  : Register_Value := 16#01#;
+      FIFOTHR : Register_Value := 16#0E#;
    end record;
+
+   --  How to find the frequency offset while binding: listen for this time at
+   --  every so many offsets.
+   type Offset_Step is range 1 .. 64;
+   type Tuning_Plan is record
+      Step : Offset_Step;
+      Time : Microseconds;
+   end record;
+
+   --  ---- Packets in pieces ----
+
+   --  A packet that does not fit into the chip's FIFO, or whose coding the
+   --  chip does not know, is read while it arrives. GDO0 then has to be high
+   --  while there is more than a Piece in the FIFO: the last byte in it must
+   --  not be read as long as the chip receives.
+   subtype Piece is Byte_Array (1 .. 8);
+   type Progress is
+     (Incomplete,
+      Begun,               --  its beginning was in this piece: now is the
+                           --  time to measure the signal strength
+      Complete,
+      Hopeless);           --  no packet, or one too damaged to go on
 
 end FrSky;
