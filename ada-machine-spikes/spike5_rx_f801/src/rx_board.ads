@@ -2,9 +2,10 @@
 --  Rx_Board -- the RX-F801 as this firmware sees it: the receiver on its
 --  radio chip, eight servo outputs, an LED and the bind jumper.
 with ATmega328P.Generic_Pin, ATmega328P.Timer1, ATmega328P.Delays;
-with ATmega328P.Watchdog;
+with ATmega328P.EEPROM, ATmega328P.Watchdog;
 with Machine.Blocking.Bitbang_SPI, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
+with Machine.NVM.Generic_Byte_Memory;
 with Machine.SPI.Generic_Chip_Select;
 with Binding_Store;
 with CC2500, FrSky.Receiver;
@@ -80,7 +81,13 @@ is
    procedure Drive_Servos (Values : FrSky.Channels);
    procedure Stop_Servos;
 
-   package Store is new Binding_Store (Rx_Protocol, While_Saving => Keep_Alive);
+   package Memory is new Machine.NVM.Generic_Byte_Memory
+     (Address     => ATmega328P.EEPROM.Address,
+      Is_Ready    => ATmega328P.EEPROM.Is_Ready,
+      Read        => ATmega328P.EEPROM.Read,
+      Start_Write => ATmega328P.EEPROM.Start_Write);
+   package Store is new Binding_Store
+     (Rx_Protocol, Memory, While_Saving => Keep_Alive);
 
 private
    procedure Timer1_Overflow

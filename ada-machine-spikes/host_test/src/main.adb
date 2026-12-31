@@ -38,6 +38,7 @@ with MQ2_Checks;
 with Avr_Isp_Checks;
 with Radio_Test_Checks;
 with Boot_Checks;
+with Store_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -369,6 +370,16 @@ begin
    begin
       Boot_Checks.Run (Boot_Ok);
       if not Boot_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  Records in a memory that is written byte by byte.
+   declare
+      Store_Ok : Boolean;
+   begin
+      Store_Checks.Run (Store_Ok);
+      if not Store_Ok then
          Failed := True;
       end if;
    end;

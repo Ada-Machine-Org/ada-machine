@@ -1,0 +1,614 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with Ada.Text_IO; use Ada.Text_IO;
+with FrSky.D8.Protocol, FrSky.D16.Protocol, FrSky.Auto.Protocol;
+with FrSky.Generic_Protocol;
+with Binding_Store;
+with Machine; use Machine;
+with Machine.Blocking.Record_Rules, Machine.Blocking.Record_Store;
+with Mock_NVM;
+
+package body Store_Checks
+  with SPARK_Mode => Off     --  drives the non-SPARK Mock_NVM
+is
+   Ok_So_Far : Boolean := True;
+
+   procedure Check (Name : String; Ok : Boolean; Got : String := "") is
+   begin
+      Put_Line ((if Ok then "PASS  " else "FAIL  ") & "Store: " & Name
+                & (if Got = "" then "" else ": got" & Got));
+      Ok_So_Far := Ok_So_Far and then Ok;
+   end Check;
+
+   ---------------------
+   -- The store alone --
+   ---------------------
+
+   type Level is range 0 .. 200;
+   type Settings is record
+      Upper, Lower : Level := 0;
+      Name         : Byte_Array (1 .. 3) := (others => 0);
+   end record;
+
+   type Image_Index is range 0 .. 4;
+   type Image is array (Image_Index) of Byte;
+   function To_Image (S : Settings) return Image is
+     (Byte (S.Upper), Byte (S.Lower), S.Name (1), S.Name (2), S.Name (3));
+   procedure From_Image (I     : Image;
+                         S     : in out Settings;
+                         Valid : out Boolean) is
+   begin
+      Valid := I (0) <= 200 and then I (1) <= 200;
+      if Valid then
+         S := (Level (I (0)), Level (I (1)), (I (2), I (3), I (4)));
+      end if;
+   end From_Image;
+
+   --  Two places of 9 bytes, which take the memory to its last byte.
+   type Address is range 0 .. 22;
+   First : constant := 5;
+   package Chip is new Mock_NVM (Address);
+   use type Chip.Contents;
+
+   Calls : Natural := 0;
+   procedure Count_Call is
+   begin
+      Calls := Calls + 1;
+   end Count_Call;
+
+   package Store is new Machine.Blocking.Record_Store
+     (Chip.Memory, First, 16#A7#, Settings, Image_Index, Image,
+      To_Image, From_Image, Count_Call);
+   package Other_Format is new Machine.Blocking.Record_Store
+     (Chip.Memory, First, 16#A8#, Settings, Image_Index, Image,
+      To_Image, From_Image);
+   use type Store.Outcome, Other_Format.Outcome;
+
+   pragma Warnings (Off, "formal parameter * is not referenced");
+   procedure Refuse_All (I     : Image;
+                         S     : in out Settings;
+                         Valid : out Boolean) is
+   begin
+      Valid := False;
+   end Refuse_All;
+   pragma Warnings (On, "formal parameter * is not referenced");
+   package Refusing is new Machine.Blocking.Record_Store
+     (Chip.Memory, First, 16#A7#, Settings, Image_Index, Image,
+      To_Image, Refuse_All);
+   use type Refusing.Outcome;
+
+   --  A record for each number; successive ones differ in every byte.
+   function Sample (N : Natural) return Settings is
+     (Upper => Level (N mod 201), Lower => Level ((3 * N + 1) mod 201),
+      Name  => (Byte (N mod 256), Byte ((N + 85) mod 256),
+                Byte (N * 7 mod 256)));
+
+   function Load_Is (S : Settings) return Boolean is
+      Got : Settings;
+      R   : Store.Outcome;
+   begin
+      Store.Load (Got, R);
+      return R = Store.Found and then Got = S;
+   end Load_Is;
+
+   function Finds_None return Boolean is
+      Got : Settings;
+      R   : Store.Outcome;
+   begin
+      Store.Load (Got, R);
+      return R = Store.None;
+   end Finds_None;
+
+   procedure Save (S : Settings; Ok : in out Boolean) is
+      Stored : Boolean;
+   begin
+      Store.Save (S, Stored);
+      Ok := Ok and then Stored;
+   end Save;
+
+   --  Numbers without a pattern, the same in every run.
+   Seed : Long_Long_Integer := 1;
+   function Random_Byte return Byte is
+   begin
+      Seed := (Seed * 48_271) mod 2_147_483_647;
+      return Byte (Seed / 1_000 mod 256);
+   end Random_Byte;
+
+   procedure Check_Empty is
+      Ok : Boolean := True;
+   begin
+      Check ("an erased memory has no record", Finds_None);
+      for Fill in Byte loop
+         Chip.Cells := (others => Fill);
+         Ok := Ok and then Finds_None;
+      end loop;
+      Check ("nor has one full of the same byte, whichever", Ok);
+      Ok := True;
+      for N in 1 .. 20_000 loop
+         for C of Chip.Cells loop
+            C := Random_Byte;
+         end loop;
+         Ok := Ok and then Finds_None;
+      end loop;
+      Check ("nor 20000 memories full of rubbish", Ok);
+      Save (Sample (9), Ok);
+      Check ("and a record can be saved there",
+             Ok and then Load_Is (Sample (9)));
+   end Check_Empty;
+
+   procedure Check_Sequence is
+      Ok     : Boolean := True;
+      Before : Chip.Contents;
+      Most   : Natural := 0;
+      Spared : Boolean := True;
+      Alike  : Boolean := True;
+   begin
+      Chip.Cells := (others => 16#FF#);
+      Calls := 0;
+      for N in 1 .. 1_000 loop
+         Before := Chip.Cells;
+         Chip.Writes := 0;
+         Save (Sample (N), Ok);
+         Ok := Ok and then Load_Is (Sample (N));
+         Most := Natural'Max (Most, Chip.Writes);
+         --  The place that this Save was not for.
+         Spared := Spared
+           and then (Chip.Cells (First .. First + 8)
+                     = Before (First .. First + 8)
+                     or else Chip.Cells (First + 9 .. First + 17)
+                             = Before (First + 9 .. First + 17));
+         Chip.Writes := 0;
+         Save (Sample (N), Ok);
+         Alike := Alike and then Chip.Writes = 0;
+      end loop;
+      Check ("1000 records in turn: each one is what Load returns", Ok);
+      Check ("every Save leaves the record before alone", Spared);
+      Check ("at most 10 writes for a place of 9 bytes", Most <= 10,
+             Most'Image);
+      Check ("saving the same again writes nothing", Alike);
+      declare
+         S : Settings := Sample (999);          --  where the next one goes
+      begin
+         S.Upper := (if S.Upper = 0 then 1 else 0);
+         Chip.Writes := 0;
+         Save (S, Ok);
+         Check ("one byte of the image is other than before in that place: at "
+                & "most 5 writes", Ok and then Chip.Writes in 3 .. 5,
+                Chip.Writes'Image);
+      end;
+      Check ("nothing outside of the two places is written",
+             (for all A in Address =>
+                A in First .. First + 17 or else Chip.Cells (A) = 16#FF#));
+      Check ("the watchdog is served after every byte", Calls = 10 * 1_001,
+             Calls'Image);
+      Check ("the memory is never touched while it is busy", Chip.Mistakes = 0,
+             Chip.Mistakes'Image);
+   end Check_Sequence;
+
+   --  The memory after so many saves.
+   function Whole (Saves : Natural) return Chip.Contents is
+      Before : constant Chip.Contents := Chip.Cells;
+      Ok     : Boolean := True;
+   begin
+      return After : Chip.Contents do
+         Chip.Cells := (others => 16#FF#);
+         for N in 1 .. Saves loop
+            Save (Sample (N), Ok);
+         end loop;
+         After := Chip.Cells;
+         Chip.Cells := Before;
+      end return;
+   end Whole;
+
+   procedure Check_Power_Loss is
+      Old_Or_New, Goes_On : Boolean := True;
+      Marked              : Boolean := True;
+      Target              : Address;
+      Losses              : Natural := 0;
+      Old_Left, New_There : Natural := 0;
+      Start               : Chip.Contents;
+      Left                : Natural;
+      Ignored             : Boolean;
+      Done                : Boolean;
+   begin
+      --  Before 0: nothing is stored yet. Then every turn in each place.
+      for Saves in 0 .. 7 loop
+         Chip.Cells := (others => 16#FF#);
+         Chip.Power_Up;
+         Done := True;
+         for N in 1 .. Saves loop
+            Save (Sample (N), Done);
+         end loop;
+         Start := Chip.Cells;
+         Target := (if Saves mod 2 = 0 then First else First + 9);
+         for Torn in Byte loop
+            Left := 0;
+            loop
+               Chip.Cells := Start;
+               Chip.Power_Up;
+               Chip.Fail_After (Left, Torn);
+               Store.Save (Sample (Saves + 1), Ignored);
+               exit when not Chip.Has_Failed;
+               Chip.Power_Up;
+               Losses := Losses + 1;
+               --  The checksum alone would let a mixture pass now and then.
+               if Left > 0 and then Chip.Cells (Target) /= 0 then
+                  Marked := Marked and then Chip.Cells (Target) = Torn
+                    and then Chip.Cells (Target + 1 .. Target + 8)
+                             = Whole (Saves + 1) (Target + 1 .. Target + 8);
+               end if;
+               if Load_Is (Sample (Saves + 1)) then
+                  New_There := New_There + 1;
+               elsif (if Saves = 0 then Finds_None
+                      else Load_Is (Sample (Saves)))
+               then
+                  Old_Left := Old_Left + 1;
+               else
+                  Old_Or_New := False;
+               end if;
+               Save (Sample (99), Done);
+               Goes_On := Goes_On and then Done and then Load_Is (Sample (99));
+               Left := Left + 1;
+            end loop;
+            Old_Or_New := Old_Or_New and then Left in 8 .. 10
+              and then Load_Is (Sample (Saves + 1));
+         end loop;
+      end loop;
+      Check ("power lost during every write, that byte with every value: the "
+             & "old record or the new one", Old_Or_New,
+             Losses'Image & " losses," & Old_Left'Image & " old,"
+             & New_There'Image & " new");
+      Check ("... what is half written has no turn", Marked);
+      Check ("... both occur", Old_Left > 0 and then New_There > 0);
+      Check ("... and the next Save works", Goes_On);
+   end Check_Power_Loss;
+
+   procedure Check_Checksum is
+      use Machine.Blocking.Record_Rules;
+      C       : Checksum := Machine.Blocking.Record_Rules.Start;
+      Ok      : Boolean := True;
+      Swapped : Byte;
+   begin
+      for Digit in Byte range 16#31# .. 16#39# loop
+         C := Update (C, Digit);
+      end loop;
+      Check ("checksum of ""123456789"" as published for this CRC",
+             C = 16#29B1#);
+      Chip.Cells := (others => 16#FF#);
+      Save (Sample (1), Ok);
+      for A in Address range First + 2 .. First + 5 loop
+         Swapped := Chip.Cells (A);
+         Chip.Cells (A) := Chip.Cells (A + 1);
+         Chip.Cells (A + 1) := Swapped;
+         Ok := Ok and then Finds_None;
+         Chip.Cells (A + 1) := Chip.Cells (A);
+         Chip.Cells (A) := Swapped;
+      end loop;
+      Check ("two bytes exchanged: no record",
+             Ok and then Load_Is (Sample (1)));
+   end Check_Checksum;
+
+   procedure Check_Damage is
+      Ok, Falls_Back : Boolean := True;
+      Start, One     : Chip.Contents;
+   begin
+      Chip.Power_Up;
+      for Saves in 2 .. 7 loop
+         Chip.Cells := (others => 16#FF#);
+         for N in 1 .. Saves loop
+            Save (Sample (N), Ok);
+         end loop;
+         Start := Chip.Cells;
+         for A in Address range First .. First + 17 loop
+            for Change in Byte range 1 .. 255 loop
+               Chip.Cells := Start;
+               Chip.Cells (A) := Start (A) xor Change;
+               if (A < First + 9) = (Saves mod 2 = 1) then     --  the last one
+                  Falls_Back := Falls_Back
+                    and then Load_Is (Sample (Saves - 1));
+               else
+                  Falls_Back := Falls_Back and then Load_Is (Sample (Saves));
+               end if;
+            end loop;
+         end loop;
+      end loop;
+      Check ("any byte damaged in any way: the last intact record",
+             Ok and then Falls_Back);
+      Ok := True;
+      One := Start;
+      for A in Address range First .. First + 8 loop
+         for B in Address range First + 9 .. First + 17 loop
+            Chip.Cells := One;
+            Chip.Cells (A) := One (A) xor 16#10#;
+            Chip.Cells (B) := One (B) xor 16#01#;
+            Ok := Ok and then Finds_None;
+         end loop;
+      end loop;
+      Check ("a byte damaged in both records: none", Ok);
+   end Check_Damage;
+
+   procedure Check_Wear is
+      Told, Kept, Ok : Boolean := True;
+      Refusals       : Natural := 0;
+      Stored         : Boolean;
+      Start          : Chip.Contents;
+   begin
+      for Saves in 1 .. 6 loop
+         Chip.Worn := (others => False);
+         Chip.Cells := (others => 16#FF#);
+         for N in 1 .. Saves loop
+            Save (Sample (N), Ok);
+         end loop;
+         Start := Chip.Cells;
+         for A in Address range First .. First + 17 loop
+            Chip.Cells := Start;
+            Chip.Worn := (others => False);
+            Chip.Worn (A) := True;
+            Store.Save (Sample (Saves + 1), Stored);
+            Told := Told
+              and then (Stored = Load_Is (Sample (Saves + 1)));
+            if not Stored then
+               Refusals := Refusals + 1;
+               Kept := Kept and then Load_Is (Sample (Saves));
+            end if;
+         end loop;
+      end loop;
+      Chip.Worn := (others => False);
+      Check ("a byte that is worn out: Save tells",
+             Ok and then Told and then Refusals > 0,
+             Refusals'Image & " times");
+      Check ("... and the record before is still there", Kept);
+   end Check_Wear;
+
+   procedure Check_Formats is
+      Got    : Settings;
+      Ok     : Boolean := True;
+      Stored : Boolean;
+      R      : Refusing.Outcome;
+      O      : Other_Format.Outcome;
+   begin
+      Chip.Cells := (others => 16#FF#);
+      Save (Sample (1), Ok);
+      Save (Sample (2), Ok);
+      Refusing.Load (Got, R);
+      Check ("the application rejects the last record: told apart from none",
+             Ok and then R = Refusing.Refused);
+      Other_Format.Load (Got, O);
+      Check ("a record of another format is none", O = Other_Format.None);
+      Other_Format.Save (Sample (3), Stored);
+      Other_Format.Load (Got, O);
+      Check ("... and can be replaced", Stored and then O = Other_Format.Found
+             and then Got = Sample (3));
+   end Check_Formats;
+
+   ------------------
+   -- The bindings --
+   ------------------
+
+   use FrSky;
+
+   type EEPROM_Address is range 0 .. 1_023;
+   package EEPROM is new Mock_NVM (EEPROM_Address);
+   use type EEPROM.Contents;
+
+   --  The EEPROM as the firmware of before the record store left it. The
+   --  binding is one of a transmitter that does not exist.
+   function Old_Format (F : Family) return EEPROM.Contents is
+      Size : constant EEPROM_Address := (if F = Family_D8 then 51 else 53);
+      Sum  : Byte := 16#55#;
+   begin
+      return C : EEPROM.Contents := (others => 16#FF#) do
+         C (0) := (if F = Family_D8 then 16#D8# else 16#16#);
+         C (1) := 16#1A#;
+         C (2) := 16#9C#;
+         C (3) := 16#FB#;                               --  minus 5
+         for H in EEPROM_Address range 0 .. 46 loop
+            C (4 + H) := Byte ((H * 53 + 7) mod 235);
+         end loop;
+         if F = Family_D16 then
+            C (51) := 16#04#;                 --  EU, channels 9 .. 16
+            C (52) := 21;
+         end if;
+         for A in 0 .. Size - 1 loop
+            Sum := Sum + C (A);
+         end loop;
+         C (Size) := Sum;
+      end return;
+   end Old_Format;
+
+   function Is_Expected (B : Binding) return Boolean is
+     (B.Id = (16#1A#, 16#9C#) and then B.Offset = -5
+      and then
+        (for all H in Hop_Index =>
+           B.Hops (H) = Radio_Channel ((Integer (H) * 53 + 7) mod 235)));
+
+   generic
+      Name : String;
+      with package Protocol is new FrSky.Generic_Protocol (<>);
+      Speaks : Family;
+   procedure Check_Bindings;
+
+   procedure Check_Bindings is
+      --  Named here, since GNAT no longer finds them in Protocol once that
+      --  is a parameter of Store.
+      function Family_Of (D : Protocol.Details) return Family
+        renames Protocol.Family_Of;
+      function To_Image (D : Protocol.Details) return Details_Image
+        renames Protocol.To_Image;
+
+      Served : Natural := 0;
+      procedure Serve is
+      begin
+         Served := Served + 1;
+      end Serve;
+      package Store is new Binding_Store (Protocol, EEPROM.Memory, Serve);
+      use type Protocol.Full_Binding;
+
+      procedure Check (What : String; Ok : Boolean; Got : String := "") is
+      begin
+         Store_Checks.Check (Name & ": " & What, Ok, Got);
+      end Check;
+
+      Old, B, Next : Protocol.Full_Binding;
+      Valid        : Boolean;
+      Ok           : Boolean := True;
+      Start        : constant EEPROM.Contents := Old_Format (Speaks);
+      Left         : Natural := 0;
+      Last         : constant EEPROM_Address :=
+        (if Speaks = Family_D8 then 51 else 53);
+   begin
+      EEPROM.Cells := (others => 16#FF#);
+      Store.Load (B, Valid);
+      Check ("an erased EEPROM has no binding", not Valid);
+
+      EEPROM.Cells := Start;
+      EEPROM.Writes := 0;
+      Store.Load (Old, Valid);
+      Check ("a binding in the old format is read, and nothing written",
+             Valid and then Is_Expected (Old.Common)
+             and then Family_Of (Old.Details) = Speaks
+             and then EEPROM.Writes = 0);
+      if Speaks = Family_D16 then
+         Check ("... with its details",
+                To_Image (Old.Details) = (16#04#, 21));
+      end if;
+
+      for A in 0 .. Last loop
+         for Bit in 0 .. 7 loop
+            EEPROM.Cells := Start;
+            EEPROM.Cells (A) := Start (A) xor 2 ** Bit;
+            Store.Load (B, Valid);
+            Ok := Ok and then not Valid;
+         end loop;
+      end loop;
+      Check ("... not if a bit of it is wrong", Ok);
+
+      Next := Old;
+      Next.Common.Id := (16#77#, 16#01#);
+      Next.Common.Offset := 127;
+      Next.Common.Hops (0) := 255;
+      Next.Common.Hops (46) := 0;
+      Ok := True;
+      loop
+         EEPROM.Cells := Start;
+         EEPROM.Power_Up;
+         EEPROM.Fail_After (Left, Torn => 16#02#);
+         Store.Save (Next, Valid);
+         exit when not EEPROM.Has_Failed;
+         EEPROM.Power_Up;
+         Store.Load (B, Valid);
+         Ok := Ok and then Valid and then (B = Old or else B = Next);
+         Left := Left + 1;
+      end loop;
+      Check ("power lost during any write of the first Save: the old binding "
+             & "or the new one", Ok, Left'Image & " writes");
+      EEPROM.Power_Up;
+      Store.Load (B, Valid);
+      Check ("the new one is read then", Valid and then B = Next);
+      Check ("... and the old format still there for the earlier firmware",
+             EEPROM.Cells (0 .. 63) = Start (0 .. 63));
+      Check ("... and nothing behind the two records",
+             (for all A in EEPROM_Address range 16#40# + 2 * 57 .. 1_023 =>
+                EEPROM.Cells (A) = 16#FF#));
+
+      Ok := True;
+      Served := 0;
+      for O in Frequency_Offset loop
+         B := Next;
+         B.Common.Offset := O;
+         Store.Save (B, Valid);
+         Ok := Ok and then Valid;
+         Store.Load (Old, Valid);
+         Ok := Ok and then Valid and then Old = B;
+      end loop;
+      Check ("every frequency offset comes back", Ok);
+      Check ("the watchdog is served", Served >= 256 * 57, Served'Image);
+      Check ("the EEPROM is never touched while it is busy",
+             EEPROM.Mistakes = 0, EEPROM.Mistakes'Image);
+   end Check_Bindings;
+
+   --  What one firmware has stored, another one loads.
+   generic
+      Name : String;
+      with package Writer is new FrSky.Generic_Protocol (<>);
+      with package Reader is new FrSky.Generic_Protocol (<>);
+      Speaks : Family;                             --  the writer's binding
+      Is_For_Reader : Boolean;
+   procedure Check_Exchange;
+
+   procedure Check_Exchange is
+      function To_Image (D : Writer.Details) return Details_Image
+        renames Writer.To_Image;
+      function To_Image (D : Reader.Details) return Details_Image
+        renames Reader.To_Image;
+      procedure Nothing is null;
+      package From is new Binding_Store (Writer, EEPROM.Memory, Nothing);
+      package To is new Binding_Store (Reader, EEPROM.Memory, Nothing);
+      B        : Writer.Full_Binding;
+      Got      : Reader.Full_Binding;
+      Old, Now : Boolean;
+      Stored   : Boolean;
+   begin
+      EEPROM.Cells := Old_Format (Speaks);
+      To.Load (Got, Old);
+      Old := Old = Is_For_Reader
+        and then (if Is_For_Reader then Is_Expected (Got.Common));
+      From.Load (B, Now);
+      B.Common.Offset := 3;
+      From.Save (B, Stored);
+      To.Load (Got, Now);
+      Now := Now = Is_For_Reader
+        and then (if Is_For_Reader
+                  then Got.Common.Id = B.Common.Id
+                    and then Got.Common.Offset = 3
+                    and then Got.Common.Hops = B.Common.Hops
+                    and then To_Image (Got.Details)
+                             = To_Image (B.Details));
+      if not Is_For_Reader then
+         --  An old binding that the reader could use, but not the last one.
+         EEPROM.Cells (0 .. 63) := Old_Format (Family_D8) (0 .. 63);
+         To.Load (Got, Old);
+         Old := not Old;
+      end if;
+      Check (Name & ", in both formats", Old and then Stored and then Now);
+   end Check_Exchange;
+
+   procedure Run (All_Ok : out Boolean) is
+      procedure Auto_D8 is new Check_Bindings
+        ("both, bound with D8", FrSky.Auto.Protocol, Family_D8);
+      procedure Auto_D16 is new Check_Bindings
+        ("both, bound with D16", FrSky.Auto.Protocol, Family_D16);
+      procedure D8_Only is new Check_Bindings
+        ("D8 alone", FrSky.D8.Protocol, Family_D8);
+      procedure D16_Only is new Check_Bindings
+        ("D16 alone", FrSky.D16.Protocol, Family_D16);
+      procedure D8_To_Auto is new Check_Exchange
+        ("D8 alone stores, both reads",
+         FrSky.D8.Protocol, FrSky.Auto.Protocol, Family_D8, True);
+      procedure D16_To_Auto is new Check_Exchange
+        ("D16 alone stores, both reads",
+         FrSky.D16.Protocol, FrSky.Auto.Protocol, Family_D16, True);
+      procedure Auto_To_D16 is new Check_Exchange
+        ("both stores D16, D16 alone reads",
+         FrSky.Auto.Protocol, FrSky.D16.Protocol, Family_D16, True);
+      procedure Auto_To_D8 is new Check_Exchange
+        ("both stores D16, D8 alone refuses",
+         FrSky.Auto.Protocol, FrSky.D8.Protocol, Family_D16, False);
+   begin
+      Check_Empty;
+      Check_Sequence;
+      Check_Checksum;
+      Check_Power_Loss;
+      Check_Damage;
+      Check_Wear;
+      Check_Formats;
+      Auto_D8;
+      Auto_D16;
+      D8_Only;
+      D16_Only;
+      D8_To_Auto;
+      D16_To_Auto;
+      Auto_To_D16;
+      Auto_To_D8;
+      All_Ok := Ok_So_Far;
+   end Run;
+end Store_Checks;

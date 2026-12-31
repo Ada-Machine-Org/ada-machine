@@ -21,6 +21,9 @@
  *             other values, off, on
  *   upper     D16, bound for channels 9 to 16, of which the transmitter has
  *             some, then none
+ *   old       a binding as the firmware of before the record store kept it:
+ *             used; damaged; replaced, with the power failing on the way
+ *   worn      a byte of the EEPROM cannot be written
  *   unbound   erased EEPROM, no jumper
  *   no radio  another chip, or none, answers on the bus: with a binding,
  *             without one, and while binding
@@ -39,6 +42,9 @@
  *
  * The D16 transmitter's times (when it listens for a reply) are those of the
  * open DIY-Multiprotocol-TX-Module; FrSky's own are not published.
+ *
+ * --bind-with: another image does the binding, the tested one the rest. If it
+ * is one of before the record store, say --old-format too.
  *
  * Exit status: 0 all checks passed, 1 a check failed, 64 usage or set-up.
  */
@@ -698,6 +704,9 @@ static void restore_lost_interrupts(void)
 			}
 }
 
+static unsigned eeprom_writes;
+static int worn = -1;                  /* this byte of the EEPROM stays 0xFF */
+
 static void run(avr_cycle_count_t cycles)
 {
 	avr_cycle_count_t end = avr->cycle + cycles;
@@ -712,6 +721,12 @@ static void run(avr_cycle_count_t cycles)
 		int s = avr_run(avr);
 		if (avr->pc == 0 && was != 0) after_reset();
 		eeprom_busy(writes);
+		eeprom_writes += (unsigned)writes;
+		if (writes && worn >= 0) {
+			uint8_t erased = 0xFF;
+			avr_eeprom_desc_t d = {.ee = &erased, .offset = (uint32_t)worn, .size = 1};
+			avr_ioctl(avr, AVR_IOCTL_EEPROM_SET, &d);
+		}
 		restore_lost_interrupts();
 		if (is_output(MISO) || is_output(GDO0) || is_output(HUB)) driven_inputs++;
 		if (s == cpu_Done || s == cpu_Crashed) {
@@ -756,20 +771,77 @@ static int as_sent(const uint16_t *want, unsigned channels)
 	return ok;
 }
 
-/* What the receiver has to have stored. */
-static void check_binding(const uint8_t *b)
+/* The EEPROM as Machine.Blocking.Record_Store leaves it: two places from 0x40
+ * on, each with turn, format, image and a CRC. The image is the binding: tag,
+ * id, offset, hop table, details. Before there was that store, the binding was
+ * at 0: the image, without the details if it was D8's, and a sum. */
+enum { PLACE = 0x40, IMAGE = 53, PLACE_SIZE = IMAGE + 4, DETAILS = 51 };
+
+static uint16_t crc(const uint8_t *b, int count)
+{
+	uint16_t c = 0xFFFF;
+	while (count--) {
+		c ^= (uint16_t)(*b++ << 8);
+		for (int i = 0; i < 8; i++) c = (uint16_t)(c << 1 ^ (c & 0x8000 ? 0x1021 : 0));
+	}
+	return c;
+}
+
+static int old_size(void) { return kind == D8 ? DETAILS : IMAGE; }
+
+static uint8_t old_sum(const uint8_t *b)
+{
+	uint8_t sum = 0x55;
+	for (int i = 0; i < old_size(); i++) sum = (uint8_t)(sum + b[i]);
+	return sum;
+}
+
+static int is_erased(const uint8_t *b, int from, int to)
+{
+	while (from < to && b[from] == 0xFF) from++;
+	return from == to;
+}
+
+static int is_record(const uint8_t *p, uint8_t turn)
+{
+	return p[0] == turn && p[1] == 0xB1
+		&& crc(p, PLACE_SIZE - 2) == (p[PLACE_SIZE - 2] << 8 | p[PLACE_SIZE - 1]);
+}
+
+/* The same binding as the firmware of before the store kept it. */
+static void to_old_format(uint8_t *old, const uint8_t *eeprom)
+{
+	memset(old, 0xFF, 1024);
+	memcpy(old, eeprom + PLACE + 2, (size_t)old_size());
+	old[old_size()] = old_sum(old);
+}
+
+static void read_eeprom(uint8_t *to)
+{
+	avr_eeprom_desc_t d = {.ee = to, .offset = 0, .size = 1024};
+	avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &d);
+}
+
+/* What the receiver has to have stored in an EEPROM that was erased. */
+static void check_binding(const uint8_t *eeprom, int old)
 {
 	static const uint8_t details[] = {0, 8, 10, 9, 11};  /* region, version, telemetry on */
-	int size = kind == D8 ? 51 : 53, table = b[1] == ID[0] && b[2] == ID[1];
-	uint8_t sum = 0x55;
+	const uint8_t *b = old ? eeprom : eeprom + PLACE + 2;
+	int table = b[1] == ID[0] && b[2] == ID[1];
 	for (int i = 0; i < 47; i++) table = table && b[4 + i] == hop(i);
 	check(table, "EEPROM: the transmitter's id and hop table");
-	for (int i = 0; i < size; i++) sum = (uint8_t)(sum + b[i]);
-	check(b[0] == (kind == D8 ? 0xD8 : 0x16) && b[size] == sum && b[size + 1] == 0xFF,
-	      "EEPROM: the protocol's tag and the checksum");
-	if (kind != D8)
-		check(b[51] == details[kind] && b[52] == RX_NUMBER,
-		      "EEPROM: variant (%u) and receiver number (%u)", b[51], b[52]);
+	check(b[0] == (kind == D8 ? 0xD8 : 0x16), "EEPROM: the protocol's tag");
+	if (old)
+		check(b[old_size()] == old_sum(b) && is_erased(eeprom, old_size() + 1, 1024),
+		      "EEPROM: the old format, and nothing else");
+	else
+		check(is_record(eeprom + PLACE, 1) && is_erased(eeprom, 0, PLACE)
+		      && is_erased(eeprom, PLACE + PLACE_SIZE, 1024),
+		      "EEPROM: one intact record, and nothing else");
+	if (kind != D8 || !old)
+		check(kind == D8 ? !b[DETAILS] && !b[DETAILS + 1]
+		      : b[DETAILS] == details[kind] && b[DETAILS + 1] == RX_NUMBER,
+		      "EEPROM: variant (%u) and receiver number (%u)", b[DETAILS], b[DETAILS + 1]);
 	check((int8_t)b[3] >= 37 && (int8_t)b[3] <= 43,
 	      "EEPROM: frequency offset %d, the middle is 40", (int8_t)b[3]);
 }
@@ -856,8 +928,7 @@ static void check_restart(const char *what, uint8_t *bound, int in_driver, int t
 	check(led.changes >= 7 && led.changes <= 9, "... and the LED tells of it: %u gaps in 4.2 s", led.changes / 2);
 	check(wd.resets == 1 && wd.first < MS(2),
 	      "... no other reset: %.2f of the 16 ms were used", ms(wd.first));
-	avr_eeprom_desc_t d = {.ee = after, .offset = 0, .size = sizeof after};
-	avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &d);
+	read_eeprom(after);
 	check(!memcmp(after, bound, sizeof after), "... and the EEPROM as before");
 }
 
@@ -896,8 +967,17 @@ static void check_upper(const uint8_t *bound)
 	const unsigned some = 0xB4;                     /* not the first */
 
 	memcpy(image, bound, sizeof image);
-	image[51] |= 4;                                 /* the bank, in the details */
-	image[53] = (uint8_t)(image[53] + 4);                       /* the checksum */
+	uint8_t *p = image + PLACE;
+	if (p[0] == 0xFF) p = NULL;                                   /* old format */
+	if (p) {
+		p[2 + DETAILS] |= 4;                    /* the bank, in the details */
+		uint16_t c = crc(p, PLACE_SIZE - 2);
+		p[PLACE_SIZE - 2] = (uint8_t)(c >> 8);
+		p[PLACE_SIZE - 1] = (uint8_t)c;
+	} else {
+		image[DETAILS] |= 4;
+		image[IMAGE] = old_sum(image);
+	}
 	power_up("bound for channels 9 to 16", image, 0, 0x80);
 	set_values(first);
 	tx.uppers = some;
@@ -923,6 +1003,66 @@ static void check_upper(const uint8_t *bound)
 	check(pulses() == 0 && !led.on && tx.replies > 300, "... and stay away; the telemetry goes on");
 }
 
+/* An EEPROM with a binding: the transmitter is found, and nothing written. */
+static int works_with(const char *what, uint8_t *eeprom)
+{
+	uint8_t after[1024];
+	power_up(what, eeprom, 0, 0x80);
+	set_values(first);
+	transmit(TX_SEND);
+	for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
+	run(MS(200));
+	read_eeprom(after);
+	return led.on && as_sent(tx.raw, 0xFF) && !memcmp(after, eeprom, sizeof after);
+}
+
+/* A receiver that was updated: its binding is in the old format. Then it is
+ * bound anew, and the power fails while that is stored. */
+static void check_old_format(const uint8_t *bound)
+{
+	uint8_t old[1024], cut[1024], after[1024], none[1024];
+
+	to_old_format(old, bound);
+	check(works_with("binding in the old format", old), "works, and leaves the EEPROM as it is");
+	memset(none, 0xFF, sizeof none);
+	old[7] ^= 0x20;
+	power_up("damaged binding in the old format", old, 0, 0x80);
+	blinks("not bound", 2);
+	old[7] ^= 0x20;
+
+	power_up("bind, with a binding in the old format", old, 1, 0x80);
+	run(MS(200));
+	transmit(TX_BIND);
+	eeprom_writes = 0;
+	for (int i = 0; i < 120000 && eeprom_writes < 30; i++) run(US(100));
+	read_eeprom(cut);
+	for (int i = 0; i < 1000 && led.on; i++) run(MS(1));
+	read_eeprom(after);
+	check(!led.on && is_record(after + PLACE, 1) && !memcmp(after, old, PLACE)
+	      && is_erased(after, PLACE + PLACE_SIZE, 1024),
+	      "bound: a record in the present format, and the old one as it was");
+	check(cut[PLACE] == 0 && cut[PLACE + 1] == 0xB1 && !is_erased(cut, PLACE + 20, PLACE + PLACE_SIZE)
+	      && is_erased(cut, PLACE + 40, 1024), "half of it was written when the power failed");
+	check(works_with("... with what was there then", cut), "works, with the old binding");
+	memcpy(after, none, PLACE);
+	check(works_with("... with the new record alone", after), "works");
+}
+
+static void check_worn(uint8_t *erased)
+{
+	uint8_t after[1024];
+	power_up("bind, with a byte of the EEPROM worn out", erased, 1, 0x80);
+	worn = PLACE + 10;
+	run(MS(200));
+	transmit(TX_BIND);
+	for (int i = 0; i < 12000 && led.changes < 2; i++) run(MS(1));
+	run(MS(1000));
+	read_eeprom(after);
+	check(led.changes == 5 && led.on && !is_record(after + PLACE, 1),
+	      "not stored: two short flashes, and binding again");
+	worn = -1;
+}
+
 static int hang_test(uint8_t *bound)
 {
 	power_up("the image that hangs on purpose", bound, 0, 0x80);
@@ -944,7 +1084,7 @@ int main(int argc, char **argv)
 {
 	const char *elf = NULL, *binder = NULL;
 	elf_firmware_t tested;
-	int hangs = 0;
+	int hangs = 0, old = 0;
 	uint8_t erased[1024], bound[1024];
 	static const uint16_t second[8] = {3300, 1200, 1800, 2700, 2251, 2250, 2100, 2400};
 
@@ -952,6 +1092,7 @@ int main(int argc, char **argv)
 		if (!strcmp(argv[i], "-v")) verbose = 1;
 		else if (!strcmp(argv[i], "--hang-test")) hangs = 1;
 		else if (!strcmp(argv[i], "--sixteen")) sixteen = 1;
+		else if (!strcmp(argv[i], "--old-format")) old = 1;
 		else if (!strcmp(argv[i], "--bind-with") && i + 1 < argc) binder = argv[++i];
 		else if (!strcmp(argv[i], "-p") && i + 1 < argc) {
 			int k = 0;
@@ -963,7 +1104,7 @@ int main(int argc, char **argv)
 		else elf = argv[i];
 	if (!elf || elf_read_firmware(elf, &tested) ||
 	    (binder && elf_read_firmware(binder, &fw))) {
-		fprintf(stderr, "usage: rx_harness [-v] [-p d8|lbt1|lbt2|fcc1|fcc2] [--sixteen] [--hang-test] [--bind-with <elf>] <elf>\n");
+		fprintf(stderr, "usage: rx_harness [-v] [-p d8|lbt1|lbt2|fcc1|fcc2] [--sixteen] [--hang-test] [--bind-with <elf> [--old-format]] <elf>\n");
 		return 64;
 	}
 	if (!binder) fw = tested;
@@ -977,9 +1118,8 @@ int main(int argc, char **argv)
 	for (int i = 0; i < 12000 && led.changes < 2; i++) run(MS(1));
 	check(led.changes == 2 && !led.on, "LED off when bound, after %.1f s", ms(led.last) / 1000);
 	check(pulses() == 0 && !is_output(JUMPER), "channel 8 never driven against the jumper");
-	avr_eeprom_desc_t d = {.ee = bound, .offset = 0, .size = sizeof bound};
-	avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &d);
-	check_binding(bound);
+	read_eeprom(bound);
+	check_binding(bound, old);
 	if (binder) fw = tested;
 
 	if (!hangs) {
@@ -1042,6 +1182,8 @@ int main(int argc, char **argv)
 	      ms(unserved));
 
 	if (kind != D8) check_upper(bound);
+	if (!old) check_old_format(bound);
+	if (!binder && !sixteen) check_worn(erased);
 	check_restart("watchdog: the radio driver hangs", bound, 1, 0);
 	check_restart("watchdog: the main loop hangs", bound, 0, 0);
 	check_restart("watchdog: the pulse interrupt stops", bound, 0, 1 << 1);

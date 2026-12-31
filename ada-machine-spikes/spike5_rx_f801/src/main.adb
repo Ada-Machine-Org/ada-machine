@@ -114,10 +114,16 @@ begin
             Stop_Servos;
             LED.Set (Low);
          when Receiver.Bound =>
-            Store.Save (Receiver.Current_Binding);
-            LED.Set (Low);
-            Now := Showing;
-            Receiver.Start (Receiver.Current_Binding);
+            Store.Save (Receiver.Current_Binding, Valid);
+            if Valid then
+               LED.Set (Low);
+               Now := Showing;
+               Receiver.Start (Receiver.Current_Binding);
+            else
+               Blink (Not_Bound);
+               LED.Set (High);
+               Receiver.Start_Binding;
+            end if;
          when Receiver.Radio_Fault =>
             Stop_Servos;
             Blink (No_Radio);

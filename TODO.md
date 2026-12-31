@@ -1283,7 +1283,13 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       Now `Machine.Hertz` (#19).
 - [ ] `FrSky.Receiver` could take a `Machine.Generic_Clock` now instead of its three
       formals (`Ticks`, `Ticks_Per_Ms`, `Now`).
-- [ ] A signature for non-volatile storage; `ATmega328P.EEPROM` conforms to nothing.
+- [x] A signature for non-volatile storage: `Machine.NVM.Generic_Byte_Memory`, and
+      `Machine.Blocking.Record_Store` over it. The binding is kept that way.
+- [ ] The new way to store the binding on the board: update over the serial line, see that the
+      old binding still works, bind again. So far in simavr only.
+- [ ] A signature for flash that is erased by sectors, and a record store for it. First user:
+      the calibration of spike 6 (#20). Second instance: STM32G4 or RP2040.
+- [ ] A second memory for `Generic_Byte_Memory`, to see whether the signature fits.
 - [ ] Outputs of the original firmware: CPPM on channel 4 (PB2), S-Bus (PD1), RSSI; hub
       telemetry (PD0, the pad RX, a serial input to pass on in the telemetry frame); A1/A2 telemetry
       from the analogue inputs (D16 reports the MCU's supply as A1, D8 zeros). The ADC has
@@ -1331,7 +1337,8 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 - [ ] `ATmega328P.USART0.UART` has no double speed (`U2X0`). At 16 MHz, 115200 baud are 3.5 % off
       without it, and 2.1 % with it. The boot loader sets the registers itself for this.
 - [ ] Prove more than the absence of run-time errors, for example that no pulse is output
-      after `Signal_Lost`, and that `Load` returns what `Save` stored.
+      after `Signal_Lost`. That `Load` returns what `Save` stored is proved for the bytes that
+      are put together and taken apart, and tested for the way through the memory.
 
 ### 17. GNAT-LLVM as the compiler for all targets
 Done: `tools/gnat_llvm.py`, `make cross`, `make cross-test`, CI. Faults found on the way:
@@ -1445,7 +1452,7 @@ Proved, tested against simulated sensors; both images have run on an AZ-Envy and
 - [ ] `SHT3x.Sensor` has no periodic mode and no alert limits; `MQ2` does not correct for
       temperature and humidity, although the SHT30 beside it would supply both.
 - [ ] A calibration of the MQ-2 is lost at power-off. Storing it needs the signature for
-      non-volatile storage (#16).
+      flash (#16).
 
 ### 21. AVR programmer on an ESP8266 devkit (spike 7, Appendix G)
 Proved, and tested against simulated chips. Has identified, read, erased and written an RX-F801.

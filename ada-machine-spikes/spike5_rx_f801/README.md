@@ -73,9 +73,9 @@ The Alire variable `Protocol` selects what is in the firmware:
 
 | `Protocol` | File | Flash | Static RAM |
 |---|---|---|---|
-| `Auto` (default) | `bin/spike5_rx_f801` | 13.1 KB | 429 bytes |
-| `D8` | `bin/d8/spike5_rx_f801` | 9.4 KB | 411 bytes |
-| `D16` | `bin/d16/spike5_rx_f801` | 11.3 KB | 424 bytes |
+| `Auto` (default) | `bin/spike5_rx_f801` | 14.0 KB | 431 bytes |
+| `D8` | `bin/d8/spike5_rx_f801` | 10.3 KB | 413 bytes |
+| `D16` | `bin/d16/spike5_rx_f801` | 12.5 KB | 426 bytes |
 
 There are 32 KB and 2 KB. The linker allows 30,592 bytes of flash, so that the [boot loader](#update-over-rx-and-tx) always fits. Set it in [`alire.toml`](alire.toml), under
 `[configuration.values]`:
@@ -94,6 +94,10 @@ make spike5_rx_f801-d16
 has stored. But the fuses of our board let the programmer erase the EEPROM together with the program (`EESAVE` is not
 set): there, **bind again after every flashing with the programmer**. An update through the boot loader keeps the binding.
 
+If the supply fails while a new binding is stored, the old one is still there.
+A binding that an earlier firmware has stored (before the two places in the [table below](#variants-of-d16)) is still used. The next binding is
+stored in the new way, and the old one stays where it was: if you go back to that firmware, it uses the old one.
+
 ### Variants of D16
 
 D16 exists for two regions, and FrSky changed it in 2020. None of the four variants
@@ -108,9 +112,19 @@ and stores that.
 You need not know the version. An X-Lite does not show it: its page *RX VERSION* says "No
 information" for the built-in radio module. If you flashed that module yourself, the name of
 the file tells, for example `IXJT-XLITE_ACCST_2.1.0_LBT.frk`. After binding you can read it
-from the receiver with the programmer; it is byte 51 (16#33#) of the EEPROM:
+from the receiver with the programmer; `python3 tools/avr_isp.py --port PORT read --eeprom FILE`
+makes a file of the EEPROM. The file identifies your transmitter, so do not publish it.
 
-| Byte 51 | Variant |
+There are two places for the binding, written in turn. Each begins with the number of the turn: 1, 2, 3, 1 and so on. The later
+one counts; 1 comes after 3.
+
+| | Turn at | Variant at |
+|---|---|---|
+| first place | 0x40 | 0x75 |
+| second place | 0x79 | 0xAE |
+| firmware of before the two places, if both are empty (0xFF) | none | 0x33 |
+
+| Variant byte | Meaning |
 |---|---|
 | 8 | EU, version 1 |
 | 10 | EU, version 2 |
@@ -200,6 +214,7 @@ The flashing also means: the receiver never starts half a firmware.
 |---|---|
 | four flashes a second, evenly | the boot loader waits for an update: for 3 seconds with the jumper, or because there is no complete firmware |
 | on, with the jumper | binding |
+| on, with two short flashes from time to time, with the jumper | the binding could not be stored: the EEPROM is worn out. Binding starts again |
 | one flash every four seconds, with the jumper | bound, D8 |
 | two flashes every four seconds, with the jumper | bound, D16 (8 channels, or the transmitter is still binding) |
 | three flashes every four seconds, with the jumper | bound, D16, and the transmitter sends channels above 8 too |
