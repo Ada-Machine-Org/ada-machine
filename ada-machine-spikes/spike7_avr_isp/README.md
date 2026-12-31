@@ -5,9 +5,9 @@ ATmega328P that works with **3.3 V**. Its first use is the receiver of [spike 5]
 whose radio chip takes 3.6 V at most. The tool for the computer is [`tools/avr_isp.py`](../tools/avr_isp.py).
 The design is described in [SPIKES.md, Appendix G](../../SPIKES.md#appendix-g--spike-7-an-esp8266-devkit-as-avr-programmer).
 
-> **Reading has worked on hardware** (December 2026): on the bare devkit it answered as described below, and it has
-> identified and read an RX-F801 (signature `1E 95 0F`, fuses low `FF`, high `DA`, extended `FF`, lock bits `FF`).
-> Erasing and writing have run against simulated chips only.
+> **It has worked on hardware** (31 December 2026): on the bare devkit it answered as described below. It has identified
+> an RX-F801 (signature `1E 95 0F`, fuses low `FF`, high `DA`, extended `FF`, lock bits `FF`), read its flash twice with
+> the same result, erased it, and written and compared the 9492 bytes of spike 5. One chip, one erase.
 
 ## What it does not do
 
@@ -136,6 +136,9 @@ shows that the firmware sees its RESET line.
 `read`, if the lock bits allow it. `write` comes after that, and only if you can do without the original firmware.
 
 - **No answer, although everything is connected:** supply at the MCU, GND, MISO and MOSI swapped, no contact at the RESET pad. The chip needs its clock for programming too: if its fuses ask for an external clock that is not there, it does not answer.
+  Two of these happened to us. A clamp on the RESET pad slips easily; for writing, solder a wire. And the wires were on
+  the wrong channels: other firmware may put out servo pulses on every channel, so a wrong pin shows life too. Count
+  from channel 8, the one with the bind jumper.
 - **`the chip does not answer any more`:** a loose contact, or wires that are too long.
 - **`ADA-MACHINE-CRASH: ...`** at the serial port: the firmware has failed. The lines are let go before that text.
 

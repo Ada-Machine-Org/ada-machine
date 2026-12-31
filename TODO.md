@@ -1248,16 +1248,20 @@ restructure plus checks 1–5; large only if it falls back to a bare-metal port)
 (stretch).
 
 ### 16. RX-F801 receiver firmware (spike 5, Appendix E)
-Builds, and passes in simavr (`make sim-rx`). Open, in this order:
+Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X-Lite
+([results](ada-machine-spikes/spike5_rx_f801/README.md#results)). Open, in this order:
 - [x] Crystal (16 MHz), and the pins to the radio, LED and channels:
       `spike5_rx_f801/src/rx_wiring.ads`, and the same table in `sim/avr/rx_harness.c`.
 - [ ] First run on hardware, against a real D8 transmitter. Check in particular what the
       simulation had to assume: how late the transmitter still hears a reply (500 us
       after the slot's start), and that a packet is heard if listening begins within its
       preamble.
-- [ ] The same for D16 with the X-Lite (EU). What only the transmitter can tell: whether
-      it hears a reply that starts 1.5 ms after its packet's end, whether it accepts our
-      sequence numbers for long, and which version it speaks. FCC has no transmitter here.
+- [x] The same for D16 with the X-Lite (EU). It speaks version 1, and hears a reply that starts
+      1.5 ms after its packet's end.
+- [ ] D16, what the first run did not show: channels 3, 4 and 8, a servo on a supply of its own,
+      5 V at the receiver, the time until failsafe sets in, distance, and whether the
+      transmitter accepts our sequence numbers for hours. FCC and version 2 have no
+      transmitter here.
 - [ ] D8 telemetry reports the signal strength as dBm in two's complement (-88 is 16#A8#).
       Betaflight sends FrSky's own number there (44), so a transmitter probably shows a
       wrong value. `FrSky_D16.To_Display` computes it. Not changed, as the simulators
@@ -1396,17 +1400,17 @@ Proved, tested against simulated sensors; both images have run on an AZ-Envy and
       non-volatile storage (#16).
 
 ### 21. AVR programmer on an ESP8266 devkit (spike 7, Appendix G)
-Proved, and tested against simulated chips. Has identified and read an RX-F801.
+Proved, and tested against simulated chips. Has identified, read, erased and written an RX-F801.
 - [x] **First run** on the bare devkit; `identify` and `read` on a receiver.
-- [ ] **First erase and write.** To begin with, `rx_f801_radio_test`, which tests the receiver's
-      CC2500 and stores the findings in the EEPROM
-      ([README](ada-machine-spikes/rx_f801_radio_test/README.md)).
+- [x] **First erase and write**: spike 5 with D16.
+- [ ] Run `rx_f801_radio_test`, which tests the receiver's CC2500 and stores the findings in the
+      EEPROM ([README](ada-machine-spikes/rx_f801_radio_test/README.md)). Not urgent: the CC2500
+      receives and transmits. Worth it if the range is poor.
 - [ ] **What only a real chip can answer:**
   1. Does it send back the first byte of every instruction, and not only of the first? If not, a
      lost chip is still noticed, but a disturbed clock only after a page and not at once.
-  2. Is the pull-up in the ATmega328P, together with the ESP8266's, enough at the receiver's RESET
-     pad? The driver waits up to 20 ms for the line to rise.
-  3. What voltage arrives at the MCU from the devkit's 3V3?
+  2. What voltage arrives at the MCU from the devkit's 3V3? Spike 5 reports 3.2 V, good to 10 %.
+     The pull-up at RESET has turned out to be strong enough.
 - [ ] **`ESP8266.GPIO.Configure` drives an open-drain pin high for a moment** when it turns it into an
       input: it switches off open drain first, then the output. For `Input` the order has to be the
       other way round. Spike 7 avoids it. Not corrected yet, because it changes spike 6's images,

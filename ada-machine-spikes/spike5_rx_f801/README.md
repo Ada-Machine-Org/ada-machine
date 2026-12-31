@@ -5,7 +5,8 @@ The RX-F801 is a small 8-channel radio-control receiver: an ATmega328P and a
 output eight servo signals and send its signal strength back.
 The design is described in [SPIKES.md, Appendix E](../../SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801).
 
-> **This firmware has run in a simulator only, never on a board.**
+> **The D16 variant has run on an RX-F801 with a Taranis X-Lite (EU)** on 31 December 2026: [Results](#results).
+> D8 has run in a simulator only. Nothing has been tried at a distance, with a servo or for long: **do not fly with it.**
 
 ## Pins
 
@@ -128,6 +129,24 @@ What differs from an original receiver:
 
 - **Failsafe** is always "no pulses". What is set as *Failsafe* on the transmitter has no effect.
 - **Telemetry** is the signal strength (*RSSI*) and the receiver's supply (*RxBt*). There are no sensors behind an S.Port. *RxBt* is the voltage at the MCU, about 3.3 V and not that of the battery, and only good to 10 %: the MCU compares it with a reference that is no better.
+
+### Results
+
+31 December 2026: one RX-F801, one X-Lite with EU firmware, about a metre apart; the image of `make spike5_rx_f801-d16`, written with [spike 7](../spike7_avr_isp/README.md), which also supplied the receiver with 3.3 V. The receiver had been used with other firmware before, possibly flashed with 5 V; its CC2500 still works.
+
+| | Seen |
+|---|---|
+| Binding, as described above | works; byte 51 is 8: EU, ACCST version 1 |
+| After a restart | the receiver finds the transmitter again by itself |
+| LED | on while the transmitter is heard |
+| Channels 1 and 2, moved by a stick | channel 2 from 1.1 to 1.9 ms, channel 1 up to 1.8 ms; both 1.5 ms at rest |
+| Channels 5 to 7, nothing moved | 1.5 ms |
+| Transmitter's radio off | the pulses end within a few seconds, and stay away for the 24 seconds until it was on again; then they return |
+| Telemetry | the X-Lite discovers the sensors and shows *RSSI* 102 and *RxBt* 3.2 V |
+
+The widths come from slow sampling and are good to about 0.2 ms. The second after which failsafe should set in is too short for that measurement.
+
+**Not tried:** channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC, and D8.
 
 ### Listen before talk
 
