@@ -14,7 +14,7 @@ package FrSky.D8.Protocol is new FrSky.Generic_Protocol
    Stored_Details => 0,
    To_Image       => To_Image,
    To_Details     => To_Details,
-   Bind_Attempt   => Bind_Attempt,
+   Bind_Signal    => Bind_Signal,
    Modem_To_Bind  => Modem_To_Bind,
    Is_Bind_Packet => Is_Bind_Packet,
    Learn          => Learn,

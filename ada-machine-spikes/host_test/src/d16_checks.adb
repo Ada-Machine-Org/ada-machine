@@ -15,7 +15,7 @@ is
    use type Link.Microseconds, Link.Variant;
    use type FrSky.Transmitter_Id, FrSky.RSSI_dBm;
    use type FrSky.Servo_Pulse;
-   use type D16.Details, D16.Checksum, FrSky.Displayed_RSSI, D16.Sequence;
+   use type D16.Details, D16.Checksum, FrSky.Displayed_RSSI;
    use type D16.Region, D16.Version;
 
    package Bus is new Machine.Blocking.Generic_SPI_Master (Link.Exchange);
@@ -73,6 +73,11 @@ is
       V     : FrSky.Channels := (others => FrSky.Servo_Pulse'First);
       Fresh : Boolean;
       R     : D16.Telemetry_Frame;
+      Read  : D16.Details;
+      Valid : Boolean;
+
+      function Answer (To : Byte) return Byte is
+        (D16.To_Byte (D16.Answer (D16.To_Sequence (To))));
    begin
       Check ("a captured packet is intact", D16.Is_Intact (P));
       for I in 4 .. 30 loop
@@ -111,11 +116,11 @@ is
 
       --  Pairs of a transmitter's and a receiver's sequence byte.
       Check ("sequence bytes: answers",
-             D16.Answer (16#08#) = 16#88# and then D16.Answer (16#80#) = 16#10#
-             and then D16.Answer (16#10#) = 16#11#
-             and then D16.Answer (16#21#) = 16#22#
-             and then D16.Answer (16#32#) = 16#33#
-             and then D16.Answer (16#03#) = 16#00#);
+             Answer (16#08#) = 16#88# and then Answer (16#80#) = 16#10#
+             and then Answer (16#10#) = 16#11#
+             and then Answer (16#21#) = 16#22#
+             and then Answer (16#32#) = 16#33#
+             and then Answer (16#03#) = 16#00#);
       D16.Make_Reply ((16#20#, 16#E6#), L, -88, 50, 0, R);
       Check ("telemetry: signal strength, 44 for -88 dBm",
              R (1 .. 7) = (14, 16#20#, 16#E6#, 2, 16#80# + 44, 16#88#, 0),
@@ -133,14 +138,30 @@ is
                for Tele in Boolean loop
                   for N in D16.Receiver_Number loop
                      D := (Region, Version, N, Bank, Tele);
-                     Good := Good
-                       and then D16.To_Details (D16.To_Image (D)) = D;
+                     D16.To_Details (D16.To_Image (D), Read, Valid);
+                     Good := Good and then Valid and then Read = D;
                   end loop;
                end loop;
             end loop;
          end loop;
       end loop;
       Check ("the details survive being stored", Good);
+      --  Region 1, version 2, bank 4, telemetry 8: what receivers have
+      --  stored since the first D16 firmware.
+      Check ("... as the bytes they have always been",
+             D16.To_Image ((D16.LBT, D16.V1, 7, D16.Lower, True)) = (8, 7)
+             and then D16.To_Image ((D16.FCC, D16.V1, 7, D16.Lower, False))
+                      = (1, 7)
+             and then D16.To_Image ((D16.LBT, D16.V2, 7, D16.Lower, False))
+                      = (2, 7)
+             and then D16.To_Image ((D16.LBT, D16.V1, 7, D16.Upper, False))
+                      = (4, 7));
+      Good := True;
+      for B in Byte range 16 .. 255 loop
+         D16.To_Details ((B, 7), Read, Valid);
+         Good := Good and then not Valid;
+      end loop;
+      Check ("... and other bytes are not taken for a binding", Good);
    end Check_Packets;
 
    procedure Check_Hops is

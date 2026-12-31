@@ -18,6 +18,7 @@
 --      Neither understands the other: another way to bind, a hop table that
 --      follows from the identity, and the chip's checksum added to the
 --      protocol's own. Binding finds out the variant.
+with System;
 package FrSky.D16
   with Pure, SPARK_Mode
 is
@@ -114,19 +115,39 @@ is
       Outputs   : Bank            := Lower;
       Telemetry : Boolean         := True;
    end record;
+
+   --  As stored: a Stored_Variant, and the receiver number.
+   type Unused_Bits is mod 2 ** 4;
+   type Stored_Variant is record
+      Made_For  : Region;
+      Speaks    : Version;
+      Outputs   : Bank;
+      Telemetry : Boolean;
+      Unused    : Unused_Bits;                 --  0
+   end record
+     with Size => 8, Bit_Order => System.Low_Order_First;
+   for Stored_Variant use record
+      Made_For  at 0 range 0 .. 0;
+      Speaks    at 0 range 1 .. 1;
+      Outputs   at 0 range 2 .. 2;
+      Telemetry at 0 range 3 .. 3;
+      Unused    at 0 range 4 .. 7;
+   end record;
    function To_Image (D : Details) return Details_Image;
-   function To_Details (I : Details_Image) return Details;
+   procedure To_Details (I     : Details_Image;
+                         D     : out Details;
+                         Valid : out Boolean);
 
    --  The two LBT variants share the radio's settings, and their packets
    --  differ in length. The FCC ones differ in data rate.
-   type Bind_Attempt is range 1 .. 3;          --  LBT, FCC V1, FCC V2
-   function Is_Bind_Packet (P : Packet; A : Bind_Attempt) return Boolean;
+   type Bind_Signal is (LBT, FCC_V1, FCC_V2);
+   function Is_Bind_Packet (P : Packet; S : Bind_Signal) return Boolean;
    procedure Learn (P    : Packet;
-                    A    : Bind_Attempt;
+                    S    : Bind_Signal;
                     B    : in out Binding;
                     D    : in out Details;
                     Have : in out Fragment_Set)
-     with Pre => Is_Bind_Packet (P, A);
+     with Pre => Is_Bind_Packet (P, S);
 
    --  Version 2 does not send the hop table; it follows from the identity.
    function Hops_Of (Id : Transmitter_Id; R : Region) return Hop_Table;
@@ -140,16 +161,33 @@ is
      (Address (P (2)) = Id.A and then Address (P (3)) = Id.B
       and then Receiver_Number (P (7)) = D.Number);
 
-   --  Both sides number their packets with S.Port data 0 .. 3. A sequence
-   --  byte has the sender's number in bits 1, 0 and the number it expects
-   --  next from the other side in bits 5, 4. Bit 3 asks for a new start, bit
-   --  7 confirms it; bit 6 asks for a packet to be sent again.
-   type Sequence is new Byte;
+   --  Both sides number their packets with S.Port data. This is what a
+   --  packet says about it.
+   type Data_Number is mod 4;
+   type Sequence is record
+      Number    : Data_Number := 0;            --  the sender's own
+      Unused    : Boolean     := False;
+      Restart   : Boolean     := False;        --  asks for a new start
+      Expected  : Data_Number := 0;            --  next from the other side
+      Repeat    : Boolean     := False;        --  send that one again
+      Restarted : Boolean     := False;        --  confirms a new start
+   end record
+     with Size => 8, Bit_Order => System.Low_Order_First;
+   for Sequence use record
+      Number    at 0 range 0 .. 1;
+      Unused    at 0 range 2 .. 2;
+      Restart   at 0 range 3 .. 3;
+      Expected  at 0 range 4 .. 5;
+      Repeat    at 0 range 6 .. 6;
+      Restarted at 0 range 7 .. 7;
+   end record;
+   function To_Sequence (B : Byte) return Sequence;
+   function To_Byte (S : Sequence) return Byte;
 
    type Link is record
       Step      : Hop_Index := 1;
       Id_C      : Byte      := 0;
-      Received  : Sequence  := 0;
+      Received  : Sequence;
       Send_RSSI : Boolean   := True;           --  or else the voltage
    end record;
    procedure Follow (P : Packet; L : in out Link);
@@ -179,8 +217,8 @@ is
    --  Everything the transmitter sends is acknowledged, and nothing is ever
    --  sent, so there is no state to keep and nothing to repeat.
    function Answer (To : Sequence) return Sequence is
-     (if (To and 16#08#) /= 0 then 16#88#
-      else ((To + 1) mod 4) * 16 + (To / 16) mod 4);
+     (if To.Restart then (Restart | Restarted => True, others => <>)
+      else (Number => To.Expected, Expected => To.Number + 1, others => <>));
 
    procedure Make_Reply (Id     : Transmitter_Id;
                          L      : in out Link;
@@ -203,7 +241,7 @@ is
 
    --  ---- Radio ----
 
-   function Modem_To_Bind (A : Bind_Attempt) return Modem_Settings;
+   function Modem_To_Bind (S : Bind_Signal) return Modem_Settings;
    function Modem (D : Details) return Modem_Settings;
 
 end FrSky.D16;

@@ -1,4 +1,5 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with Ada.Unchecked_Conversion;
 package body FrSky.D16
   with SPARK_Mode
 is
@@ -33,16 +34,18 @@ is
    subtype Flag is Byte_Array (1 .. 4);
    Set : constant Flag := (16#55#, 16#AA#, 16#5A#, 16#A5#);
 
-   Mask : constant Byte := 16#A7#;
+   Mask          : constant Byte := 16#A7#;
+   Telemetry_Off : constant Byte := 16#40#;
+   Upper_Bank    : constant Byte := 16#80#;
 
-   function Version_Of (P : Packet; A : Bind_Attempt) return Version is
-     (case A is
-         when 1 => (if P (1) = Long_Packet then V1 else V2),
-         when 2 => V1,
-         when 3 => V2);
+   function Version_Of (P : Packet; S : Bind_Signal) return Version is
+     (case S is
+         when LBT    => (if P (1) = Long_Packet then V1 else V2),
+         when FCC_V1 => V1,
+         when FCC_V2 => V2);
 
-   function Is_Bind_Packet (P : Packet; A : Bind_Attempt) return Boolean is
-     (case Version_Of (P, A) is
+   function Is_Bind_Packet (P : Packet; S : Bind_Signal) return Boolean is
+     (case Version_Of (P, S) is
          when V1 => Is_Bind_Start (P (Bind_Start'Range)),
          when V2 => Address (P (2)) = Bind_Address and then P (3) = 1);
 
@@ -80,16 +83,17 @@ is
    end Hops_Of;
 
    procedure Learn (P    : Packet;
-                    A    : Bind_Attempt;
+                    S    : Bind_Signal;
                     B    : in out Binding;
                     D    : in out Details;
                     Have : in out Fragment_Set)
    is
-      R     : constant Region := (if A = 1 then LBT else FCC);
+      R     : constant Region :=
+        (case S is when LBT => LBT, when FCC_V1 | FCC_V2 => FCC);
       Start : constant Bind_Start := P (Bind_Start'Range);
       Flags : Byte;
    begin
-      case Version_Of (P, A) is
+      case Version_Of (P, S) is
          when V1 =>
             if Bind_Id (Start) /= B.Id then   --  the first one, or another
                B.Id := Bind_Id (Start);        --  transmitter: start over
@@ -110,46 +114,66 @@ is
             D := (Made_For  => R,
                   Speaks    => V2,
                   Number    => Receiver_Number (P (7) xor Mask),
-                  Outputs   => (if (Flags and 16#80#) /= 0 then Upper
+                  Outputs   => (if (Flags and Upper_Bank) /= 0 then Upper
                                 else Lower),
-                  Telemetry => (Flags and 16#40#) = 0);
+                  Telemetry => (Flags and Telemetry_Off) = 0);
             Have := (others => True);
       end case;
    end Learn;
 
    --  ---- Storage ----
 
+   function To_Byte is new Ada.Unchecked_Conversion (Stored_Variant, Byte);
+   function To_Variant is new Ada.Unchecked_Conversion (Byte, Stored_Variant);
+
    function To_Image (D : Details) return Details_Image is
-     (1 => Region'Pos (D.Made_For) + 2 * Version'Pos (D.Speaks)
-             + 4 * Bank'Pos (D.Outputs) + 8 * Boolean'Pos (D.Telemetry),
+     (1 => To_Byte (Stored_Variant'(Made_For  => D.Made_For,
+                                    Speaks    => D.Speaks,
+                                    Outputs   => D.Outputs,
+                                    Telemetry => D.Telemetry,
+                                    Unused    => 0)),
       2 => Byte (D.Number));
 
-   function To_Details (I : Details_Image) return Details is
-     (Made_For  => (if (I (1) and 1) = 0 then LBT else FCC),
-      Speaks    => (if (I (1) and 2) = 0 then V1 else V2),
-      Outputs   => (if (I (1) and 4) = 0 then Lower else Upper),
-      Telemetry => (I (1) and 8) /= 0,
-      Number    => Receiver_Number (I (2)));
+   procedure To_Details (I     : Details_Image;
+                         D     : out Details;
+                         Valid : out Boolean)
+   is
+      V : constant Stored_Variant := To_Variant (I (1));
+   begin
+      D := (Made_For  => V.Made_For,
+            Speaks    => V.Speaks,
+            Outputs   => V.Outputs,
+            Telemetry => V.Telemetry,
+            Number    => Receiver_Number (I (2)));
+      Valid := V.Unused = 0;
+   end To_Details;
 
    --  ---- In operation ----
+
+   function Sequence_Of is new Ada.Unchecked_Conversion (Byte, Sequence);
+   function Byte_Of is new Ada.Unchecked_Conversion (Sequence, Byte);
+   function To_Sequence (B : Byte) return Sequence is (Sequence_Of (B));
+   function To_Byte (S : Sequence) return Byte is (Byte_Of (S));
 
    procedure Follow (P : Packet; L : in out Link) is
    begin
       L.Step := Hop_Index'Mod
         (Integer (P (5) / 64) + 4 * Integer (P (6) mod 64));
       L.Id_C := P (4);
-      L.Received := Sequence (P (22));
+      L.Received := To_Sequence (P (22));
    end Follow;
 
    --  1024 and 2250 both mean 1500 us.
    Zero_Is : constant Pulse := 1_226;
+
+   Failsafe_Values : constant Byte := 16#10#;
 
    procedure Take_Channels (P      : Packet;
                             D      : Details;
                             Values : in out Channels;
                             Fresh  : out Boolean)
    is
-      In_Failsafe : constant Boolean := (P (8) and 16#10#) /= 0;
+      In_Failsafe : constant Boolean := (P (8) and Failsafe_Values) /= 0;
 
       --  Value: 12 bits; the highest tells the bank.
       procedure Take (C : Channel; High, Low : Byte)
@@ -198,7 +222,7 @@ is
          4      => L.Id_C,
          5      => (if L.Send_RSSI then 16#80# + Byte (To_Display (RSSI))
                     else Byte (Analogue_Value'Min (A1, 127))),
-         6      => Byte (Answer (L.Received)),
+         6      => To_Byte (Answer (L.Received)),
          others => 0);
       Sum := Checksum_Of (Reply (4 .. 13));
       Reply (14) := Byte (Sum / 256);
@@ -210,12 +234,12 @@ is
 
    --  PKTCTRL1: append status, check ADDR. PKTCTRL0: 16#04# is the chip's
    --  own checksum, which only version 2 sends and expects.
-   LBT_V1 : constant Modem_Settings :=
+   Modem_LBT_V1 : constant Modem_Settings :=
      (PKTLEN   => 16#23#, PKTCTRL1 => 16#05#, PKTCTRL0 => 16#01#,
       FSCTRL1  => 16#08#, FREQ1    => 16#80#, FREQ0    => 16#00#,
       MDMCFG4  => 16#7B#, MDMCFG3  => 16#F8#, MDMCFG2  => 16#03#,
       DEVIATN  => 16#53#);
-   FCC_V1 : constant Modem_Settings :=
+   Modem_FCC_V1 : constant Modem_Settings :=
      (PKTLEN   => 16#1E#, PKTCTRL1 => 16#05#, PKTCTRL0 => 16#01#,
       FSCTRL1  => 16#0A#, FREQ1    => 16#76#, FREQ0    => 16#27#,
       MDMCFG4  => 16#7B#, MDMCFG3  => 16#61#, MDMCFG2  => 16#13#,
@@ -223,7 +247,7 @@ is
 
    function Modem (D : Details) return Modem_Settings is
       M : Modem_Settings :=
-        (case D.Made_For is when LBT => LBT_V1, when FCC => FCC_V1);
+        (case D.Made_For is when LBT => Modem_LBT_V1, when FCC => Modem_FCC_V1);
    begin
       if D.Speaks = V2 then
          M.PKTCTRL0 := 16#05#;
@@ -236,10 +260,10 @@ is
 
    --  For LBT without the chip's checksum: this hears version 2 as well, and
    --  the protocol's own checksum is in every packet.
-   function Modem_To_Bind (A : Bind_Attempt) return Modem_Settings is
-     (case A is
-         when 1 => LBT_V1,
-         when 2 => FCC_V1,
-         when 3 => Modem ((Made_For => FCC, Speaks => V2, others => <>)));
+   function Modem_To_Bind (S : Bind_Signal) return Modem_Settings is
+     (case S is
+         when LBT    => Modem_LBT_V1,
+         when FCC_V1 => Modem_FCC_V1,
+         when FCC_V2 => Modem ((Made_For => FCC, Speaks => V2, others => <>)));
 
 end FrSky.D16;

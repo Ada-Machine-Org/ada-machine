@@ -27,18 +27,21 @@ generic
    type Details is private;
    Tag            : Byte;              --  tells whose stored binding it is
    Stored_Details : Details_Count;
+   --  Valid is False for an image that To_Image does not make.
    with function To_Image (D : Details) return Details_Image;
-   with function To_Details (I : Details_Image) return Details;
+   with procedure To_Details (I     : Details_Image;
+                              D     : out Details;
+                              Valid : out Boolean);
 
-   --  If one setting of the radio does not hear every variant of the
-   --  protocol, binding tries several, one after the other.
-   type Bind_Attempt is range <>;
-   with function Modem_To_Bind (A : Bind_Attempt) return Modem_Settings;
-   with function Is_Bind_Packet (P : Packet; A : Bind_Attempt) return Boolean;
+   --  What the radio can listen for while binding. One setting may not hear
+   --  every variant of the protocol; binding then goes through all of these.
+   type Bind_Signal is (<>);
+   with function Modem_To_Bind (S : Bind_Signal) return Modem_Settings;
+   with function Is_Bind_Packet (P : Packet; S : Bind_Signal) return Boolean;
    --  Take what a bind packet tells. Have says which fragments are there and
    --  starts all False; when all are True, B and D are complete.
    with procedure Learn (P    : Packet;
-                         A    : Bind_Attempt;
+                         S    : Bind_Signal;
                          B    : in out Binding;
                          D    : in out Details;
                          Have : in out Fragment_Set);

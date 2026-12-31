@@ -4,7 +4,7 @@ package body FrSky.D8
 is
 
    procedure Learn (P    : Packet;
-                    A    : Bind_Attempt;
+                    S    : Bind_Signal;
                     B    : in out Binding;
                     D    : in out Details;
                     Have : in out Fragment_Set)
@@ -18,6 +18,14 @@ is
       Store_Fragment (Start, B.Hops);
       Have (Fragment (Start)) := True;
    end Learn;
+
+   procedure To_Details (I     : Details_Image;
+                         D     : out Details;
+                         Valid : out Boolean) is
+   begin
+      D := (null record);
+      Valid := True;                           --  nothing is stored
+   end To_Details;
 
    procedure Follow (P : Packet; L : in out Link) is
    begin

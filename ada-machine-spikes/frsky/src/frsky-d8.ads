@@ -67,21 +67,23 @@ is
 
    --  ---- While binding ----
 
-   type Bind_Attempt is range 1 .. 1;  --  one setting of the radio hears all
-   function Is_Bind_Packet (P : Packet; A : Bind_Attempt) return Boolean is
+   type Bind_Signal is (D8_Any);       --  one setting of the radio hears all
+   function Is_Bind_Packet (P : Packet; S : Bind_Signal) return Boolean is
      (Is_Intact (P) and then Is_Bind_Start (P (Bind_Start'Range)));
 
    --  Beyond FrSky.Binding there is nothing to learn.
    type Details is null record;
    function To_Image (D : Details) return Details_Image is (0, 0);
-   function To_Details (I : Details_Image) return Details is (null record);
+   procedure To_Details (I     : Details_Image;
+                         D     : out Details;
+                         Valid : out Boolean);
 
    procedure Learn (P    : Packet;
-                    A    : Bind_Attempt;
+                    S    : Bind_Signal;
                     B    : in out Binding;
                     D    : in out Details;
                     Have : in out Fragment_Set)
-     with Pre => Is_Bind_Packet (P, A);
+     with Pre => Is_Bind_Packet (P, S);
 
    --  ---- In operation ----
 
@@ -159,7 +161,7 @@ is
       FSCTRL1  => 16#08#, FREQ1   => 16#76#, FREQ0   => 16#27#,
       MDMCFG4  => 16#AA#, MDMCFG3 => 16#39#, MDMCFG2 => 16#11#,
       DEVIATN  => 16#42#);
-   function Modem_To_Bind (A : Bind_Attempt) return Modem_Settings is
+   function Modem_To_Bind (S : Bind_Signal) return Modem_Settings is
      (Settings);
    function Modem (D : Details) return Modem_Settings is (Settings);
 

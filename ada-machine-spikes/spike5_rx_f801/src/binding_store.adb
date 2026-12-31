@@ -56,7 +56,7 @@ is
          for N in 1 .. Extras loop
             E (N) := I (First_Extra + N - 1);
          end loop;
-         B.Details := Protocol.To_Details (E);
+         Protocol.To_Details (E, B.Details, Valid);
       end if;
    end Load;
 

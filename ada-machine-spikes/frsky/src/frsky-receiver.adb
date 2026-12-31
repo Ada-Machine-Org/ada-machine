@@ -48,7 +48,7 @@ is
    Condition  : Radio.Device_Status := Ok;
    Bind       : Binding;
    Extra      : Protocol.Details;
-   Tune_To    : Protocol.Bind_Attempt := Protocol.Bind_Attempt'First;
+   Bind_To    : Protocol.Bind_Signal := Protocol.Bind_Signal'First;
    Values     : Channels := Centred;
    Strength   : RSSI_dBm := RSSI_dBm'First;
    Partner    : Protocol.Link;         --  what the transmitter said last
@@ -259,13 +259,13 @@ is
          Try_Offset (Bind.Offset);
       elsif Trial >= Last_Offset then
          Silence := 0;                         --  nobody is binding yet
-         if Protocol.Bind_Attempt'Last > Protocol.Bind_Attempt'First then
-            Tune_To :=
-              (if Tune_To = Protocol.Bind_Attempt'Last
-               then Protocol.Bind_Attempt'First
-               else Protocol.Bind_Attempt'Succ (Tune_To));
+         if Protocol.Bind_Signal'Last > Protocol.Bind_Signal'First then
+            Bind_To :=
+              (if Bind_To = Protocol.Bind_Signal'Last
+               then Protocol.Bind_Signal'First
+               else Protocol.Bind_Signal'Succ (Bind_To));
             Radio.Command (SIDLE, Condition);
-            Set_Modem (Modem_To_Bind (Tune_To));
+            Set_Modem (Modem_To_Bind (Bind_To));
          end if;
          Try_Offset (First_Offset);
       else
@@ -275,7 +275,7 @@ is
 
    procedure Take_Bind_Packet (P : Packet; What : in out Event) is
    begin
-      Learn (P, Tune_To, Bind, Extra, Have);
+      Learn (P, Bind_To, Bind, Extra, Have);
       if (for all F of Have => F) then
          State := Stopped;
          Radio.Command (SIDLE, Condition);
@@ -311,8 +311,8 @@ is
       Have := (others => False);
       Heard := False;
       Silence := 0;
-      Tune_To := Protocol.Bind_Attempt'First;
-      Prepare (Bind_Address, Modem_To_Bind (Tune_To));
+      Bind_To := Protocol.Bind_Signal'First;
+      Prepare (Bind_Address, Modem_To_Bind (Bind_To));
       Radio.Calibrate
         (Radio.Channel_Number (Bind_Channel), Bind_Calibration, Condition);
       State := Tuning;
@@ -348,14 +348,14 @@ is
             null;
 
          when Tuning =>
-            if Waiting and then Is_Bind_Packet (P, Tune_To) then
+            if Waiting and then Is_Bind_Packet (P, Bind_To) then
                Next_Offset (Packet_Heard => True);
             elsif T - Due >= Tuning_Time then
                Next_Offset (Packet_Heard => False);
             end if;
 
          when Learning =>
-            if Waiting and then Is_Bind_Packet (P, Tune_To) then
+            if Waiting and then Is_Bind_Packet (P, Bind_To) then
                Take_Bind_Packet (P, What);
             end if;
 
