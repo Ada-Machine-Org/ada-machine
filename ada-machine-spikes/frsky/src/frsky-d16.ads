@@ -204,7 +204,15 @@ is
    --  This receiver does not store failsafe values.
    --
    --  A transmitter that sends 16 channels sends the two banks in turn, one
-   --  in each packet. One that sends 8 sends the lower bank only.
+   --  in each packet. For 9 to 15 channels, OpenTX mixes them: the first
+   --  places of every second packet are of the upper bank, the others of the
+   --  lower one. So each value is looked at by itself.
+   --
+   --  One that sends 8 should send the lower bank only: the open
+   --  transmitters do, and OpenTX hands no other values to FrSky's own radio
+   --  module. But values of an X-Lite set to 8 channels were taken for upper
+   --  ones, at least one a second. Whether it sends whole packets of them is
+   --  not known.
    procedure Take_Channels (P      : Packet;
                             D      : Details;
                             Values : in out Channel_Banks;

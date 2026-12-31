@@ -1252,8 +1252,14 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 ([results](ada-machine-spikes/spike5_rx_f801/README.md#results)). Open, in this order:
 - [x] Crystal (16 MHz), and the pins to the radio, LED and channels:
       `spike5_rx_f801/src/rx_wiring.ads`, and the same table in `sim/avr/rx_harness.c`.
-- [x] Detect D8 and D16 while binding (`FrSky.Auto`, the default), and 8 or 16 channels in
-      operation.
+- [x] Detect D8 and D16 while binding (`FrSky.Auto`, the default).
+- [ ] Detect 8 or 16 channels. An X-Lite set to `CH1-8` was taken for one that sends 16. What
+      the sources tell: OpenTX gives FrSky's module no upper values then; DIY-Multiprotocol
+      and Deviation send none with 8 channels; none says what FrSky's own module does. It now
+      takes two whole packets of upper values, not a single value. Whether that is the cure
+      is not known: log the packets of the X-Lite with `CH1-8` and `CH1-16` first, then
+      decide. For 9 to 15 channels OpenTX mixes both banks in one packet, so a rule must not
+      expect whole packets of the lower one either.
 - [ ] First run on hardware, against a real D8 transmitter. Check in particular what the
       simulation had to assume: how late the transmitter still hears a reply (500 us
       after the slot's start), and that a packet is heard if listening begins within its
@@ -1289,8 +1295,8 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 - [ ] D16: S.Port data in both directions; storing the transmitter's failsafe values.
 - [x] A watchdog, served by the main loop only while `Vital_Signs` finds that it does its
       work ([what it catches](ada-machine-spikes/spike5_rx_f801/README.md#watchdog)).
-- [ ] See it on the board: `make spike5_rx_f801-hang_test`. The real time-out is unknown; the
-      data sheet has typical values only.
+- [x] Seen on the board with `make spike5_rx_f801-hang_test`: pulses away for 0.35 to 0.41 s,
+      as in the simulator (0.4 s with the processor's 65 ms after a reset).
 - [ ] The brown-out detector is off (extended fuse `FF`), and 16 MHz at 3.3 V are outside
       the data sheet's range (3.8 V). `FD` would switch it on at 2.7 V. Decide who sets
       fuses, and how: `avr_isp.py` refuses on principle.

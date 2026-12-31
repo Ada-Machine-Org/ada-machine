@@ -258,6 +258,9 @@ is
       Moved : constant Link.Values :=
         (1_024, 0, 2_047, 1, 512, 1_536, 1_023, 1_807,
          100, 200, 300, 400, 500, 600, 700, 800);
+      Other : constant Link.Values :=
+        (11, 22, 33, 44, 55, 66, 77, 88,
+         900, 1_000, 1_100, 1_200, 1_300, 1_400, 1_500, 1_600);
 
       function Shows (First : Natural) return Boolean is
         (for all C in FrSky.Channel =>
@@ -463,6 +466,46 @@ is
          Link.Set_Sixteen (True);
          Pass (50);
          Check ("... 16 again: noticed at once", Receiver.Hears_Sixteen);
+
+         --  12 channels, as OpenTX sends them: upper and lower values in one
+         --  packet.
+         Link.Set_Upper (4);
+         Link.Set_Values (Other);
+         Run_For (1_100, Count);
+         Check ("... 12 channels: all of them right",
+                Count (Receiver.Signal_Lost) = 0
+                and then (for all C in FrSky.Channel =>
+                            Natural (Receiver.Current_Reception.Values
+                                       (FrSky.Lower) (C))
+                              = Shown (Other (Integer (C))))
+                and then (for all C in FrSky.Channel =>
+                            Natural (Receiver.Current_Reception.Values
+                                       (FrSky.Upper) (C))
+                              = Shown (if Integer (C) <= 4
+                                       then Other (8 + Integer (C))
+                                       else Moved (8 + Integer (C)))));
+         Check ("... which are not 16", not Receiver.Hears_Sixteen);
+         Link.Set_Values (Moved);
+
+         --  8 channels, but now and then a value is marked as an upper one.
+         Link.Set_Sixteen (False);
+         Run_For (1_100, Count);
+         for I in 1 .. 5 loop
+            Link.Mark_One (3);
+            Pass (300);
+         end loop;
+         Check ("... 8, with some odd values: not 16",
+                not Receiver.Hears_Sixteen and then Shows (0));
+         --  A single whole one is not enough either.
+         Link.Set_Sixteen (True);
+         Pass (18);
+         Link.Set_Sixteen (False);
+         Pass (100);
+         Check ("... 8, after a whole packet of the upper bank: not 16",
+                not Receiver.Hears_Sixteen and then Shows (0));
+         Link.Set_Sixteen (True);
+         Pass (100);
+         Check ("... 16 once more", Receiver.Hears_Sixteen);
 
          Link.Transmit (Link.Off);
          Start := Link.Time;

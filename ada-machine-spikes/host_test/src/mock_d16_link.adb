@@ -42,7 +42,8 @@ is
    Id_C    : constant Byte := 2;
    Number  : Byte := 0;
    No_Telemetry, Upper : Boolean := False;
-   Sixteen : Boolean := False;
+   Uppers  : Upper_Count := 0;             --  in every second packet
+   To_Mark : Natural := 0;
    Raw     : Values := (others => 1_024);
    Flag    : Byte := 0;
    Audible_From : Integer := -128;
@@ -178,7 +179,9 @@ is
 
       function Value (C : Positive) return Unsigned_32 is
          First : constant Natural :=
-           (if Sixteen and then Second_Half then 8 else 0);
+           (if (Second_Half and then C <= Uppers)
+              or else (To_Mark > 0 and then C = 3)
+            then 8 else 0);
       begin
          return Unsigned_32
            (Raw (First + C) + (if First = 8 then 2_048 else 0));
@@ -234,6 +237,7 @@ is
          end loop;
          P (22) := Expected * 16 + Own;
          Second_Half := not Second_Half;
+         To_Mark := Natural'Max (0, To_Mark - 1);
       end if;
       Sum := Check (P (4 .. Last - 2));
       P (Last - 1) := Byte (Shift_Right (Sum, 8));
@@ -530,8 +534,18 @@ is
 
    procedure Set_Sixteen (On : Boolean) is
    begin
-      Sixteen := On;
+      Uppers := (if On then 8 else 0);
    end Set_Sixteen;
+
+   procedure Set_Upper (Count : Upper_Count) is
+   begin
+      Uppers := Count;
+   end Set_Upper;
+
+   procedure Mark_One (Packets : Natural) is
+   begin
+      To_Mark := Packets;
+   end Mark_One;
 
    procedure Set_Values (V : Values) is
    begin

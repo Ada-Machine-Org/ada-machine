@@ -45,6 +45,12 @@ is
    procedure Set_Receiver_Number (To : Byte);
    procedure Set_Bind_Flags (Telemetry_Off, Upper_Bank : Boolean);
    procedure Set_Sixteen (On : Boolean);              --  or eight channels
+   --  Between the two, 9 to 15: only the first values of every second packet
+   --  are of the upper bank.
+   subtype Upper_Count is Natural range 0 .. 8;
+   procedure Set_Upper (Count : Upper_Count);
+   --  In the next packets, the third value alone is marked as an upper one.
+   procedure Mark_One (Packets : Natural);
    procedure Set_Values (V : Values);
    procedure Set_Flag (To : Byte);                    --  in every packet
    procedure Set_Audible_Offsets (From, To : Integer);

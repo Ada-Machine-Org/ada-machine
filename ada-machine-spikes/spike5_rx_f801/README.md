@@ -6,8 +6,8 @@ D16, output eight servo signals and send its signal strength back.
 The design is described in [SPIKES.md, Appendix E](../../SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801).
 
 > **D16 has run on an RX-F801 with a Taranis X-Lite (EU)** on 31 December 2026: [Results](#results).
-> That was the firmware for D16 alone, without the watchdog. D8, 16 channels, the detection of the protocol and the
-> watchdog have run in a simulator only. Nothing has been tried at a distance, with a servo or for long: **do not fly with it.**
+> The watchdog restarts it, seen with the image that hangs on purpose. **Telling 8 channels from 16 went wrong** on that
+> transmitter ([below](#8-or-16-channels)). D8 has run in a simulator only. Nothing has been tried at a distance, with a servo or for long: **do not fly with it.**
 
 ## Pins
 
@@ -38,11 +38,20 @@ In the code: [`src/rx_wiring.ads`](src/rx_wiring.ads). The simulator has the sam
 You need not choose. While binding, the receiver finds out whether the transmitter speaks D8 or D16, and stores it.
 For another transmitter, or after a change of protocol, bind again.
 
-**8 or 16 channels** is not part of binding: the transmitter does not tell, and the receiver sees it from the packets
-in operation. You can change *Ch. Range* at any time without a new binding. The servo outputs carry channels 1 to 8
+### 8 or 16 channels
+
+This is not part of binding: the transmitter does not tell, and the receiver looks at the packets in operation. Each
+value in them is marked as one of channels 1 to 8 or of 9 to 16. You can change *Ch. Range* at any time without a new binding. The servo outputs carry channels 1 to 8
 (or 9 to 16, if you choose that while binding). With 16 channels, each value comes every 18 ms instead of 9. The other
 eight channels are received and kept for a serial output, which does not exist yet. If you have bound for channels 9 to
 16 and then set the transmitter to 8 channels, there is nothing for the servos: the pulses end, as in failsafe.
+
+**Open:** the X-Lite was set to `CH1-8`, and yet the receiver reported 16 (three flashes). Channels 1 to 8 are right in
+any case, since the values are kept apart. At that time, one value a second that was marked as an upper one was enough.
+Now it takes two whole packets of them within a second or so. This is what a transmitter with 16 channels sends, but
+we do not know whether it gives the right answer for the X-Lite: that radio module may send the upper channels with
+`CH1-8` too. None of the sources tells. Until the packets have been looked at, two or three flashes both mean
+"bound, D16", and no more.
 
 ### Firmware for one protocol
 
@@ -50,9 +59,9 @@ The Alire variable `Protocol` selects what is in the firmware:
 
 | `Protocol` | File | Flash | Static RAM |
 |---|---|---|---|
-| `Auto` (default) | `bin/spike5_rx_f801` | 13.1 KB | 431 bytes |
-| `D8` | `bin/d8/spike5_rx_f801` | 9.4 KB | 413 bytes |
-| `D16` | `bin/d16/spike5_rx_f801` | 11.4 KB | 426 bytes |
+| `Auto` (default) | `bin/spike5_rx_f801` | 13.3 KB | 437 bytes |
+| `D8` | `bin/d8/spike5_rx_f801` | 9.5 KB | 419 bytes |
+| `D16` | `bin/d16/spike5_rx_f801` | 11.5 KB | 432 bytes |
 
 There are 32 KB (30 with a boot loader) and 2 KB. Set it in [`alire.toml`](alire.toml), under
 `[configuration.values]`:
@@ -117,7 +126,7 @@ Flashing replaces the original firmware, and we know of no way to read that out 
 | on, with the jumper | binding |
 | one flash every four seconds, with the jumper | bound, D8 |
 | two flashes every four seconds, with the jumper | bound, D16 (8 channels, or the transmitter is still binding) |
-| three flashes every four seconds, with the jumper | bound, D16, and the transmitter sends 16 channels |
+| three flashes every four seconds, with the jumper | bound, D16, and the transmitter sends channels 9 to 16 too; an X-Lite was seen to cause this with `CH1-8` ([open](#8-or-16-channels)) |
 | on | the transmitter is heard |
 | on, with a short gap every second | the same, but the watchdog has restarted the receiver since power-up |
 | off | the transmitter is not heard |
@@ -140,7 +149,7 @@ On the X-Lite (OpenTX 2.3; the names are those of its small display):
 4. *RxNum*: any number. The receiver keeps it, and later ignores the transmitter if another number is set.
 5. Short channel 8 of the receiver to GND and switch its supply on. A reset is not enough. The LED is on.
 6. Select *[Bnd]*, and in the menu that opens *Ch1-8 Telem ON*. *Ch9-16* makes the receiver put out channels 9 to 16, *Telem OFF* makes it silent. The receiver obeys both.
-7. Wait until the receiver's LED gives two flashes every four seconds. Then leave binding on the transmitter. With `CH1-16` it becomes three flashes within a few seconds.
+7. Wait until the receiver's LED gives two or three flashes every four seconds. Then leave binding on the transmitter.
 8. Switch the receiver off, remove the jumper, switch it on. The LED is on once it hears the transmitter.
 9. On the page *TELEMETRY*, choose *Discover new sensors*. *RSSI* and *RxBt* appear.
 
@@ -174,9 +183,16 @@ As above, with these differences:
 | Transmitter's radio off | the pulses end within a few seconds, and stay away for the 24 seconds until it was on again; then they return |
 | Telemetry | the X-Lite discovers the sensors and shows *RSSI* 102 and *RxBt* 3.2 V |
 
+The same day, with the image of `make spike5_rx_f801-hang_test`, which speaks both protocols, and *Ch. Range* `CH1-8`:
+
+| | Seen |
+|---|---|
+| Binding | at once; then **three** flashes, where two were expected: [open](#8-or-16-channels) |
+| Watchdog | a restart every 10.6 s; the pulses are away for 0.35 to 0.41 s each time, and return without a new binding; the LED shows the short gaps |
+
 The widths come from slow sampling and are good to about 0.2 ms. The second after which failsafe should set in is too short for that measurement.
 
-**Not tried:** channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC, and D8.
+**Not tried:** `CH1-16`, channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC, and D8.
 
 ### Listen before talk
 

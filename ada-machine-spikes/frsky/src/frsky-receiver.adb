@@ -69,6 +69,13 @@ is
    --  For each bank: values came, and lately; and when.
    Flowing     : Bank_Set := (others => False);
    Last_Values : array (Bank) of Ticks := (others => 0);
+
+   --  Packets with nothing but values of the upper bank, lately; and when the
+   --  last one came.
+   Enough_Whole : constant := 2;
+   subtype Whole_Count is Natural range 0 .. Enough_Whole;
+   Whole       : Whole_Count := 0;
+   Last_Whole  : Ticks := 0;
    Missed      : Boolean := True;      --  the last slot's packet
    Untold      : Boolean := False;     --  New_Channels, held back by Poll
 
@@ -214,6 +221,12 @@ is
             Last_Values (B) := At_Time;
          end if;
       end loop;
+      if Fresh (Upper) and then not Fresh (Lower) then
+         Last_Whole := At_Time;
+         if Whole < Enough_Whole then
+            Whole := Whole + 1;
+         end if;
+      end if;
       if Fresh (Outputs (Extra)) then
          What := New_Channels;
       end if;
@@ -321,6 +334,7 @@ is
       Bind := B.Common;
       Extra := B.Details;
       Flowing := (others => False);
+      Whole := 0;
       Untold := False;
       Set_Up;
       Search (0);
@@ -330,6 +344,7 @@ is
    begin
       Bind := (others => <>);
       Flowing := (others => False);
+      Whole := 0;
       Untold := False;
       Bind_To := Protocol.Bind_Signal'First;
       Prepare (Bind_Address, Modem_To_Bind (Bind_To));
@@ -454,15 +469,18 @@ is
             end if;
          end if;
       end loop;
+      if Whole > 0 and then T - Last_Whole >= Hold then
+         Whole := 0;
+      end if;
    end Poll;
 
    function Current_Channels return Channels is (Values (Outputs (Extra)));
    function Current_Reception return Reception is
      ((Values      => Values,
-       Sixteen     => Flowing (Upper),
+       Sixteen     => Hears_Sixteen,
        Frame_Lost  => Missed,
        In_Failsafe => not (Flowing (Lower) or else Flowing (Upper))));
-   function Hears_Sixteen return Boolean is (Flowing (Upper));
+   function Hears_Sixteen return Boolean is (Whole = Enough_Whole);
    function Current_Binding return Protocol.Full_Binding is
      ((Common => Bind, Details => Extra));
    function Is_Locked return Boolean is

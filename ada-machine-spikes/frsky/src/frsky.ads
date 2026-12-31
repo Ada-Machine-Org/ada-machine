@@ -97,7 +97,8 @@ is
    --  What a serial output for all channels, such as S-Bus, has to tell.
    type Reception is record
       Values      : Channel_Banks;       --  the last ones; Centred if never
-      Sixteen     : Boolean;             --  the upper bank arrives as well
+      Sixteen     : Boolean;             --  whole packets of the upper bank
+                                         --  arrive as well
       Frame_Lost  : Boolean;             --  the last slot's packet
       In_Failsafe : Boolean;             --  no values for a second, or never:
                                          --  do not use Values

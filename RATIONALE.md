@@ -150,7 +150,7 @@ Beginners' integer pins (§12, D9) are not affected: `maker` numbers the pins of
 - *A copy of the receiver per protocol.* Every correction would have to be made twice.
 - *A preprocessor or `if Config.Protocol = D8`.* The compiler would still see one text for both, and packets of 20 and of 35 bytes need different types.
 
-**What it cost.** `Auto` takes 13.1 KB of flash and 431 bytes of static RAM; D16 alone 11.4 KB and 426, D8 alone 9.4 KB and 413. For the signature, constants such as `Own_Slots` and `Grace` had to become functions of the details. In an image for one protocol they are still constants to the compiler, but a packet is now read in two steps there too, first its length. The reply of D16 leaves as early as in the image for D16 alone. GNATprove runs for all three images; the default is the one that contains everything.
+**What it cost.** `Auto` takes 13.3 KB of flash and 437 bytes of static RAM; D16 alone 11.5 KB and 432, D8 alone 9.5 KB and 419. For the signature, constants such as `Own_Slots` and `Grace` had to become functions of the details. In an image for one protocol they are still constants to the compiler, but a packet is now read in two steps there too, first its length. The reply of D16 leaves as early as in the image for D16 alone. GNATprove runs for all three images; the default is the one that contains everything.
 
 ## 7.1 Alternative considered: discriminated result records (Rust-style `Result`)
 
