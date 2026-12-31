@@ -49,6 +49,9 @@ The mark tells that an upload was complete. The checksum is not looked at again 
 STK500 version 1 as the Arduino Uno's loader speaks it, at 115200 baud, 8N1. The chip's rate is 2.1 % too high (16 MHz / 8 / 17). That is
 the Uno's error too. Without double speed it would be 3.5 %.
 
+RX and TX go to the MCU directly, and it runs at 3.3 V, whatever is at the supply pins: the board's voltage regulator makes 3.3 V of 5 V. So
+the adapter needs 3.3 V levels.
+
 A sensor or nothing at all may be at RX. So the loader changes nothing before it has seen this, without a mistake in between: `0`, `P`, and
 a complete write command with size, address, kind of memory and end mark. After anything else it is deaf until the next `0`, and gives no
 answer. Only commands after `P` make it wait longer than 3 seconds.

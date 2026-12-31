@@ -122,7 +122,7 @@ Add 4 if it is bound for channels 9 to 16, and take away 8 if without telemetry.
 ## Before you flash
 
 1. Take propellers off, and disconnect servos and motor controllers from channels 5 to 7: they are the programming lines.
-2. Use a programmer with 3.3 V. The radio chip takes 3.6 V at most and may share the MCU's supply. [Spike 7](../spike7_avr_isp/README.md) makes one out of an ESP8266 devkit, and describes the wiring.
+2. Use a programmer with 3.3 V levels, and supply the receiver with 3.3 V from it. The programming lines go to the MCU directly, past the voltage regulator, and the radio chip takes 3.6 V at most. [Spike 7](../spike7_avr_isp/README.md) makes one out of an ESP8266 devkit, and describes the wiring.
 
 Flashing replaces the original firmware, and we know of no way to read that out first if its lock bits are set.
 
@@ -145,7 +145,8 @@ Then bind.
 `programmer` alone, started again and again until the receiver was switched on.
 An ESP8266 devkit as the adapter got no answer from the loader; we have not found out why.
 
-**Wiring.** You need a serial adapter with **3.3 V levels**. One with 5 V levels is not acceptable on a board that runs at 3.3 V: it can
+**Wiring.** You need a serial adapter with **3.3 V levels**. The board has a voltage regulator, but only in its supply: RX and TX go to the MCU,
+which runs at 3.3 V. An adapter with 5 V levels is not acceptable, also if the receiver is supplied with 5 V: it can
 destroy the MCU, and through the MCU's supply the radio chip.
 
 | Adapter | Receiver |
@@ -340,7 +341,11 @@ After a restart nothing is output until the transmitter is heard. **The receiver
 servo or a wire pulls channel 8 low at that moment: binding takes a power-up. The same goes for a reset by the RESET
 pad, so after flashing, switch the supply off and on to bind. If channel 8 is at GND all the time, it gets no pulses.
 
-**Supply.** With the fuses that our board has (extended fuse `FF`), the brown-out detector is off: nothing stops the
+**Supply.** The board has a voltage regulator between the supply pins and the MCU. Measured behind it: 3.3 V with the usual 5 V at the pins,
+3.2 V if the board is fed with 3.3 V. Both are within the 3.6 V that the radio chip takes. We do not know the regulator's type, nor
+the highest voltage it takes, and no servo has been connected yet.
+
+With the fuses that our board has (extended fuse `FF`), the brown-out detector is off: nothing stops the
 processor when the supply drops too low for it. It may then do anything, until the supply has recovered or is gone, also
 write to the EEPROM. The watchdog ends some of these states, not all. According to the data sheet, 16 MHz need about 3.8 V,
 and this board runs at 3.3 V, so there is no reserve to begin with. A detector at 2.7 V (extended fuse `FD`) would help, but our programmer does

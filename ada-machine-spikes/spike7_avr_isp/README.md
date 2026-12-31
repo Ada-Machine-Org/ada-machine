@@ -37,7 +37,7 @@ The names D1 and D5 to D7 are the usual ones on such boards; some print the GPIO
 
 1. **Write the firmware to the devkit first**, with nothing connected to its pins.
 2. **Disconnect everything else from the receiver:** servos, motor controllers, battery. Propellers off.
-3. **One supply only, the devkit's 3V3.** Never 5 V and never the devkit's VIN. Whether the receiver has a voltage regulator between its supply pin and the ATmega328P we do not know. Measure at the MCU: with a regulator in between, less than 3.3 V arrives there.
+3. **One supply only, the devkit's 3V3.** Never the devkit's VIN. The receiver has a voltage regulator between its supply pins and the ATmega328P: measured on our board, 3.2 V arrive at the MCU from 3.3 V, and 3.3 V from 5 V. So the receiver as such can live on 5 V, but the programming lines go to the MCU directly, and with one supply for both sides their levels always fit.
 4. Connect while the devkit is without power, GND first. Keep the wires short, 20 cm at most.
 5. While the LED is on, the ATmega328P is in programming mode: do not pull a wire.
 

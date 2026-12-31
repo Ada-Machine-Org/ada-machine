@@ -1316,7 +1316,8 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 - [x] Seen on the board with `make spike5_rx_f801-hang_test`: pulses away for 0.35 to 0.41 s,
       as in the simulator (0.4 s with the processor's 65 ms after a reset).
 - [ ] The brown-out detector is off (extended fuse `FF`), and 16 MHz at 3.3 V are outside
-      the data sheet's range (3.8 V). `FD` would switch it on at 2.7 V. Decide who sets
+      the data sheet's range (3.8 V). More is not to be had: the board's regulator makes 3.3 V
+      of 5 V. `FD` would switch it on at 2.7 V. Decide who sets
       fuses, and how: `avr_isp.py` refuses on principle.
 - [x] A UART boot loader at 0x7800: [`rx_f801_boot`](ada-machine-spikes/rx_f801_boot/README.md),
       `make rx_f801-combined`, `make sim-boot`.
@@ -1456,8 +1457,8 @@ Proved, and tested against simulated chips. Has identified, read, erased and wri
 - [ ] **What only a real chip can answer:**
   1. Does it send back the first byte of every instruction, and not only of the first? If not, a
      lost chip is still noticed, but a disturbed clock only after a page and not at once.
-  2. What voltage arrives at the MCU from the devkit's 3V3? Spike 5 reports 3.2 V, good to 10 %.
-     The pull-up at RESET has turned out to be strong enough.
+  2. ~~What voltage arrives at the MCU from the devkit's 3V3?~~ 3.2 V, measured behind the
+     board's regulator, and spike 5 reports the same. The pull-up at RESET is strong enough.
 - [ ] **`ESP8266.GPIO.Configure` drives an open-drain pin high for a moment** when it turns it into an
       input: it switches off open drain first, then the output. For `Input` the order has to be the
       other way round. Spike 7 avoids it. Not corrected yet, because it changes spike 6's images,
