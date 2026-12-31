@@ -2,14 +2,15 @@
 --  FrSky -- what FrSky's radio-control protocols for the CC2500 have in
 --  common, seen from a receiver:
 --
---    * The transmitter hops over 47 channels, one slot of 9 ms each.
+--    * The transmitter hops over 47 channels, one slot each.
 --    * Which channels, and the transmitter's identity, the receiver learns
 --      once, while binding, on radio channel 0.
---    * The receiver answers with telemetry, among it its signal strength.
+--    * The receiver answers with telemetry, among it its signal strength;
+--      but not in LR12.
 --
---  FrSky.Generic_Protocol is the signature of what differs; FrSky.D8 and
---  FrSky.D16 conform to it, and FrSky.Auto, which is both and finds out while
---  binding. FrSky.Receiver is the state machine for all of them.
+--  FrSky.Generic_Protocol is the signature of what differs; FrSky.D8,
+--  FrSky.D16 and FrSky.LR12 conform to it, and FrSky.Auto, which is all of
+--  them and finds out while binding. FrSky.Receiver is the state machine for all of them.
 with Machine; use Machine;
 package FrSky
   with Pure, SPARK_Mode
@@ -129,14 +130,17 @@ is
    --  ---- Storage ----
 
    --  Which protocol a binding is for: its first byte when stored.
-   type Family is (Family_D16, Family_D8) with Size => 8;
-   for Family use (Family_D16 => 16#16#, Family_D8 => 16#D8#);
+   type Family is (Family_LR12, Family_D16, Family_D8) with Size => 8;
+   for Family use
+     (Family_LR12 => 16#12#, Family_D16 => 16#16#, Family_D8 => 16#D8#);
    function To_Tag (F : Family) return Byte is (Family'Enum_Rep (F));
    function Is_Tag (B : Byte) return Boolean is
      (for some F in Family => To_Tag (F) = B);
    function To_Family (Tag : Byte) return Family is
-     (if Tag = To_Tag (Family_D8) then Family_D8 else Family_D16)
-     with Pre => Is_Tag (Tag);
+     (if Tag = To_Tag (Family_D8) then Family_D8
+      elsif Tag = To_Tag (Family_LR12) then Family_LR12
+      else Family_D16)
+     with Pre => Is_Tag (Tag), Post => To_Tag (To_Family'Result) = Tag;
 
    --  A protocol can keep up to two bytes beyond Binding in a stored one.
    subtype Details_Image is Byte_Array (1 .. 2);

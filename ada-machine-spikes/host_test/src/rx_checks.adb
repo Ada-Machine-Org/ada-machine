@@ -91,7 +91,10 @@ is
       Link.Set_Id (16#D7#, 16#2D#);
       Link.Set_Audible_Offsets (20, 60);
       Receiver.Start_Binding;
-      Run_For (8_000, Count);
+      --  Not so long that the transmitter starts in the middle of a search for
+      --  D8's offsets: the first one found is then only a part of the range,
+      --  and the middle of that part up to 16 steps off.
+      Run_For (8_300, Count);
       Check ("nobody binding: keeps trying",
              Count (Receiver.Bound) = 0
              and then Count (Receiver.Radio_Fault) = 0);

@@ -1,7 +1,8 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  FrSky.Generic_Protocol -- signature of a protocol, as FrSky.Receiver and
 --  a store for bindings need it. No code; FrSky.D8.Protocol,
---  FrSky.D16.Protocol and FrSky.Auto.Protocol are instances.
+--  FrSky.D16.Protocol, FrSky.LR12.Protocol and FrSky.Auto.Protocol are
+--  instances.
 --
 --  What differs from protocol to protocol is asked with the Details, since
 --  FrSky.Auto knows only from them which one it is. Where there is one answer

@@ -1,5 +1,5 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
---  FrSky.Auto.Protocol -- D8 and D16 for FrSky.Receiver.
+--  FrSky.Auto.Protocol -- D8, D16 and LR12 for FrSky.Receiver.
 pragma SPARK_Mode;
 with FrSky.Generic_Protocol;
 package FrSky.Auto.Protocol is new FrSky.Generic_Protocol

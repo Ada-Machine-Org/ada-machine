@@ -109,7 +109,8 @@ is
    --  A CRC of 16 bits: its table is that of the reflected CCITT polynomial
    --  (16#8408#), but it is shifted the other way, high byte first.
    type Checksum is mod 2 ** 16;
-   function Checksum_Of (Data : Byte_Array) return Checksum;
+   function Checksum_Of (Data : Byte_Array; From : Checksum := 0)
+     return Checksum;
 
    function Is_Intact (P : Packet; D : Details) return Boolean;
    function Raw_Signal (P : Packet; D : Details) return Raw_Signal_Strength is

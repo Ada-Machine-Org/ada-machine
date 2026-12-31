@@ -32,6 +32,7 @@ with Async_Claim_Checks;
 with Radio_Wiring_Checks;
 with Rx_Checks;
 with D16_Checks;
+with LR12_Checks;
 with Bitbang_I2C_Checks;
 with SHT3x_Checks;
 with MQ2_Checks;
@@ -306,7 +307,7 @@ begin
       end if;
    end;
 
-   --  Spike 5: CC2500, FrSky D8 receiver, software SPI, servo pulses.
+   --  Spike 5: CC2500, FrSky receiver, software SPI, servo pulses.
    declare
       Rx_Ok : Boolean;
    begin
@@ -315,6 +316,10 @@ begin
          Failed := True;
       end if;
       D16_Checks.Run (Rx_Ok);
+      if not Rx_Ok then
+         Failed := True;
+      end if;
+      LR12_Checks.Run (Rx_Ok);
       if not Rx_Ok then
          Failed := True;
       end if;

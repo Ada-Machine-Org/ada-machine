@@ -6,8 +6,10 @@ is
 
    --  ---- Checksum ----
 
-   function Checksum_Of (Data : Byte_Array) return Checksum is
-      Sum  : Checksum := 0;
+   function Checksum_Of (Data : Byte_Array; From : Checksum := 0)
+     return Checksum
+   is
+      Sum  : Checksum := From;
       T, V : Byte;
    begin
       for B of Data loop

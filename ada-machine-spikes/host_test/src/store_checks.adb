@@ -1,6 +1,7 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with Ada.Text_IO; use Ada.Text_IO;
-with FrSky.D8.Protocol, FrSky.D16.Protocol, FrSky.Auto.Protocol;
+with FrSky.D8.Protocol, FrSky.D16.Protocol, FrSky.LR12.Protocol;
+with FrSky.Auto.Protocol;
 with FrSky.Generic_Protocol;
 with Binding_Store, Failsafe_Store;
 with FrSky.Failsafe;
@@ -865,6 +866,75 @@ is
       Check (Name & ", in both formats", Old and then Stored and then Now);
    end Check_Exchange;
 
+   --  LR12 is younger than the record store: it has no old format. The EEPROM
+   --  is that of a receiver bound with D16 by the earlier firmware, which then
+   --  gets bound with LR12.
+   procedure Check_LR12 is
+      Served : Natural := 0;
+      procedure Serve is
+      begin
+         Served := Served + 1;
+      end Serve;
+      package Auto_Store is new Binding_Store
+        (FrSky.Auto.Protocol, EEPROM.Memory, Serve);
+      package LR12_Store is new Binding_Store
+        (FrSky.LR12.Protocol, EEPROM.Memory, Serve);
+      package D16_Store is new Binding_Store
+        (FrSky.D16.Protocol, EEPROM.Memory, Serve);
+      use type FrSky.Auto.Protocol.Full_Binding;
+      use type FrSky.LR12.Receiver_Number;
+
+      Old, A, Next : FrSky.Auto.Protocol.Full_Binding;
+      Alone        : FrSky.LR12.Protocol.Full_Binding;
+      D16          : FrSky.D16.Protocol.Full_Binding;
+      Start        : constant EEPROM.Contents := Old_Format (Family_D16);
+      Valid        : Boolean;
+      Ok           : Boolean := True;
+      Left         : Natural := 0;
+   begin
+      EEPROM.Cells := Start;
+      LR12_Store.Load (Alone, Valid);
+      Check ("LR12 alone refuses a D16 binding in the old format", not Valid);
+      Auto_Store.Load (Old, Valid);
+      Next := Old;
+      Next.Common.Offset := 7;
+      Next.Details.Speaks := Family_LR12;
+      Next.Details.As_LR12 := (Number => 63);
+      Next.Details.As_D16 := (others => <>);
+      loop
+         EEPROM.Cells := Start;
+         EEPROM.Power_Up;
+         EEPROM.Fail_After (Left, Torn => 16#02#);
+         Auto_Store.Save (Next, Valid);
+         exit when not EEPROM.Has_Failed;
+         EEPROM.Power_Up;
+         Auto_Store.Load (A, Valid);
+         Ok := Ok and then Valid and then (A = Old or else A = Next);
+         Left := Left + 1;
+      end loop;
+      Check ("both, bound with D16, then with LR12, power lost during any "
+             & "write: one of the two bindings", Ok, Left'Image & " writes");
+      EEPROM.Power_Up;
+      Auto_Store.Load (A, Valid);
+      Check ("both stores LR12 and reads it", Valid and then A = Next);
+      LR12_Store.Load (Alone, Valid);
+      Check ("both stores LR12, LR12 alone reads",
+             Valid and then Alone.Common = Next.Common
+             and then Alone.Details.Number = 63);
+      D16_Store.Load (D16, Valid);
+      Check ("both stores LR12, D16 alone refuses", not Valid);
+      Alone.Details.Number := 0;
+      LR12_Store.Save (Alone, Valid);
+      Auto_Store.Load (A, Valid);
+      Check ("LR12 alone stores, both reads",
+             Valid and then A.Details.Speaks = Family_LR12
+             and then A.Common = Alone.Common
+             and then A.Details.As_LR12.Number = 0);
+      Auto_Store.Save (Old, Valid);
+      LR12_Store.Load (Alone, Valid);
+      Check ("both stores D16, LR12 alone refuses", not Valid);
+   end Check_LR12;
+
    procedure Run (All_Ok : out Boolean) is
       procedure Auto_D8 is new Check_Bindings
         ("both, bound with D8", FrSky.Auto.Protocol, Family_D8);
@@ -904,6 +974,7 @@ is
       D16_To_Auto;
       Auto_To_D16;
       Auto_To_D8;
+      Check_LR12;
       All_Ok := Ok_So_Far;
    end Run;
 end Store_Checks;

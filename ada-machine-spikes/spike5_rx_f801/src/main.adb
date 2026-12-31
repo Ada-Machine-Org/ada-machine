@@ -3,9 +3,9 @@
 --
 --  Power up with channel 8 shorted to GND to bind: the LED is on until the
 --  binding is stored. Then it tells every four seconds what was found: one
---  flash for D8, two for D16, three for D16 with more than 8 channels. The
---  third comes only when the transmitter has left its bind mode, as binding
---  does not tell. Remove the jumper and power up again.
+--  flash for D8, two for D16, three for D16 with more than 8 channels, four
+--  for LR12. The third of D16 comes only when the transmitter has left its
+--  bind mode, as binding does not tell. Remove the jumper and power up again.
 --
 --  In operation the LED is on while the transmitter is heard. When it has
 --  been silent for a second, the failsafe sets in as it is set in the
@@ -68,9 +68,10 @@ is
      (T mod 2 ** 19 < 2 ** 18
       and then T mod 2 ** 23 / 2 ** 19 <
         (case Receiver.Speaks is
-            when FrSky.Family_D8  => 1,
-            when FrSky.Family_D16 =>
-              (if Receiver.Hears_Sixteen then 3 else 2)));
+            when FrSky.Family_D8   => 1,
+            when FrSky.Family_D16  =>
+              (if Receiver.Hears_Sixteen then 3 else 2),
+            when FrSky.Family_LR12 => 4));
 
    Bind      : Boolean;
    Restarted : Boolean;
