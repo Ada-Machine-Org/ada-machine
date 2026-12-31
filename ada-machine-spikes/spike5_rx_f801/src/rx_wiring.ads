@@ -4,8 +4,9 @@
 --
 --  The pin table was supplied by the project's owner in December 2026. It
 --  agrees with the flashing guides, which name channels 5 to 7 as MOSI, MISO
---  and SCK of the programming connector. This firmware has not run on a
---  board yet.
+--  and SCK of the programming connector. On a board, the radio's lines, the
+--  LED, the outputs of channels 1, 2 and 5 to 7 and the bind jumper have
+--  proved right.
 with ATmega328P; use ATmega328P;
 package Rx_Wiring
   with Pure, SPARK_Mode

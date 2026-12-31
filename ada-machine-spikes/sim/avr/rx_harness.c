@@ -3,15 +3,20 @@
  * against a simulated CC2500 and a simulated FrSky transmitter, and check
  * what the outside world sees: servo pulses, LED, EEPROM, telemetry.
  *
- *   rx_harness [-v] [-p PROTOCOL] [--hang-test] <elf>
+ *   rx_harness [-v] [-p PROTOCOL] [--sixteen] [--hang-test]
+ *              [--bind-with <elf>] <elf>
  *
  * PROTOCOL is what the transmitter speaks: d8 (the default), or D16 as lbt1,
  * lbt2, fcc1 or fcc2 (region and version). The firmware has to be built for
- * D8 or D16 to match. --hang-test is for the image that hangs on purpose.
+ * that, or for both. --sixteen: D16 with 16 channels, a bank of eight in
+ * every second packet. --hang-test is for the image that hangs on purpose.
+ * --bind-with: another firmware does the binding, and the one under test
+ * works with what that has stored.
  *
  * The firmware is the one that goes on the board; it has no test mode. The
  * phases, each a power-up of its own:
- *   bind      erased EEPROM, channel 8 shorted to GND, a transmitter binding
+ *   bind      erased EEPROM, channel 8 shorted to GND, a transmitter binding,
+ *             then in operation: what the LED tells
  *   fly       the EEPROM that phase left behind; transmitter off, on, with
  *             other values, off, on
  *   unbound   erased EEPROM, no jumper
@@ -68,7 +73,7 @@ static struct {
 	avr_cycle_count_t at, served, longest;  /* last one; WDR instructions */
 	avr_cycle_count_t first;                /* from the reset to the first */
 } wd;
-static int verbose, failures;
+static int verbose, failures, sixteen;
 static enum { D8, LBT1, LBT2, FCC1, FCC2 } kind = D8;
 static const char *const KIND[] = {"d8", "lbt1", "lbt2", "fcc1", "fcc2"};
 
@@ -130,6 +135,7 @@ static struct {
 	unsigned sent, lost, replies, bad_replies, telemetry_slots;
 	uint8_t reply[18], echo;
 	uint8_t expected, own;                  /* D16: sequence numbers */
+	int upper;                              /* D16: the last packet's bank */
 	unsigned out_of_order, asked_again;
 	int rssi, volts;                        /* D16: as last heard */
 	avr_cycle_count_t earliest, latest;     /* D16: replies, after the packet */
@@ -391,8 +397,13 @@ static int d16_packet(uint8_t *p)
 		p[4] = (uint8_t)((SKIP & 3) << 6 | tx_hop());
 		p[5] = SKIP >> 2;
 		p[6] = RX_NUMBER;
+		tx.upper = sixteen && !tx.upper;
 		for (int i = 0; i < 4; i++) {
 			unsigned a = tx.raw[2 * i] - 1226U, b = tx.raw[2 * i + 1] - 1226U;
+			if (tx.upper) {             /* channels 9 to 16: anything else */
+				a = 0x800 | (0x7FF - a);
+				b = 0x800 | (0x7FF - b);
+			}
 			p[9 + 3 * i] = (uint8_t)a;
 			p[10 + 3 * i] = (uint8_t)(a >> 8 | b << 4);
 			p[11 + 3 * i] = (uint8_t)(b >> 4);
@@ -740,7 +751,7 @@ static void check_d16_link(void)
 	check(tx.bad_replies == 0 && tx.replies + 1 >= tx.sent,
 	      "telemetry: %u replies, %u at a wrong time, on a wrong channel or damaged",
 	      tx.replies, tx.bad_replies);
-	check(tx.latest - tx.earliest < US(200),
+	check(tx.latest - tx.earliest < US(80),
 	      "telemetry: sent %.2f to %.2f ms after a packet's end", ms(tx.earliest), ms(tx.latest));
 	check(tx.rssi == 44, "telemetry: signal strength %d", tx.rssi);
 	check(tx.volts == 32,
@@ -829,6 +840,15 @@ static void check_reset(const char *what, uint8_t *bound, uint8_t flags, int bin
 	      "%s", binds ? "binding" : "no binding; works, but does not drive channel 8 against GND");
 }
 
+/* Two groups of flashes, wherever in a group this begins. */
+static void check_flashes(const char *when, unsigned flashes)
+{
+	led.changes = 0;
+	run((avr_cycle_count_t)2 << 26);            /* 2 * 2^23 ticks of 0.5 us */
+	check((led.changes + 1) / 2 == 2 * flashes && pulses() == 0 && !is_output(JUMPER),
+	      "%s: %.1f flashes every 4.2 s, no pulses", when, led.changes / 4.0);
+}
+
 static int hang_test(uint8_t *bound)
 {
 	power_up("the image that hangs on purpose", bound, 0, 0x80);
@@ -848,7 +868,8 @@ static int hang_test(uint8_t *bound)
 
 int main(int argc, char **argv)
 {
-	const char *elf = NULL;
+	const char *elf = NULL, *binder = NULL;
+	elf_firmware_t tested;
 	int hangs = 0;
 	uint8_t erased[1024], bound[1024];
 	static const uint16_t second[8] = {3300, 1200, 1800, 2700, 2251, 2250, 2100, 2400};
@@ -856,6 +877,8 @@ int main(int argc, char **argv)
 	for (int i = 1; i < argc; i++)
 		if (!strcmp(argv[i], "-v")) verbose = 1;
 		else if (!strcmp(argv[i], "--hang-test")) hangs = 1;
+		else if (!strcmp(argv[i], "--sixteen")) sixteen = 1;
+		else if (!strcmp(argv[i], "--bind-with") && i + 1 < argc) binder = argv[++i];
 		else if (!strcmp(argv[i], "-p") && i + 1 < argc) {
 			int k = 0;
 			i++;
@@ -864,12 +887,12 @@ int main(int argc, char **argv)
 			kind = k;
 		}
 		else elf = argv[i];
-	if (!elf || elf_read_firmware(elf, &fw)) {
-		fprintf(stderr, "usage: rx_harness [-v] [-p d8|lbt1|lbt2|fcc1|fcc2] [--hang-test] <elf>\n");
+	if (!elf || elf_read_firmware(elf, &tested) ||
+	    (binder && elf_read_firmware(binder, &fw))) {
+		fprintf(stderr, "usage: rx_harness [-v] [-p d8|lbt1|lbt2|fcc1|fcc2] [--sixteen] [--hang-test] [--bind-with <elf>] <elf>\n");
 		return 64;
 	}
-	strcpy(fw.mmcu, "atmega328p");
-	fw.frequency = FREQ;
+	if (!binder) fw = tested;
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	memset(erased, 0xFF, sizeof erased);
 
@@ -877,12 +900,23 @@ int main(int argc, char **argv)
 	run(MS(200));
 	check(led.on, "LED on while binding");
 	transmit(TX_BIND);
-	for (int i = 0; i < 120 && led.on; i++) run(MS(100));
-	check(!led.on, "LED off when bound, after %.1f s", ms(led.last) / 1000);
+	for (int i = 0; i < 12000 && led.changes < 2; i++) run(MS(1));
+	check(led.changes == 2 && !led.on, "LED off when bound, after %.1f s", ms(led.last) / 1000);
 	check(pulses() == 0 && !is_output(JUMPER), "channel 8 never driven against the jumper");
 	avr_eeprom_desc_t d = {.ee = bound, .offset = 0, .size = sizeof bound};
 	avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &d);
 	check_binding(bound);
+	if (binder) fw = tested;
+
+	if (!hangs) {
+		run(MS(100));
+		check_flashes("transmitter still binding", kind == D8 ? 1 : 2);
+		set_values(first);
+		transmit(TX_SEND);
+		run(MS(3000));
+		check_flashes("transmitter in operation", kind == D8 ? 1 : sixteen ? 3 : 2);
+		check(tx.replies > 100, "... and answered already: %u replies", tx.replies);
+	}
 
 	avr_cycle_count_t unserved = wd.longest;
 	if (hangs) return hang_test(bound);
@@ -959,6 +993,6 @@ int main(int argc, char **argv)
 	check(driven_inputs == 0, "the radio's outputs are never driven by the MCU");
 	printf("sim-rx: ");
 	if (failures) printf("%d checks FAILED (%s)\n", failures, KIND[kind]);
-	else printf("all checks passed (%s)\n", KIND[kind]);
+	else printf("all checks passed (%s%s)\n", KIND[kind], sixteen ? ", 16 channels" : "");
 	return failures != 0;
 }

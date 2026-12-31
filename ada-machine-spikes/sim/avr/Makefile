@@ -8,8 +8,9 @@
 #                   and I2C without a sensor) against the test-mode ELFs and
 #                   print a pass/fail summary
 #   make run-rx     run the receiver firmware against a simulated CC2500 and
-#                   transmitter (rx_harness.c): the D8 build, and the D16 one
-#                   with a transmitter of each variant
+#                   transmitter (rx_harness.c): the build that detects the
+#                   protocol, with every transmitter there is; the ones for D8
+#                   and D16 alone with theirs
 #   make clean      remove the harness binaries and captured logs
 #
 # Variables:
@@ -17,8 +18,9 @@
 #                   crate's own bin/, i.e. what `make cross-test` builds; CI
 #                   points it at the downloaded artifact)
 #   RX_ELF          the receiver firmware (default: what `make cross` builds);
-#                   the D16 one, RX_D16_ELF, is in d16/ beside it, and the one
-#                   that hangs on purpose in hang_test/
+#                   those for one protocol, RX_D8_ELF and RX_D16_ELF, are in
+#                   d8/ and d16/ beside it, and the one that hangs on purpose
+#                   in hang_test/
 #   OUT_DIR         where captured USART0 bytes and decoded logs go (logs/)
 #   SIMAVR_PREFIX   install prefix of simavr (include/simavr, lib/libsimavr.a,
 #                   linked statically); if unset, pkg-config is used. Set by
@@ -32,6 +34,7 @@
 CC      ?= cc
 ELF_DIR ?= ../../spike2_avr/bin
 RX_ELF  ?= ../../spike5_rx_f801/bin/spike5_rx_f801
+RX_D8_ELF  ?= $(dir $(RX_ELF))d8/$(notdir $(RX_ELF))
 RX_D16_ELF ?= $(dir $(RX_ELF))d16/$(notdir $(RX_ELF))
 RX_HANG_ELF ?= $(dir $(RX_ELF))hang_test/hang_test_not_for_use
 OUT_DIR ?= logs
@@ -122,8 +125,15 @@ run-diag: avr_harness
 	echo "sim-avr diagnostics: all $$total cases passed."
 
 run-rx: rx_harness
-	./rx_harness $(RX_ELF)
+	for p in d8 lbt1 lbt2 fcc1 fcc2 "lbt1 --sixteen" "fcc2 --sixteen"; do \
+		echo "==> both protocols, $$p"; \
+		./rx_harness -p $$p $(RX_ELF) || exit 1; \
+	done
 	./rx_harness --hang-test $(RX_HANG_ELF)
+	./rx_harness --bind-with $(RX_D8_ELF) $(RX_ELF)
+	./rx_harness -p lbt1 --bind-with $(RX_D16_ELF) $(RX_ELF)
+	./rx_harness -p lbt1 --bind-with $(RX_ELF) $(RX_D16_ELF)
+	./rx_harness $(RX_D8_ELF)
 	for p in lbt1 lbt2 fcc1 fcc2; do \
 		echo "==> D16, $$p"; ./rx_harness -p $$p $(RX_D16_ELF) || exit 1; \
 	done

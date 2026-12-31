@@ -1252,6 +1252,8 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 ([results](ada-machine-spikes/spike5_rx_f801/README.md#results)). Open, in this order:
 - [x] Crystal (16 MHz), and the pins to the radio, LED and channels:
       `spike5_rx_f801/src/rx_wiring.ads`, and the same table in `sim/avr/rx_harness.c`.
+- [x] Detect D8 and D16 while binding (`FrSky.Auto`, the default), and 8 or 16 channels in
+      operation.
 - [ ] First run on hardware, against a real D8 transmitter. Check in particular what the
       simulation had to assume: how late the transmitter still hears a reply (500 us
       after the slot's start), and that a packet is heard if listening begins within its
@@ -1278,6 +1280,12 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       telemetry (PD0, a serial input to pass on in the telemetry frame); A1/A2 telemetry
       from the analogue inputs (D16 reports the MCU's supply as A1, D8 zeros). The ADC has
       a package for the supply only, `ATmega328P.Supply`.
+- [ ] S-Bus on PD1. `Receiver.Current_Reception` has what a frame needs: 16 channels, frame
+      lost, failsafe. S-Bus has 0.625 us a step and 992 for 1500 us, so a pulse P in units of
+      2/3 us becomes (P - 2250) * 16 / 15 + 992, clipped to 0 .. 2047. A frame has 25 bytes at 100 kbaud, 3 ms. The main
+      loop is idle for 7 of 9 ms, but is away for up to 1.6 ms at a time, so send by
+      interrupt. Its handler delays a servo edge by as long as it runs, a few us: keep it
+      short. The line is inverted, which the USART cannot do.
 - [ ] D16: S.Port data in both directions; storing the transmitter's failsafe values.
 - [x] A watchdog, served by the main loop only while `Vital_Signs` finds that it does its
       work ([what it catches](ada-machine-spikes/spike5_rx_f801/README.md#watchdog)).

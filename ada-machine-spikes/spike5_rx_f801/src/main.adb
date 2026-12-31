@@ -1,8 +1,11 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  Spike 5: firmware of a radio-control receiver, the RX-F801.
 --
---  Power up with channel 8 shorted to GND to bind: the LED is on, and goes
---  off when the binding is stored. Remove the jumper and power up again.
+--  Power up with channel 8 shorted to GND to bind: the LED is on until the
+--  binding is stored. Then it tells every four seconds what was found: one
+--  flash for D8, two for D16, three for D16 with 16 channels; the last only
+--  when the transmitter has left its bind mode, as binding does not tell.
+--  Remove the jumper and power up again.
 --
 --  In operation the LED is on while the transmitter is heard. When it has
 --  been silent for a second the servo pulses stop (failsafe); motor
@@ -17,6 +20,7 @@
 --  Until the next power-up, the LED then goes out for a moment every second
 --  while the transmitter is heard.
 with ATmega328P.Timer1;
+with FrSky;
 with Hang_Test;
 with Machine.GPIO; use Machine.GPIO;
 with Rx_Board; use Rx_Board;
@@ -51,26 +55,44 @@ is
    function In_Gap (T : ATmega328P.Timer1.Ticks) return Boolean is
      (T mod 2 ** 21 < 2 ** 18);
 
+   type Mode is
+     (Binding,
+      Showing,         --  bound just now, channel 8 still at GND: receive, but
+                       --  put out nothing, and flash what was found
+      Flying);
+
+   --  Groups of flashes, each 0.13 s long and 0.13 s apart, every 4.2 s.
+   function In_Flash (T : ATmega328P.Timer1.Ticks) return Boolean is
+     (T mod 2 ** 19 < 2 ** 18
+      and then T mod 2 ** 23 / 2 ** 19 <
+        (case Receiver.Speaks is
+            when FrSky.Family_D8  => 1,
+            when FrSky.Family_D16 =>
+              (if Receiver.Hears_Sixteen then 3 else 2)));
+
    Bind      : Boolean;
    Restarted : Boolean;
    Answers   : Boolean;
-   Binding   : Rx_Protocol.Full_Binding;
+   Now       : Mode;
+   Stored    : Rx_Protocol.Full_Binding;
    Valid     : Boolean;
    What      : Receiver.Event;
    T         : ATmega328P.Timer1.Ticks;
 begin
    Setup (Bind, Restarted);
    if Bind then
+      Now := Binding;
       LED.Set (High);
       Receiver.Start_Binding;
    else
-      Store.Load (Binding, Valid);
+      Now := Flying;
+      Store.Load (Stored, Valid);
       while not Valid loop
          --  A dead radio is the worse news, and binding would not cure it.
          Check_Radio (Answers);
          Blink (if Answers then Not_Bound else No_Radio);
       end loop;
-      Receiver.Start (Binding);
+      Receiver.Start (Stored);
    end if;
 
    loop
@@ -79,9 +101,11 @@ begin
          when Receiver.None =>
             null;
          when Receiver.New_Channels =>
-            Drive_Servos (Receiver.Current_Channels);
-            T := ATmega328P.Timer1.Now;
-            LED.Set (if Restarted and then In_Gap (T) then Low else High);
+            if Now = Flying then
+               Drive_Servos (Receiver.Current_Channels);
+               T := ATmega328P.Timer1.Now;
+               LED.Set (if Restarted and then In_Gap (T) then Low else High);
+            end if;
             if Receiver.Shows_Voltage then
                Measure_Supply;
             end if;
@@ -92,16 +116,22 @@ begin
          when Receiver.Bound =>
             Store.Save (Receiver.Current_Binding);
             LED.Set (Low);
+            Now := Showing;
+            Receiver.Start (Receiver.Current_Binding);
          when Receiver.Radio_Fault =>
             Stop_Servos;
             Blink (No_Radio);
-            if Bind then
+            if Now = Binding then
                LED.Set (High);
                Receiver.Start_Binding;
             else
                Receiver.Start (Receiver.Current_Binding);
             end if;
       end case;
+      if Now = Showing then
+         T := ATmega328P.Timer1.Now;
+         LED.Set (if In_Flash (T) then High else Low);
+      end if;
       Keep_Alive;
    end loop;
 end Main;

@@ -14,9 +14,9 @@ project Spike5_Rx_F801 is
    for Target use "avr";
    for Runtime ("Ada") use "../avrada_rts";
 
-   --  The radio protocol is set in alire.toml. -XRX_PROTOCOL=D8 or D16 is for
-   --  building both without editing it, as the Makefile does.
-   type Protocol_Kind is ("D8", "D16");
+   --  The radio protocol is set in alire.toml. -XRX_PROTOCOL is for building
+   --  every variant without editing it, as the Makefile does.
+   type Protocol_Kind is ("Auto", "D8", "D16");
    Protocol : Protocol_Kind :=
      external ("RX_PROTOCOL", Spike5_Rx_F801_Config.Protocol);
 
@@ -34,9 +34,12 @@ project Spike5_Rx_F801 is
    end case;
 
    Protocol_Dir := "";
-   Protocol_Sources := "src/d8";
+   Protocol_Sources := "src/auto";
    case Protocol is
-      when "D8" => null;
+      when "Auto" => null;
+      when "D8" =>
+         Protocol_Dir := "/d8";
+         Protocol_Sources := "src/d8";
       when "D16" =>
          Protocol_Dir := "/d16";
          Protocol_Sources := "src/d16";

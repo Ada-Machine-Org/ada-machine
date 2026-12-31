@@ -1,12 +1,13 @@
 # Spike 5: receiver firmware for the RX-F801
 
 The RX-F801 is a small 8-channel radio-control receiver: an ATmega328P and a
-2.4 GHz radio chip. The print on its circuit board is RX-F702. This firmware makes it receive one of FrSky's protocols, D8 or D16,
-output eight servo signals and send its signal strength back.
+2.4 GHz radio chip. The print on its circuit board is RX-F702. This firmware makes it receive FrSky's protocols D8 and
+D16, output eight servo signals and send its signal strength back.
 The design is described in [SPIKES.md, Appendix E](../../SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801).
 
-> **The D16 variant has run on an RX-F801 with a Taranis X-Lite (EU)** on 31 December 2026: [Results](#results).
-> D8 has run in a simulator only. Nothing has been tried at a distance, with a servo or for long: **do not fly with it.**
+> **D16 has run on an RX-F801 with a Taranis X-Lite (EU)** on 31 December 2026: [Results](#results).
+> That was the firmware for D16 alone, without the watchdog. D8, 16 channels, the detection of the protocol and the
+> watchdog have run in a simulator only. Nothing has been tried at a distance, with a servo or for long: **do not fly with it.**
 
 ## Pins
 
@@ -26,34 +27,49 @@ The crystal has 16 MHz (`F_CPU` in [`alire.toml`](alire.toml)).
 In the code: [`src/rx_wiring.ads`](src/rx_wiring.ads). The simulator has the same table in
 [`sim/avr/rx_harness.c`](../sim/avr/rx_harness.c). RESET is a solder pad beside the MCU.
 
-## Choose the protocol
+## Which transmitter
 
-The transmitter decides. One build of the firmware speaks one protocol.
-
-| `Protocol` | In transmitter menus | For example |
+| Protocol | In transmitter menus | For example |
 |---|---|---|
-| `D8` (default) | D8, V8, D | Taranis X9D Plus, international firmware |
-| `D16` | D16, X | Taranis X-Lite; anything with EU firmware, which has no D8 |
+| D8 | D8, V8, D | Taranis X9D Plus, international firmware |
+| D16, 8 channels | D16 or X, *Ch. Range* `CH1-8` | Taranis X-Lite; anything with EU firmware, which has no D8 |
+| D16, 16 channels | the same, `CH1-16` | the same |
 
-Set it in [`alire.toml`](alire.toml), under `[configuration.values]`:
+You need not choose. While binding, the receiver finds out whether the transmitter speaks D8 or D16, and stores it.
+For another transmitter, or after a change of protocol, bind again.
+
+**8 or 16 channels** is not part of binding: the transmitter does not tell, and the receiver sees it from the packets
+in operation. You can change *Ch. Range* at any time without a new binding. The servo outputs carry channels 1 to 8
+(or 9 to 16, if you choose that while binding). With 16 channels, each value comes every 18 ms instead of 9. The other
+eight channels are received and kept for a serial output, which does not exist yet. If you have bound for channels 9 to
+16 and then set the transmitter to 8 channels, there is nothing for the servos: the pulses end, as in failsafe.
+
+### Firmware for one protocol
+
+The Alire variable `Protocol` selects what is in the firmware:
+
+| `Protocol` | File | Flash | Static RAM |
+|---|---|---|---|
+| `Auto` (default) | `bin/spike5_rx_f801` | 13.1 KB | 431 bytes |
+| `D8` | `bin/d8/spike5_rx_f801` | 9.4 KB | 413 bytes |
+| `D16` | `bin/d16/spike5_rx_f801` | 11.4 KB | 426 bytes |
+
+There are 32 KB (30 with a boot loader) and 2 KB. Set it in [`alire.toml`](alire.toml), under
+`[configuration.values]`:
 
 ```toml
 spike5_rx_f801.Protocol = "D16"
 ```
 
-`make spike5_rx_f801` then builds that variant. Alire refuses any other value. To build one
-variant whatever is set there:
-
-```bash
-make spike5_rx_f801-d8
-```
+`make spike5_rx_f801` then builds that variant; Alire refuses any other value. To build one whatever is set there:
 
 ```bash
 make spike5_rx_f801-d16
 ```
 
-The firmware is `bin/spike5_rx_f801` for D8 and `bin/d16/spike5_rx_f801` for D16. A binding
-belongs to its protocol: after a change of protocol, bind again.
+`-d8` and `-auto` work alike. All three store bindings in the same way, so `Auto` goes on with what one of the others
+has stored. But the fuses of our board let the programmer erase the EEPROM together with the program (`EESAVE` is not
+set): there, **bind again after every flashing**.
 
 ### Variants of D16
 
@@ -89,7 +105,7 @@ Flashing replaces the original firmware, and we know of no way to read that out 
 
 ## Use
 
-- **Bind:** short channel 8 to GND, power up, start binding on the transmitter. The LED is on, and goes off when the binding is stored (D8: 1 to 4 seconds, D16: 1 to 8). Remove the jumper, power up again.
+- **Bind:** short channel 8 to GND, power up, start binding on the transmitter. The LED is on, and goes off when the binding is stored, after 1 to 10 seconds. Then it flashes what was found, see below. Remove the jumper, power up again.
 - **Fly:** the LED is on while the transmitter is heard.
 - **Failsafe:** no servo pulses before the first packet, and none once the transmitter has been silent for a second. What a servo or motor controller does without a signal is its own affair: try it out.
 - **Two flashes a second:** nothing is bound.
@@ -99,35 +115,47 @@ Flashing replaces the original firmware, and we know of no way to read that out 
 | LED | Meaning |
 |---|---|
 | on, with the jumper | binding |
-| off, with the jumper | bound: remove the jumper and power up again |
+| one flash every four seconds, with the jumper | bound, D8 |
+| two flashes every four seconds, with the jumper | bound, D16 (8 channels, or the transmitter is still binding) |
+| three flashes every four seconds, with the jumper | bound, D16, and the transmitter sends 16 channels |
 | on | the transmitter is heard |
 | on, with a short gap every second | the same, but the watchdog has restarted the receiver since power-up |
 | off | the transmitter is not heard |
-| two flashes a second | nothing is bound (or for the other protocol) |
+| two flashes a second | nothing is bound (or, with a firmware for one protocol, for the other one) |
 | ten flashes a second | the radio chip does not answer |
+
+The flashes tell what the receiver hears, so they go from two to three when the transmitter has left its bind mode and
+is set to 16 channels. With the jumper on, no servo gets pulses, but telemetry works already.
 
 Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inputs, RSSI output, the original's
 boot loader on channel 2 ([TODO.md #16](../../TODO.md)).
 
 ### With an X-Lite
 
-Build and flash the `D16` variant. On the X-Lite (OpenTX 2.3; the names are those of its
-small display):
+On the X-Lite (OpenTX 2.3; the names are those of its small display):
 
 1. Open the model's settings, page *SETUP*, and go to *Internal RF*.
 2. *Mode*: `D16`.
-3. *Ch. Range*: `CH1-8`. With `CH1-16` the receiver gets every channel half as often.
+3. *Ch. Range*: `CH1-8` or `CH1-16`.
 4. *RxNum*: any number. The receiver keeps it, and later ignores the transmitter if another number is set.
-5. Short channel 8 of the receiver to GND and power it up. The LED is on.
+5. Short channel 8 of the receiver to GND and switch its supply on. A reset is not enough. The LED is on.
 6. Select *[Bnd]*, and in the menu that opens *Ch1-8 Telem ON*. *Ch9-16* makes the receiver put out channels 9 to 16, *Telem OFF* makes it silent. The receiver obeys both.
-7. Wait until the receiver's LED goes off. Then leave binding on the transmitter.
+7. Wait until the receiver's LED gives two flashes every four seconds. Then leave binding on the transmitter. With `CH1-16` it becomes three flashes within a few seconds.
 8. Switch the receiver off, remove the jumper, switch it on. The LED is on once it hears the transmitter.
 9. On the page *TELEMETRY*, choose *Discover new sensors*. *RSSI* and *RxBt* appear.
 
-If the LED stays on for more than ten seconds in step 7, the receiver hears nothing that it
+If the LED stays on for more than fifteen seconds in step 7, the receiver hears nothing that it
 understands. Keep a metre between the two, and check *Mode* again.
 
-What differs from an original receiver:
+### With an X9D Plus
+
+As above, with these differences:
+
+- *Mode* `D8` exists with international firmware only. It has no *Ch. Range*, no receiver number and no question about channels or telemetry while binding. The LED gives one flash every four seconds.
+- *Mode* `D16` works as on the X-Lite: two or three flashes.
+- In D8, the transmitter shows *RSSI*. *A1* and *A2* are 0: the receiver does not measure anything there yet.
+
+### Compared with an original receiver
 
 - **Failsafe** is always "no pulses". What is set as *Failsafe* on the transmitter has no effect.
 - **Telemetry** is the signal strength (*RSSI*) and the receiver's supply (*RxBt*). There are no sensors behind an S.Port. *RxBt* is the voltage at the MCU, about 3.3 V and not that of the battery, and only good to 10 %: the MCU compares it with a reference that is no better.
@@ -209,8 +237,8 @@ make spike5_rx_f801
 make sim-rx
 ```
 
-in [`ada-machine-spikes/`](..). The second needs simavr (`nix-shell` in `sim/avr/`). It builds both variants, and lets the D16
-one meet a transmitter of each of the four kinds.
+in [`ada-machine-spikes/`](..). The second needs simavr (`nix-shell` in `sim/avr/`). It builds all variants, and lets
+each meet every transmitter that it speaks with: D8, and D16 of the four kinds with 8 and 16 channels.
 
 ## Sources
 
