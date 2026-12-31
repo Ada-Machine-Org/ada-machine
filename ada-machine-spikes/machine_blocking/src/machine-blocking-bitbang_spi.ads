@@ -3,9 +3,9 @@
 --  for boards whose device is not wired to the SPI peripheral (spike 5).
 --  Mode 0, MSB first; chip select stays with the caller, as everywhere.
 --
---  The clock runs as fast as the pins can be set. On an 8-bit MCU that is
---  far below what devices accept; on a fast core with a slow device it may
---  not be, and this adapter has no setting for it yet.
+--  Without Half_Clock the clock runs as fast as the pins can be set. On an
+--  8-bit MCU that is far below what devices accept. For a slow device on a
+--  fast core, Half_Clock has to wait for half a clock period.
 with Machine.SPI;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with Machine.Blocking.Generic_SPI_Master;
@@ -13,6 +13,7 @@ generic
    with package SCK  is new Machine.GPIO.Generic_Digital_Out (<>);
    with package MOSI is new Machine.GPIO.Generic_Digital_Out (<>);
    with package MISO is new Machine.GPIO.Generic_Digital_In (<>);
+   with procedure Half_Clock is null;    --  called once per level of SCK
 package Machine.Blocking.Bitbang_SPI
   with SPARK_Mode
 is

@@ -9,8 +9,10 @@ is
    begin
       for I in 1 .. 8 loop
          MOSI.Set (if Data >= 16#80# then High else Low);
-         SCK.Set (High);                       --  both sides sample here
-         In_Level := MISO.Get;
+         Half_Clock;
+         SCK.Set (High);                       --  the device samples here
+         Half_Clock;
+         In_Level := MISO.Get;                 --  valid until SCK falls
          SCK.Set (Low);                        --  both sides shift here
          Data := Data * 2 + (if In_Level = High then 1 else 0);
       end loop;
