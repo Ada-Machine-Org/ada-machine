@@ -1,0 +1,29 @@
+name = "rx_f801_boot"
+version = "0.1.0-dev"
+description = "Ada Machine: UART boot loader for the RX-F801"
+long-description = "Ada Machine: boot loader for the RX-F801 receiver (ATmega328P), 2 KB, speaks STK500 version 1 like that of the Arduino Uno"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "spike", "atmega328p", "avr", "bootloader", "stk500"]
+
+executables = ["rx_f801_boot"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+#  The crystal of the RX-F801.
+[configuration.values]
+atmega328p_hal.F_CPU = 16000000
+
+[[depends-on]]
+machine          = "*"
+atmega328p_hal   = "*"
+avrada_rts       = "*"
+
+[[pins]]
+machine          = { path = "../machine" }
+atmega328p_hal   = { path = "../atmega328p_hal" }
+avrada_rts       = { path = "../avrada_rts" }

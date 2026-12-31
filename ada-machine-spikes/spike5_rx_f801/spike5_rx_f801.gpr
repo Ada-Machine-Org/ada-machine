@@ -59,7 +59,10 @@ project Spike5_Rx_F801 is
    end Builder;
 
    package Linker is
-      for Switches ("Ada") use AVR_Tool_Options.Linker_Switches;
+      --  30 KB less 128 bytes: the rest is for the boot loader, rx_f801_boot,
+      --  and its mark. The linker stops if the program is longer.
+      for Switches ("Ada") use AVR_Tool_Options.Linker_Switches
+        & "-Wl,--defsym=__TEXT_REGION_LENGTH__=0x7780";
    end Linker;
 
 end Spike5_Rx_F801;

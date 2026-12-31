@@ -295,9 +295,9 @@ class Build:
         return sorted(done)
 
     def assemble(self):
-        """The runtime's start-up code: the compiler has no assembler for files."""
+        """The start-up code of the runtime and of the program: the compiler has no assembler for files."""
         skip, objects = self.rts.get('Excluded_Source_Files', default=[]), []
-        dirs = [d for d in self.rts.source_dirs() if os.path.isdir(d)]
+        dirs = [d for p in (self.rts, self.main) for d in p.source_dirs() if os.path.isdir(d)]
         for d in dirs:
             for f in sorted(os.listdir(d)):
                 if f.endswith('.S') and f not in skip:
@@ -316,12 +316,20 @@ class Build:
     def avr_script(self):
         """avr-gcc's own linker script, in the dialect lld reads."""
         flash, ram, ram_size = AVR_MEMORY[self.core]
+        # What a project says about its part of the flash, as it would to avr-gcc: boot loaders and what they start.
+        start = '0'
+        for s in self.main.get('Switches', 'Ada', 'Linker', []):
+            m = re.fullmatch(r'-Wl,--defsym=__TEXT_REGION_(ORIGIN|LENGTH)__=(\w+)', s)
+            if m and m[1] == 'ORIGIN':
+                start = m[2]
+            elif m:
+                flash = m[2]
         arch = os.path.basename(os.path.dirname(self.gnu('gcc', *self.machine, '-print-libgcc-file-name')))
         root = os.path.dirname(os.path.dirname(self.gcc))
         with open(f'{root}/avr/lib/ldscripts/{arch}.x') as f:
             text = f.read()
         for old, new in (
-                ('ORIGIN = __TEXT_REGION_ORIGIN__, LENGTH = __TEXT_REGION_LENGTH__', f'ORIGIN = 0, LENGTH = {flash}'),
+                ('ORIGIN = __TEXT_REGION_ORIGIN__, LENGTH = __TEXT_REGION_LENGTH__', f'ORIGIN = {start}, LENGTH = {flash}'),
                 ('ORIGIN = __DATA_REGION_ORIGIN__, LENGTH = __DATA_REGION_LENGTH__', f'ORIGIN = {ram}, LENGTH = {ram_size}'),
                 ('_etext = . ;', '. = ALIGN(16); _etext = . ;')):      # .data's load address then needs no padding
             if old not in text:
@@ -342,7 +350,8 @@ class Build:
             # variable more than 63 bytes up the stack. "X mod 5" gave garbage. Costs about 4 % of flash.
             args += ['-mllvm', '-join-liveintervals=false']
             args += ['-T', self.avr_script()]
-            objects.insert(0, self.gnu_file(f'crt{self.core}.o'))
+            if '-nostartfiles' not in self.main.get('Switches', 'Ada', 'Linker', []):
+                objects.insert(0, self.gnu_file(f'crt{self.core}.o'))
             libs = [self.gnu_file(x) for x in ('libgcc.a', 'libc.a', 'libm.a', f'lib{self.core}.a')]
         else:
             given = self.main.get('Switches', 'Ada', 'Linker', [])

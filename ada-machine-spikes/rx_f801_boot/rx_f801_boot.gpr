@@ -1,0 +1,41 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with "../machine/machine.gpr";
+with "../atmega328p_hal/atmega328p_hal.gpr";
+with "../avrada_rts/avrada_rts.gpr";
+with "../avrada_rts/avr_tool_options.gpr";
+with "config/rx_f801_boot_config.gpr";
+
+--  Built with GNAT-LLVM (make cross); see spike2_avr.gpr for the runtime
+--  wiring, which is the same.
+project Rx_F801_Boot is
+   for Target use "avr";
+   for Runtime ("Ada") use "../avrada_rts";
+
+   --  portable/ is also compiled, and tested, by host_test. Of spike 5, only
+   --  the pin table is used.
+   for Source_Dirs use ("src", "portable", "config", "../spike5_rx_f801/src");
+   for Source_Files use
+     ("boot_main.adb", "uploads.ads", "boot_board.ads", "boot_board.adb", "rx_wiring.ads",
+      "boot.ads", "boot.adb", "boot-loader.ads", "boot-loader.adb",
+      "rx_f801_boot_config.ads");
+   for Object_Dir use "obj";
+   for Exec_Dir use "bin";
+   for Main use ("boot_main.adb");
+
+   package Builder is
+      for Executable ("boot_main.adb") use "rx_f801_boot";
+      for Global_Compilation_Switches ("Ada") use
+        ("-Os", "-gnatp", "-mmcu=" & AVR_Tool_Options.MCU);
+   end Builder;
+
+   --  The boot section that the board's high fuse, DA, sets: where the chip
+   --  starts, up to the end of the flash. The linker stops if the program
+   --  does not fit. Boot.Loader_Start has to be the same.
+   package Linker is
+      for Switches ("Ada") use AVR_Tool_Options.Linker_Switches
+        & ("-nostartfiles",                     --  see start.S
+           "-Wl,--defsym=__TEXT_REGION_ORIGIN__=0x7800",
+           "-Wl,--defsym=__TEXT_REGION_LENGTH__=2048");
+   end Linker;
+
+end Rx_F801_Boot;

@@ -37,6 +37,7 @@ with SHT3x_Checks;
 with MQ2_Checks;
 with Avr_Isp_Checks;
 with Radio_Test_Checks;
+with Boot_Checks;
 
 procedure Main
   with SPARK_Mode
@@ -358,6 +359,16 @@ begin
    begin
       Radio_Test_Checks.Run (Radio_Ok);
       if not Radio_Ok then
+         Failed := True;
+      end if;
+   end;
+
+   --  The RX-F801's boot loader.
+   declare
+      Boot_Ok : Boolean;
+   begin
+      Boot_Checks.Run (Boot_Ok);
+      if not Boot_Ok then
          Failed := True;
       end if;
    end;

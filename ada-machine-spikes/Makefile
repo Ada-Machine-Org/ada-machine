@@ -33,10 +33,10 @@
 # is not among them: GCC's code for its software SPI takes twice as long, and
 # the telemetry reply leaves 0.9 ms late (seen in simavr).
 #
-# spike2_avr, spike5_rx_f801 and rx_f801_radio_test (a test of the RX-F801's
-# radio chip, see its README) have no host stand-in (AVR inline assembler), so
-# `make all` leaves them out; avrada_rts is their runtime, compiled along with
-# them.
+# spike2_avr, spike5_rx_f801, rx_f801_boot (the RX-F801's boot loader) and
+# rx_f801_radio_test (a test of its radio chip, see its README) have no host
+# stand-in (AVR inline assembler), so `make all` leaves them out; avrada_rts is
+# their runtime, compiled along with them.
 #
 # ESP8266: `make cross-esp8266` builds both images of spike6_az_envy, the
 # normal and the test-mode one (spike6_az_envy_board/bin/ and bin/test/, as ELF
@@ -60,6 +60,14 @@
 # one variant whatever is set in alire.toml. `make spike5_rx_f801-hang_test` builds
 # an image that is not for use: it hangs on purpose, to show that the watchdog
 # works. It lands in bin/hang_test/ as hang_test_not_for_use.
+#
+# The RX-F801's boot loader, rx_f801_boot, and the images with it (hex files,
+# all in rx_f801_boot/bin/, made by tools/avr_image.py):
+#   make rx_f801-combined  spike 5 (Auto) and the loader, for a programmer
+#   make rx_f801-loader    the loader alone, for a programmer
+#   make rx_f801-update    spike 5 (Auto) alone, for the loader
+# The linker stops if the loader needs more than 2 KB, or spike 5 more than 30 KB
+# less 128 bytes.
 #
 # `make gnatprove` runs `alr gnatprove` (SPARK flow analysis + proof) the
 # same way, per crate. Generic-only crates (machine, machine_async,
@@ -91,6 +99,7 @@
 #   spike1_pico_board  RP2040, light_rp2040 -> ELF (with boot2)
 #   spike2_avr (SPI and I2C)  ATmega328P, avrada_rts -> ELF
 #   spike5_rx_f801 (Auto, D8, D16)  ATmega328P, avrada_rts -> ELF
+#   rx_f801_boot       ATmega328P, avrada_rts -> ELF, and the hex files above
 #   rx_f801_radio_test ATmega328P, avrada_rts -> ELF
 #   esp32c3_hal_check  esp32c3_pac/_hal compiled (NOT linked) for RISC-V.
 #                      spike3_esp is not part of `cross`: it links on ESP-IDF,
@@ -108,7 +117,8 @@
 # buses) in test mode; the ELFs land in bin/test/ (bin/{spi,i2c}/test/ for
 # spike2_avr) next to the normal ones, with separate obj/ dirs. spike4_g474
 # has no test mode (no UART in stm32g474_hal, no sensor). `make test` also
-# runs the self-tests of tools/decode_log.py, avr_isp.py and radio_report.py.
+# runs the self-tests of tools/decode_log.py, avr_isp.py, avr_image.py and
+# radio_report.py.
 #
 # ESP32-C3 (TODO.md #15 Step 1): spike3_esp_board is an ESP-IDF project whose Ada
 # part (an Alire crate on espidf_gnat_runtime, Jorvik on FreeRTOS) is linked into
@@ -209,6 +219,7 @@ HOST_CRATES := \
 AVR_CRATES := \
 	spike2_avr \
 	spike5_rx_f801 \
+	rx_f801_boot \
 	rx_f801_radio_test
 
 CRATES := $(HOST_CRATES) avrada_rts $(AVR_CRATES)
@@ -235,8 +246,9 @@ GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 WRITE_CONFIG = $(ALR) build --stop-after=generation
 
 .PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
-        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 cross-esp8266-spike7 test-decoder test-avr-isp test-radio-report list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
+        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 cross-esp8266-spike7 test-decoder test-avr-isp test-avr-image test-radio-report list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         spike5_rx_f801-auto spike5_rx_f801-d8 spike5_rx_f801-d16 \
+        rx_f801-combined rx_f801-loader rx_f801-update \
         spike5_rx_f801-hang_test gnatprove-spike5_rx_f801-d8 gnatprove-spike5_rx_f801-d16 \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
@@ -264,7 +276,7 @@ cross:
 	@set -e; \
 	failed=""; \
 	for c in $(BOARD_CRATES) $(AVR_CRATES) spike2_avr-i2c spike5_rx_f801-d8 spike5_rx_f801-d16 \
-	    spike5_rx_f801-hang_test; do \
+	    spike5_rx_f801-hang_test rx_f801-combined rx_f801-loader rx_f801-update; do \
 		echo "==> $$c"; \
 		if $(MAKE) --no-print-directory ALR="$(ALR)" $$c; then \
 			echo "==> $$c: OK"; \
@@ -278,7 +290,7 @@ cross:
 		echo "Failed:$$failed"; \
 		exit 1; \
 	fi; \
-	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates, $(AVR_CRATES), spike2_avr's I2C and spike5_rx_f801's D8 and D16 variants, its hang test)."
+	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates, $(AVR_CRATES), spike2_avr's I2C and spike5_rx_f801's D8 and D16 variants, its hang test, the RX-F801's images with the boot loader)."
 
 cross-gcc:
 	@set -e; for c in $(BOARD_CRATES) spike2_avr; do \
@@ -368,7 +380,7 @@ list:
 avrada_rts/ada_target_properties:
 	cd avrada_rts && $(ALR) build
 
-gnatprove gnatprove-avrada_rts gnatprove-spike2_avr gnatprove-spike2_avr-i2c gnatprove-spike5_rx_f801 gnatprove-spike5_rx_f801-d8 gnatprove-spike5_rx_f801-d16 gnatprove-rx_f801_radio_test: \
+gnatprove gnatprove-avrada_rts gnatprove-spike2_avr gnatprove-spike2_avr-i2c gnatprove-spike5_rx_f801 gnatprove-spike5_rx_f801-d8 gnatprove-spike5_rx_f801-d16 gnatprove-rx_f801_boot gnatprove-rx_f801_radio_test: \
   avrada_rts/ada_target_properties
 
 gnatprove:
@@ -453,7 +465,20 @@ spike5_rx_f801-d8 spike5_rx_f801-d16:
 spike5_rx_f801-hang_test:
 	$(GNAT_LLVM) spike5_rx_f801 -X RX_PROTOCOL=Auto -X RX_HANG_TEST=on
 
-test: host_test tasking_test test-decoder test-avr-isp test-radio-report
+rx_f801-combined: spike5_rx_f801-auto rx_f801_boot
+	$(PYTHON) tools/avr_image.py combined spike5_rx_f801/bin/spike5_rx_f801 \
+	    rx_f801_boot/bin/rx_f801_boot rx_f801_boot/bin/firmware_and_boot_loader.hex
+
+rx_f801-loader: rx_f801_boot
+	$(PYTHON) tools/avr_image.py loader rx_f801_boot/bin/rx_f801_boot \
+	    rx_f801_boot/bin/boot_loader.hex
+
+rx_f801-update: spike5_rx_f801-auto
+	mkdir -p rx_f801_boot/bin
+	$(PYTHON) tools/avr_image.py update spike5_rx_f801/bin/spike5_rx_f801 \
+	    rx_f801_boot/bin/firmware_update.hex
+
+test: host_test tasking_test test-decoder test-avr-isp test-avr-image test-radio-report
 	./host_test/bin/host_test
 	./tasking_test/bin/tasking_test
 
@@ -466,6 +491,10 @@ test-decoder: host_test
 # through a pseudo-terminal.
 test-avr-isp: host_test
 	python3 tools/test_avr_isp.py ./host_test/bin/isp_over_pipe
+
+# tools/avr_image.py on ELF files that the test makes.
+test-avr-image:
+	$(PYTHON) tools/test_avr_image.py
 
 # tools/radio_report.py on what rx_f801_radio_test stores for simulated chips.
 test-radio-report: host_test
