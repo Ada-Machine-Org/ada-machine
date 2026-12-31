@@ -15,7 +15,7 @@ is
    use type Link.Microseconds, Link.Variant;
    use type FrSky.Transmitter_Id, FrSky.RSSI_dBm;
    use type FrSky.Servo_Pulse;
-   use type D16.Details, D16.Checksum, D16.Displayed_RSSI, D16.Sequence;
+   use type D16.Details, D16.Checksum, FrSky.Displayed_RSSI, D16.Sequence;
    use type D16.Region, D16.Version;
 
    package Bus is new Machine.Blocking.Generic_SPI_Master (Link.Exchange);
@@ -123,8 +123,8 @@ is
       D16.Make_Reply ((16#20#, 16#E6#), L, -88, 50, 0, R);
       Check ("telemetry: ... and voltage in turn", R (5) = 50, R (5)'Image);
       Check ("telemetry: the signal strength stays in range",
-             D16.To_Display (FrSky.RSSI_dBm'First) = 1
-             and then D16.To_Display (FrSky.RSSI_dBm'Last) = 127);
+             FrSky.To_Display (FrSky.RSSI_dBm'First) = 1
+             and then FrSky.To_Display (FrSky.RSSI_dBm'Last) = 127);
 
       Good := True;
       for Region in D16.Region loop

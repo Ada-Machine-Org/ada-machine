@@ -176,12 +176,6 @@ is
    subtype Frame_Index is Positive range 1 .. 15;
    subtype Telemetry_Frame is Byte_Array (Frame_Index);
 
-   --  Signal strength as transmitters display it: 44 is -88 dBm.
-   type Displayed_RSSI is range 1 .. 127;
-   function To_Display (S : RSSI_dBm) return Displayed_RSSI is
-     (Displayed_RSSI
-        (Integer'Max (1, Integer'Min (127, Integer (S) * 9 / 8 + 143))));
-
    --  Everything the transmitter sends is acknowledged, and nothing is ever
    --  sent, so there is no state to keep and nothing to repeat.
    function Answer (To : Sequence) return Sequence is

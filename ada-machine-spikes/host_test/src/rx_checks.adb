@@ -119,7 +119,7 @@ is
       Check ("telemetry: length, id, signal strength, echo",
              Reply (1) = 17 and then Reply (2) = 16#D7#
              and then Reply (3) = 16#2D#
-             and then Reply (6) = Byte (256 - 88)
+             and then Reply (6) = 44
              and then Reply (8) in Link.Last_Echo - 1 .. Link.Last_Echo);
       Check ("every hop used its own calibration",
              Link.Uncalibrated_Hops = 0, Link.Uncalibrated_Hops'Image);

@@ -730,8 +730,8 @@ static void check_d8_link(void)
 	check(tx.bad_replies == 0 && tx.replies + 1 >= tx.telemetry_slots && tx.replies > 130,
 	      "telemetry: %u replies in %u slots, %u at a wrong time or on a wrong channel",
 	      tx.replies, tx.telemetry_slots, tx.bad_replies);
-	check(tx.reply[0] == 17 && tx.reply[1] == ID[0] && tx.reply[2] == ID[1] && (int8_t)tx.reply[5] == -88,
-	      "telemetry: id and signal strength (%d dBm)", (int8_t)tx.reply[5]);
+	check(tx.reply[0] == 17 && tx.reply[1] == ID[0] && tx.reply[2] == ID[1] && tx.reply[5] == 44,
+	      "telemetry: id and signal strength (%d)", tx.reply[5]);
 }
 
 static void check_d16_link(void)

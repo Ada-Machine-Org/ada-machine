@@ -83,7 +83,7 @@ is
       3      => Byte (Id.B),
       4      => Byte (A1),
       5      => Byte (A2),
-      6      => Byte'Mod (RSSI),               --  two's complement
+      6      => Byte (To_Display (RSSI)),
       7      => 0,                             --  bytes of hub data
       8      => Byte (Echo),
       others => 0);

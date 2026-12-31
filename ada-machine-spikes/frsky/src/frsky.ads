@@ -90,6 +90,13 @@ is
    --  ---- Telemetry ----
 
    type RSSI_dBm is range -128 .. 127 with Size => 8;
+
+   --  Signal strength as transmitters display it: 44 is -88 dBm.
+   type Displayed_RSSI is range 1 .. 127;
+   function To_Display (S : RSSI_dBm) return Displayed_RSSI is
+     (Displayed_RSSI
+        (Integer'Max (1, Integer'Min (127, Integer (S) * 9 / 8 + 143))));
+
    type Analogue_Value is range 0 .. 255 with Size => 8;
 
    --  The chip's code for the signal strength: only its driver can read it.

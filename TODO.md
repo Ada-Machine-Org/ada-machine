@@ -1262,10 +1262,9 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       5 V at the receiver, the time until failsafe sets in, distance, and whether the
       transmitter accepts our sequence numbers for hours. FCC and version 2 have no
       transmitter here.
-- [ ] D8 telemetry reports the signal strength as dBm in two's complement (-88 is 16#A8#).
-      Betaflight sends FrSky's own number there (44), so a transmitter probably shows a
-      wrong value. `FrSky.D16.To_Display` computes it. Not changed, as the simulators
-      expect the present value; decide with a D8 transmitter.
+- [x] D8 telemetry reported the signal strength as dBm in two's complement (-88 was 16#A8#).
+      Transmitters expect FrSky's own number (44), as with D16: Betaflight's receiver
+      sends it, and OpenTX and DIY-Multiprotocol show the byte as it comes.
 - [ ] The simulators take 7.2 ms for a D8 packet, which assumes a sync word of 4 bytes.
       `MDMCFG2 = 16#11#` means 2, and thus about 6.7 ms. It makes the simulated deadline
       tighter than the real one.
