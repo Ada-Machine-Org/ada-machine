@@ -1283,10 +1283,10 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       formals (`Ticks`, `Ticks_Per_Ms`, `Now`).
 - [ ] A signature for non-volatile storage; `ATmega328P.EEPROM` conforms to nothing.
 - [ ] Outputs of the original firmware: CPPM on channel 4 (PB2), S-Bus (PD1), RSSI; hub
-      telemetry (PD0, a serial input to pass on in the telemetry frame); A1/A2 telemetry
+      telemetry (PD0, the pad RX, a serial input to pass on in the telemetry frame); A1/A2 telemetry
       from the analogue inputs (D16 reports the MCU's supply as A1, D8 zeros). The ADC has
       a package for the supply only, `ATmega328P.Supply`.
-- [ ] S-Bus on PD1. `Receiver.Current_Reception` has what a frame needs: 16 channels, frame
+- [ ] S-Bus on PD1, the pad TX. `Receiver.Current_Reception` has what a frame needs: 16 channels, frame
       lost, failsafe. S-Bus has 0.625 us a step and 992 for 1500 us, so a pulse P in units of
       2/3 us becomes (P - 2250) * 16 / 15 + 992, clipped to 0 .. 2047. A frame has 25 bytes at 100 kbaud, 3 ms. The main
       loop is idle for 7 of 9 ms, but is away for up to 1.6 ms at a time, so send by
@@ -1300,19 +1300,16 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 - [ ] The brown-out detector is off (extended fuse `FF`), and 16 MHz at 3.3 V are outside
       the data sheet's range (3.8 V). `FD` would switch it on at 2.7 V. Decide who sets
       fuses, and how: `avr_isp.py` refuses on principle.
-- [ ] A UART boot loader at 0x7800 (`BOOTRST` is programmed already). It runs before the
-      firmware after every reset, in flight too, so:
-      - It leaves `MCUSR` as it is. The firmware reads and clears it. With all flags
-        cleared, the firmware takes the reset for one in flight, and never binds.
-      - After a reset by the watchdog (`WDRF`) or the brown-out detector (`BORF`) it starts
-        the firmware at once and does not wait for an upload. The watchdog is on then, with
-        16 ms, of which the firmware uses 0.3. The loader may lengthen it, not more: while
-        `WDRF` is set, it cannot be switched off.
-      - After `PORF` it may wait, but not long. With the brown-out detector off, a short
-        loss of supply in flight looks like switching on.
-      - The firmware does not mind whether the watchdog is on or off when it starts. It
-        must end below 0x7800; nothing checks that yet, and `avr_isp.py write` erases the
-        loader too.
+- [x] A UART boot loader at 0x7800: [`rx_f801_boot`](ada-machine-spikes/rx_f801_boot/README.md),
+      `make rx_f801-combined`, `make sim-boot`.
+- [ ] The boot loader on a board. What only that can tell: whether 2.1 % too many baud are
+      good enough for the adapter; the times of writing the flash; whether the adapter's TX
+      keeps a receiver alive whose supply is off, and 4.7 kOhm cure that.
+- [ ] Our `programmer` (ada-web-ide) ignores the answer to its last command, `Q`. The boot
+      loader refuses there a firmware that is not complete, and the tool still reports
+      success. Worth a change there.
+- [ ] `ATmega328P.USART0.UART` has no double speed (`U2X0`). At 16 MHz, 115200 baud are 3.5 % off
+      without it, and 2.1 % with it. The boot loader sets the registers itself for this.
 - [ ] Prove more than the absence of run-time errors, for example that no pulse is output
       after `Signal_Lost`, and that `Load` returns what `Save` stored.
 

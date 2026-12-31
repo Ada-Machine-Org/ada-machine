@@ -78,9 +78,16 @@ python3 tools/avr_isp.py --port PORT read --flash original.bin --eeprom original
 python3 tools/avr_isp.py --port PORT write IMAGE.hex --erase
 ```
 
-- **`identify`** shows signature, fuses and lock bits with their meaning, and what of them does not fit spike 5. It changes nothing in the chip's memory. It does restart the chip. If the fuses let the chip start in the boot section, as on our RX-F801, spike 5 works nevertheless: the processor runs through the empty section to address 0 in less than 0.2 ms. `write` keeps it empty: it erases, and refuses an image that reaches into it.
+An image with the [boot loader of the RX-F801](../rx_f801_boot/README.md):
+
+```bash
+python3 tools/avr_isp.py --port PORT write IMAGE.hex --erase --with-boot-loader
+```
+
+- **`identify`** shows signature, fuses and lock bits with their meaning, and what of them does not fit spike 5. It changes nothing in the chip's memory. It does restart the chip. If the fuses let the chip start in the boot section, as on our RX-F801, it says whether there is a loader. If there is none, spike 5 works nevertheless: the processor runs through the empty section to address 0 in less than 0.2 ms.
 - **`read`** needs one of the two files or both, and does not overwrite any. If the lock bits protect the chip, it says so and writes none. The contents can include settings and identifiers of the owner, on a receiver at least the binding to a transmitter: do not pass them on without a look.
 - **`write`** erases, writes, reads back and compares. Page 0 comes last, after all others have been compared. If something goes wrong, it erases the chip again: an empty page 0 alone does not stop an AVR, which runs through empty flash into whatever comes next. If that does not work either, it says so. Then do not use the device before a `write` has succeeded.
+  It also erases a boot loader, and warns before. Without `--with-boot-loader` it refuses an image that reaches into the boot section; with it, it wants a start at 0x7800 and fuses that let the chip start there.
 - **`check IMAGE.hex`** looks at an image only: checksums, size, and whether a jump is at address 0.
 
 Exit status: 0 done, 1 did not work, 2 wrong call or unfit image, and nothing was touched.

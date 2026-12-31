@@ -5,8 +5,8 @@
 --  The pin table was supplied by the project's owner in December 2026. It
 --  agrees with the flashing guides, which name channels 5 to 7 as MOSI, MISO
 --  and SCK of the programming connector. On a board, the radio's lines, the
---  LED, the outputs of channels 1, 2 and 5 to 7 and the bind jumper have
---  proved right.
+--  LED, the outputs of channels 1, 2 and 5 to 7, the bind jumper and the
+--  pads RX and TX have proved right.
 with ATmega328P; use ATmega328P;
 package Rx_Wiring
   with Pure, SPARK_Mode
@@ -21,7 +21,9 @@ is
 
    LED_Pin       : constant Pin_Id := PC3;     --  High = on
 
-   --  USART0. Not used by this firmware yet: both stay inputs, as after reset.
+   --  USART0, on the pads RX and TX, without an inverter. The boot loader takes
+   --  updates there. This firmware does not use them yet: both stay inputs, as
+   --  after reset.
    Telemetry_Pin : constant Pin_Id := PD0;     --  RXD, from the sensor hub
    SBUS_Pin      : constant Pin_Id := PD1;     --  TXD
 

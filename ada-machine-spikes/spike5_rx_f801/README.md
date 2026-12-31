@@ -19,13 +19,14 @@ The design is described in [SPIKES.md, Appendix E](../../SPIKES.md#appendix-e--s
 | PD5 | CC2500 SI | PB2 | channel 4 (PPM) |
 | PD6 | CC2500 SO | PB3 | channel 5, programming MOSI |
 | PC3 | LED, on when high | PB4 | channel 6, programming MISO |
-| PD0 | hub telemetry (not used yet) | PB5 | channel 7, programming SCK |
-| PD1 | S-Bus (not used yet) | PC0 | channel 8, bind jumper |
+| PD0 | pad RX: updates; hub telemetry (not used yet) | PB5 | channel 7, programming SCK |
+| PD1 | pad TX: updates; S-Bus (not used yet) | PC0 | channel 8, bind jumper |
 
 The crystal has 16 MHz (`F_CPU` in [`alire.toml`](alire.toml)).
 
 In the code: [`src/rx_wiring.ads`](src/rx_wiring.ads). The simulator has the same table in
-[`sim/avr/rx_harness.c`](../sim/avr/rx_harness.c). RESET is a solder pad beside the MCU.
+[`sim/avr/rx_harness.c`](../sim/avr/rx_harness.c). RESET is a solder pad beside the MCU. The pads RX and TX go straight to the
+MCU, without an inverter; measured on our board.
 
 ## Which transmitter
 
@@ -59,11 +60,11 @@ The Alire variable `Protocol` selects what is in the firmware:
 
 | `Protocol` | File | Flash | Static RAM |
 |---|---|---|---|
-| `Auto` (default) | `bin/spike5_rx_f801` | 13.3 KB | 437 bytes |
-| `D8` | `bin/d8/spike5_rx_f801` | 9.5 KB | 419 bytes |
-| `D16` | `bin/d16/spike5_rx_f801` | 11.5 KB | 432 bytes |
+| `Auto` (default) | `bin/spike5_rx_f801` | 13.3 KB | 435 bytes |
+| `D8` | `bin/d8/spike5_rx_f801` | 9.5 KB | 417 bytes |
+| `D16` | `bin/d16/spike5_rx_f801` | 11.5 KB | 430 bytes |
 
-There are 32 KB (30 with a boot loader) and 2 KB. Set it in [`alire.toml`](alire.toml), under
+There are 32 KB and 2 KB. The linker allows 30,592 bytes of flash, so that the [boot loader](#update-over-rx-and-tx) always fits. Set it in [`alire.toml`](alire.toml), under
 `[configuration.values]`:
 
 ```toml
@@ -78,7 +79,7 @@ make spike5_rx_f801-d16
 
 `-d8` and `-auto` work alike. All three store bindings in the same way, so `Auto` goes on with what one of the others
 has stored. But the fuses of our board let the programmer erase the EEPROM together with the program (`EESAVE` is not
-set): there, **bind again after every flashing**.
+set): there, **bind again after every flashing with the programmer**. An update through the boot loader keeps the binding.
 
 ### Variants of D16
 
@@ -112,9 +113,67 @@ Add 4 if it is bound for channels 9 to 16, and take away 8 if without telemetry.
 
 Flashing replaces the original firmware, and we know of no way to read that out first if its lock bits are set.
 
+The best image for this one time has the [boot loader](../rx_f801_boot/README.md) too. After that you need neither the programmer nor the
+RESET pad:
+
+```bash
+make rx_f801-combined
+```
+
+```bash
+python3 tools/avr_isp.py --port PORT write rx_f801_boot/bin/firmware_and_boot_loader.hex --erase --with-boot-loader
+```
+
+Then bind.
+
+## Update over RX and TX
+
+**Tried in a simulator only**, there with our `programmer`.
+
+**Wiring.** You need a serial adapter with **3.3 V levels**. One with 5 V levels is not acceptable on a board that runs at 3.3 V: it can
+destroy the MCU, and through the MCU's supply the radio chip.
+
+| Adapter | Receiver |
+|---|---|
+| GND | GND |
+| TX | pad RX, through a resistor of about 4.7 kOhm |
+| RX | pad TX |
+
+The receiver has its own supply, one that you can switch. The resistor is there because the adapter's TX is high when idle: without the resistor the
+receiver may live on that line alone, and switching its supply on is then no power-up for it. Check once: with the adapter connected and the
+supply off, the LED must be dark.
+
+**Steps.**
+
+1. `make rx_f801-update`. This makes `rx_f801_boot/bin/firmware_update.hex`. The loader takes no other HEX file: this one has a checksum in it.
+2. Take propellers off. Switch the receiver's supply off, and short channel 8 to GND, as for binding.
+3. Start the tool:
+
+   ```bash
+   programmer --board uno --port PORT rx_f801_boot/bin/firmware_update.hex
+   ```
+
+4. Switch the supply on **within 6 seconds**. The tool says when it writes; that takes about 4 seconds.
+5. The LED is on without flashing: the new firmware has started, and is ready to bind, because of the jumper. You need not bind.
+6. Switch off, remove the jumper, switch on. The old binding is still there.
+
+The other way round works too: switch on, then start `programmer` within 2 seconds.
+
+With avrdude, only the other way round: switch on, then start it within 2 seconds. It is not tried; the simulator only imitates its commands.
+
+```bash
+avrdude -c arduino -p m328p -P PORT -b 115200 -D -U flash:w:rx_f801_boot/bin/firmware_update.hex:i
+```
+
+**If the LED goes on flashing evenly, four times a second,** there is no complete firmware: the upload broke off, or its checksum was wrong.
+Do it again. It waits for as long as it takes, and you need no jumper for that. Believe the LED and not the tool:
+`programmer` does not look at the loader's last answer, and says "Written and compared" even then.
+
+The flashing also means: the receiver never starts half a firmware.
+
 ## Use
 
-- **Bind:** short channel 8 to GND, power up, start binding on the transmitter. The LED is on, and goes off when the binding is stored, after 1 to 10 seconds. Then it flashes what was found, see below. Remove the jumper, power up again.
+- **Bind:** short channel 8 to GND, power up, start binding on the transmitter. With the boot loader, the LED flashes evenly for 3 seconds first. Then it is on, and goes off when the binding is stored, after 1 to 10 seconds. Then it flashes what was found, see below. Remove the jumper, power up again.
 - **Fly:** the LED is on while the transmitter is heard.
 - **Failsafe:** no servo pulses before the first packet, and none once the transmitter has been silent for a second. What a servo or motor controller does without a signal is its own affair: try it out.
 - **Two flashes a second:** nothing is bound.
@@ -123,6 +182,7 @@ Flashing replaces the original firmware, and we know of no way to read that out 
 
 | LED | Meaning |
 |---|---|
+| four flashes a second, evenly | the boot loader waits for an update: for 3 seconds with the jumper, or because there is no complete firmware |
 | on, with the jumper | binding |
 | one flash every four seconds, with the jumper | bound, D8 |
 | two flashes every four seconds, with the jumper | bound, D16 (8 channels, or the transmitter is still binding) |
@@ -136,8 +196,8 @@ Flashing replaces the original firmware, and we know of no way to read that out 
 The flashes tell what the receiver hears, so they go from two to three when the transmitter has left its bind mode and
 is set to 16 channels. With the jumper on, no servo gets pulses, but telemetry works already.
 
-Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inputs, RSSI output, the original's
-boot loader on channel 2 ([TODO.md #16](../../TODO.md)).
+Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inputs, RSSI output
+([TODO.md #16](../../TODO.md)).
 
 ### With an X-Lite
 
@@ -147,7 +207,7 @@ On the X-Lite (OpenTX 2.3; the names are those of its small display):
 2. *Mode*: `D16`.
 3. *Ch. Range*: `CH1-8` or `CH1-16`.
 4. *RxNum*: any number. The receiver keeps it, and later ignores the transmitter if another number is set.
-5. Short channel 8 of the receiver to GND and switch its supply on. A reset is not enough. The LED is on.
+5. Short channel 8 of the receiver to GND and switch its supply on. A reset is not enough. The LED is on, with the boot loader after 3 seconds.
 6. Select *[Bnd]*, and in the menu that opens *Ch1-8 Telem ON*. *Ch9-16* makes the receiver put out channels 9 to 16, *Telem OFF* makes it silent. The receiver obeys both.
 7. Wait until the receiver's LED gives two or three flashes every four seconds. Then leave binding on the transmitter.
 8. Switch the receiver off, remove the jumper, switch it on. The LED is on once it hears the transmitter.
@@ -255,6 +315,7 @@ make sim-rx
 
 in [`ada-machine-spikes/`](..). The second needs simavr (`nix-shell` in `sim/avr/`). It builds all variants, and lets
 each meet every transmitter that it speaks with: D8, and D16 of the four kinds with 8 and 16 channels.
+`make sim-boot` does the same for the [boot loader](../rx_f801_boot/README.md).
 
 ## Sources
 
