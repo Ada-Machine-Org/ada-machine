@@ -22,22 +22,37 @@ project Spike5_Rx_F801 is
    Protocol : Protocol_Kind :=
      external ("RX_PROTOCOL", Spike5_Rx_F801_Config.Protocol);
 
-   --  portable/ is also compiled, and tested, by host_test.
-   Common_Sources := ("src", "portable", "config");
-   case Protocol is
-      when "D8" =>
-         for Source_Dirs use Common_Sources & ("src/d8");
-         for Object_Dir use "obj";
-         for Exec_Dir use "bin";
-      when "D16" =>
-         for Source_Dirs use Common_Sources & ("src/d16");
-         for Object_Dir use "obj/d16";
-         for Exec_Dir use "bin/d16";
+   --  -XRX_HANG_TEST=on builds an image that is not for use: it hangs on
+   --  purpose, to show the watchdog. See src/hang_test_on/hang_test.ads.
+   type Switch is ("off", "on");
+   Hang_Test : Switch := external ("RX_HANG_TEST", "off");
+   Name := "spike5_rx_f801";
+   Test_Dir := "";
+   case Hang_Test is
+      when "off" => null;
+      when "on"  =>
+         Name := "hang_test_not_for_use";
+         Test_Dir := "/hang_test";
    end case;
+
+   Protocol_Dir := "";
+   Protocol_Sources := "src/d8";
+   case Protocol is
+      when "D8" => null;
+      when "D16" =>
+         Protocol_Dir := "/d16";
+         Protocol_Sources := "src/d16";
+   end case;
+
+   --  portable/ is also compiled, and tested, by host_test.
+   for Source_Dirs use ("src", "portable", "config", Protocol_Sources,
+                        "src/hang_test_" & Hang_Test);
+   for Object_Dir use "obj" & Protocol_Dir & Test_Dir;
+   for Exec_Dir use "bin" & Protocol_Dir & Test_Dir;
    for Main use ("main.adb");
 
    package Builder is
-      for Executable ("main.adb") use "spike5_rx_f801";
+      for Executable ("main.adb") use Name;
       for Global_Compilation_Switches ("Ada") use
         ("-Os", "-gnatp", "-mmcu=" & AVR_Tool_Options.MCU);
    end Builder;

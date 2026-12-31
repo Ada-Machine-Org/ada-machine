@@ -17,7 +17,8 @@
 #                   crate's own bin/, i.e. what `make cross-test` builds; CI
 #                   points it at the downloaded artifact)
 #   RX_ELF          the receiver firmware (default: what `make cross` builds);
-#                   the D16 one, RX_D16_ELF, is in d16/ beside it
+#                   the D16 one, RX_D16_ELF, is in d16/ beside it, and the one
+#                   that hangs on purpose in hang_test/
 #   OUT_DIR         where captured USART0 bytes and decoded logs go (logs/)
 #   SIMAVR_PREFIX   install prefix of simavr (include/simavr, lib/libsimavr.a,
 #                   linked statically); if unset, pkg-config is used. Set by
@@ -32,6 +33,7 @@ CC      ?= cc
 ELF_DIR ?= ../../spike2_avr/bin
 RX_ELF  ?= ../../spike5_rx_f801/bin/spike5_rx_f801
 RX_D16_ELF ?= $(dir $(RX_ELF))d16/$(notdir $(RX_ELF))
+RX_HANG_ELF ?= $(dir $(RX_ELF))hang_test/hang_test_not_for_use
 OUT_DIR ?= logs
 DECODE  := ../../tools/decode_log.py
 PYTHON  ?= python3
@@ -121,6 +123,7 @@ run-diag: avr_harness
 
 run-rx: rx_harness
 	./rx_harness $(RX_ELF)
+	./rx_harness --hang-test $(RX_HANG_ELF)
 	for p in lbt1 lbt2 fcc1 fcc2; do \
 		echo "==> D16, $$p"; ./rx_harness -p $$p $(RX_D16_ELF) || exit 1; \
 	done

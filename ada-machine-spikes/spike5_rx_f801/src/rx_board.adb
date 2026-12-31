@@ -4,6 +4,7 @@ with ATmega328P.Supply;
 with Interfaces; use Interfaces;
 with Machine.GPIO;
 with Pulse_Train;
+with Vital_Signs;
 
 package body Rx_Board
   with SPARK_Mode
@@ -64,6 +65,7 @@ is
    procedure Timer1_Overflow is
    begin
       Timer1.On_Overflow;
+      Vital_Signs.Clock_Beat;
    end Timer1_Overflow;
 
    procedure Pulse_Edge is
@@ -71,12 +73,24 @@ is
    begin
       Pulses.Step (Wait);
       Timer1.Advance_Compare (Wait);
+      Vital_Signs.Pulse_Beat;
    end Pulse_Edge;
 
-   procedure Setup (Bind_Jumper : out Boolean) is
+   --  After a reset other than by switching on, channel 8 may read low
+   --  because of a servo, a passing fault, or a bind jumper after all. It
+   --  becomes an output with the first pulses, if it reads high by then.
+   Channel_8_Undecided : Boolean := False;
+
+   procedure Setup (Bind, Restarted : out Boolean) is
       use Machine.GPIO;
+      Why    : Watchdog.Reset_Causes;
       Jumper : Level;
    begin
+      --  First of all: if it was the watchdog, 16 ms are left.
+      Watchdog.Take_Reset_Causes (Why);
+      Watchdog.Enable (Time_Out);
+      Restarted := Why.Watchdog;
+
       CS_Pin.Configure_Output (High);
       SCK_Pin.Configure_Output (Low);
       MOSI_Pin.Configure_Output (Low);
@@ -87,8 +101,8 @@ is
       Servo_8.Configure_Input (Pull_Up => True);
       Delays.Delay_Ms (5);                  --  also the radio's power-up
       Jumper := Servo_8.Get;
-      Bind_Jumper := Jumper = Low;
-      if not Bind_Jumper then
+      Bind := Why.Power_On and then Jumper = Low;
+      if not Bind then
          Servo_1.Configure_Output (Low);
          Servo_2.Configure_Output (Low);
          Servo_3.Configure_Output (Low);
@@ -96,18 +110,42 @@ is
          Servo_5.Configure_Output (Low);
          Servo_6.Configure_Output (Low);
          Servo_7.Configure_Output (Low);
-         Servo_8.Configure_Output (Low);
+         if Jumper = High then
+            Servo_8.Configure_Output (Low);
+         else
+            Channel_8_Undecided := True;
+         end if;
       end if;
 
       if Rx_Protocol.Shows_Voltage then
          Supply.Start;
       end if;
       Timer1.Enable;
-      if not Bind_Jumper then
+      if not Bind then
          Timer1.Start_Compare (After => Timer1.Ticks_Per_Ms);
+         Vital_Signs.Expect_Pulse_Beats;
       end if;
       Critical_Section.Enable_Interrupts;
    end Setup;
+
+   procedure Keep_Alive is
+      Alive : Boolean;
+   begin
+      Vital_Signs.Examine (Alive);
+      if Alive then
+         Watchdog.Serve;
+      end if;
+   end Keep_Alive;
+
+   procedure Pause (Ms : Machine.Milliseconds) is
+      use type Machine.Milliseconds;
+      Step : constant := 10;
+   begin
+      for I in 1 .. Ms / Step loop
+         Delays.Delay_Ms (Step);
+         Keep_Alive;
+      end loop;
+   end Pause;
 
    procedure Check_Radio (Answers : out Boolean) is
       use type Radio.Device_Status;
@@ -118,12 +156,21 @@ is
    end Check_Radio;
 
    procedure Drive_Servos (Values : FrSky.Channels) is
-      W : Pulses.Widths;
+      W      : Pulses.Widths;
+      Level8 : Machine.GPIO.Level;
    begin
+      if Channel_8_Undecided then
+         Level8 := Servo_8.Get;                --  no pulses yet: the pull-up
+         if Level8 = Machine.GPIO.High then
+            Servo_8.Configure_Output (Machine.GPIO.Low);
+         end if;
+         Channel_8_Undecided := False;
+      end if;
       for C in W'Range loop
          W (C) := To_Ticks (Values (C));
       end loop;
       Pulses.Set (W);
+      Vital_Signs.Values_Set;
    end Drive_Servos;
 
    Settled : Boolean := False;            --  the first result is no good
@@ -156,6 +203,7 @@ is
    procedure Stop_Servos is
    begin
       Pulses.Stop;
+      Vital_Signs.Values_Stopped;
    end Stop_Servos;
 
 end Rx_Board;

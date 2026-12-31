@@ -9,6 +9,7 @@ with Machine.SPI.Generic_Chip_Select;
 with CC2500, FrSky.Receiver, FrSky_D8.Protocol;
 with Mock_D8_Link;
 with Pulse_Train;
+with Vital_Signs;
 
 package body Rx_Checks
   with SPARK_Mode => Off     --  prints; the receiver is proved in spike 5's Rx_Board
@@ -284,11 +285,63 @@ is
              Length = (0, 0, 0) and then High = (False, False, False));
    end Check_Pulses;
 
+   procedure Check_Vital_Signs is
+      Alive : Boolean;
+
+      --  So many beats of the clock, 25 rounds of the main loop for each.
+      function Served (Clock, Pulses : Natural; New_Values : Boolean := False)
+        return Natural
+      is
+         N : Natural := 0;
+      begin
+         for Beat in 1 .. Natural'Max (Clock, Pulses) loop
+            if Beat <= Clock then
+               Vital_Signs.Clock_Beat;
+            end if;
+            if Beat <= Pulses then
+               Vital_Signs.Pulse_Beat;
+            end if;
+            if New_Values then
+               Vital_Signs.Values_Set;
+            end if;
+            for Round in 1 .. 25 loop
+               Vital_Signs.Examine (Alive);
+               N := N + Boolean'Pos (Alive);
+            end loop;
+         end loop;
+         return N;
+      end Served;
+
+      N : Natural;
+   begin
+      N := Served (Clock => 0, Pulses => 100);
+      Check ("alive: not without the clock's interrupt", N = 0, N'Image);
+      N := Served (Clock => 100, Pulses => 0);
+      Check ("alive: while binding, there are no pulses", N = 100, N'Image);
+      Vital_Signs.Expect_Pulse_Beats;
+      N := Served (Clock => 100, Pulses => 0);
+      Check ("alive: in operation, not without the pulse interrupt", N = 0,
+             N'Image);
+      N := Served (Clock => 0, Pulses => 100);     --  one beat was left over
+      Check ("alive: ... nor without the clock's", N = 1, N'Image);
+      N := Served (Clock => 1_000, Pulses => 1_000);
+      Check ("alive: no transmitter for a long time", N = 1_000, N'Image);
+      N := Served (Clock => 1_000, Pulses => 1_000, New_Values => True);
+      Check ("alive: new values again and again", N = 1_000, N'Image);
+      N := Served (Clock => 1_000, Pulses => 1_000);
+      Check ("alive: not while old values are being output",
+             N < Vital_Signs.Oldest and then N * 328 > 10_000, N'Image);
+      Vital_Signs.Values_Stopped;
+      N := Served (Clock => 1_000, Pulses => 1_000);
+      Check ("alive: ... but when they have been stopped", N = 1_000, N'Image);
+   end Check_Vital_Signs;
+
    procedure Run (All_Ok : out Boolean) is
    begin
       Check_Radio_Link;
       Check_Bitbang;
       Check_Pulses;
+      Check_Vital_Signs;
       All_Ok := Ok_So_Far;
    end Run;
 end Rx_Checks;

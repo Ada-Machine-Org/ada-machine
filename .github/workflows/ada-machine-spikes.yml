@@ -135,6 +135,7 @@ jobs:
           path: |
             ada-machine-spikes/spike5_rx_f801/bin/spike5_rx_f801
             ada-machine-spikes/spike5_rx_f801/bin/d16/spike5_rx_f801
+            ada-machine-spikes/spike5_rx_f801/bin/hang_test/hang_test_not_for_use
           if-no-files-found: error
 
       - name: Upload spike4_g474 (STM32G474) ELF
@@ -274,7 +275,8 @@ jobs:
           name: spike2_avr-atmega328p-testmode-elf
           path: elfs
 
-      # As above: rx/spike5_rx_f801 (D8) and rx/d16/spike5_rx_f801.
+      # As above: rx/spike5_rx_f801 (D8), rx/d16/spike5_rx_f801, and
+      # rx/hang_test/hang_test_not_for_use.
       - name: Download the spike5_rx_f801 ELFs
         uses: actions/download-artifact@v8
         with:

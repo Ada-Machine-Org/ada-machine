@@ -1280,8 +1280,26 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       from the analogue inputs (D16 reports the MCU's supply as A1, D8 zeros). The ADC has
       a package for the supply only, `ATmega328P.Supply`.
 - [ ] D16: S.Port data in both directions; storing the transmitter's failsafe values.
-- [ ] A watchdog. If the main loop hung, the pulse interrupt would go on repeating the
-      last values for ever, which is the opposite of a failsafe.
+- [x] A watchdog, served by the main loop only while `Vital_Signs` finds that it does its
+      work ([what it catches](ada-machine-spikes/spike5_rx_f801/README.md#watchdog)).
+- [ ] See it on the board: `make spike5_rx_f801-hang_test`. The real time-out is unknown; the
+      data sheet has typical values only.
+- [ ] The brown-out detector is off (extended fuse `FF`), and 16 MHz at 3.3 V are outside
+      the data sheet's range (3.8 V). `FD` would switch it on at 2.7 V. Decide who sets
+      fuses, and how: `avr_isp.py` refuses on principle.
+- [ ] A UART boot loader at 0x7800 (`BOOTRST` is programmed already). It runs before the
+      firmware after every reset, in flight too, so:
+      - It leaves `MCUSR` as it is. The firmware reads and clears it. With all flags
+        cleared, the firmware takes the reset for one in flight, and never binds.
+      - After a reset by the watchdog (`WDRF`) or the brown-out detector (`BORF`) it starts
+        the firmware at once and does not wait for an upload. The watchdog is on then, with
+        16 ms, of which the firmware uses 0.3. The loader may lengthen it, not more: while
+        `WDRF` is set, it cannot be switched off.
+      - After `PORF` it may wait, but not long. With the brown-out detector off, a short
+        loss of supply in flight looks like switching on.
+      - The firmware does not mind whether the watchdog is on or off when it starts. It
+        must end below 0x7800; nothing checks that yet, and `avr_isp.py write` erases the
+        loader too.
 - [ ] Prove more than the absence of run-time errors, for example that no pulse is output
       after `Signal_Lost`, and that `Load` returns what `Save` stored.
 

@@ -3,11 +3,11 @@
  * against a simulated CC2500 and a simulated FrSky transmitter, and check
  * what the outside world sees: servo pulses, LED, EEPROM, telemetry.
  *
- *   rx_harness [-v] [-p PROTOCOL] <elf>
+ *   rx_harness [-v] [-p PROTOCOL] [--hang-test] <elf>
  *
  * PROTOCOL is what the transmitter speaks: d8 (the default), or D16 as lbt1,
  * lbt2, fcc1 or fcc2 (region and version). The firmware has to be built for
- * D8 or D16 to match.
+ * D8 or D16 to match. --hang-test is for the image that hangs on purpose.
  *
  * The firmware is the one that goes on the board; it has no test mode. The
  * phases, each a power-up of its own:
@@ -17,6 +17,8 @@
  *   unbound   erased EEPROM, no jumper
  *   no radio  another chip, or none, answers on the bus: with a binding,
  *             without one, and while binding
+ *   watchdog  an endless loop put where the main program is, an interrupt
+ *             switched off, resets of every kind with channel 8 at GND
  *
  * Wiring: spike5_rx_f801/src/rx_wiring.ads. A change there must be made in
  * the pin table below too.
@@ -42,6 +44,7 @@
 #include "sim_avr.h"
 #include "sim_elf.h"
 #include "sim_irq.h"
+#include "sim_interrupts.h"
 #include "sim_cycle_timers.h"
 #include "avr_ioport.h"
 #include "avr_eeprom.h"
@@ -60,6 +63,11 @@ static const pin_t SERVO[8] = {{'D', 7}, {'B', 0}, {'B', 1}, {'B', 2},
 			       {'B', 3}, {'B', 4}, {'B', 5}, {'C', 0}};
 
 static avr_t *avr;
+static struct {
+	unsigned resets;                        /* since power-up */
+	avr_cycle_count_t at, served, longest;  /* last one; WDR instructions */
+	avr_cycle_count_t first;                /* from the reset to the first */
+} wd;
 static int verbose, failures;
 static enum { D8, LBT1, LBT2, FCC1, FCC2 } kind = D8;
 static const char *const KIND[] = {"d8", "lbt1", "lbt2", "fcc1", "fcc2"};
@@ -116,7 +124,7 @@ static avr_cycle_count_t listens_from(void) { return is_lbt() ? US(4000) : US(52
 static avr_cycle_count_t listens_to(void) { return is_lbt() ? US(8110) : US(8510); }
 
 static struct {
-	int mode, slot;
+	int mode, slot, pending;                /* pending: packet not sent yet */
 	avr_cycle_count_t start;                /* of the slot */
 	uint16_t raw[8];                        /* channel values, 2/3 us */
 	unsigned sent, lost, replies, bad_replies, telemetry_slots;
@@ -402,6 +410,7 @@ static avr_cycle_count_t packet_end(avr_t *a, avr_cycle_count_t when, void *para
 	uint8_t p[40] = {17};
 	int size = 20, offset = (int8_t)cc.reg[FSCTRL0];
 	(void)a; (void)when; (void)param;
+	tx.pending = 0;
 	if (tx.mode == TX_OFF) return 0;
 	settle();
 	if (kind != D8) {
@@ -450,9 +459,10 @@ static avr_cycle_count_t slot_start(avr_t *a, avr_cycle_count_t when, void *para
 	if (tx.mode == TX_OFF) return 0;
 	tx.start = when;
 	tx.slot = (tx.slot + 1) % (tx.mode == TX_BIND ? 10 : 188);
-	if (kind != D8 || tx.mode == TX_BIND || tx.slot % 4 != 3)
+	if (kind != D8 || tx.mode == TX_BIND || tx.slot % 4 != 3) {
+		tx.pending = 1;
 		avr_cycle_timer_register(a, packet_air() - (a->cycle - when), packet_end, NULL);
-	else
+	} else
 		tx.telemetry_slots++;
 	return when + SLOT;
 }
@@ -570,6 +580,14 @@ static elf_firmware_t fw;
 
 static void no_sleep(avr_t *a, avr_cycle_count_t t) { (void)a; (void)t; }
 
+static void short_channel_8(int on)
+{
+	avr_ioport_external_t e = {.name = JUMPER.port, .mask = on ? 1U << JUMPER.bit : 0, .value = 0};
+	avr_ioctl(avr, AVR_IOCTL_IOPORT_SET_EXTERNAL(JUMPER.port), &e);
+	/* simavr looks at this only when the firmware writes to the port. */
+	if (avr->cycle && !is_output(JUMPER)) avr_raise_irq(pin_irq(JUMPER), !on);
+}
+
 static void power_up(const char *name, uint8_t *eeprom, int jumper, uint8_t part)
 {
 	printf("-- %s\n", name);
@@ -584,16 +602,14 @@ static void power_up(const char *name, uint8_t *eeprom, int jumper, uint8_t part
 	avr_eeprom_desc_t d = {.ee = eeprom, .offset = 0, .size = 1024};
 	avr_ioctl(avr, AVR_IOCTL_EEPROM_SET, &d);
 
+	memset(&wd, 0, sizeof wd);
 	memset(&cc, 0, sizeof cc);
 	cc.part = part;
 	memset(&tx, 0, sizeof tx);
 	memset(servo, 0, sizeof servo);
 	memset(&led, 0, sizeof led);
 	reset_pulses();
-	if (jumper) {
-		avr_ioport_external_t e = {.name = JUMPER.port, .mask = 1U << JUMPER.bit, .value = 0};
-		avr_ioctl(avr, AVR_IOCTL_IOPORT_SET_EXTERNAL(JUMPER.port), &e);
-	}
+	if (jumper) short_channel_8(1);
 	avr_irq_register_notify(pin_irq(CSN), on_cs, NULL);
 	avr_irq_register_notify(pin_irq(SCK), on_sck, NULL);
 	avr_irq_register_notify(pin_irq(LED), on_led, NULL);
@@ -601,11 +617,68 @@ static void power_up(const char *name, uint8_t *eeprom, int jumper, uint8_t part
 		avr_irq_register_notify(pin_irq(SERVO[i]), on_servo, (void *)(intptr_t)i);
 }
 
+/* The processor was reset: its pins are inputs now, without simavr telling
+ * so. simavr has dropped all timers, those of the transmitter among them. */
+static void after_reset(void)
+{
+	wd.resets++;
+	wd.at = wd.served = avr->cycle;
+	wd.first = 0;
+	for (int i = 0; i < 8; i++) {
+		if (servo[i].high) servo[i].fell = avr->cycle;
+		servo[i].high = 0;
+		pin_irq(SERVO[i])->value = 0;
+	}
+	if (led.on) { led.on = 0; led.changes++; led.last = avr->cycle; }
+	pin_irq(LED)->value = 0;
+	if (tx.mode == TX_OFF) return;
+	if (tx.pending)
+		avr_cycle_timer_register(avr, tx.start + packet_air() - avr->cycle, packet_end, NULL);
+	avr_cycle_timer_register(avr, tx.start + SLOT - avr->cycle, slot_start, NULL);
+}
+
+/* simavr writes a byte of the EEPROM at once. The chip takes 3.4 ms (typical). */
+static void eeprom_busy(int begins)
+{
+	static avr_cycle_count_t until;
+	if (begins) until = avr->cycle + US(3400);
+	if (!until) return;
+	if (avr->cycle < until) avr->data[0x3F] |= 1 << 1;                /* EEPE */
+	else { avr->data[0x3F] &= (uint8_t)~(1 << 1); until = 0; }
+}
+
+/* simavr 1.7 can lose an interrupt when two become pending while interrupts
+ * are off: avr_service_interrupts() overwrites the second with the first (an
+ * index and the read that changes it, in one expression; the C compiler decides
+ * which comes first). The chip keeps the flag, and serves it. So raise it anew. */
+static void restore_lost_interrupts(void)
+{
+	if (!avr->sreg[S_I] || avr->interrupt_state) return;
+	for (int bit = 0; bit < 2; bit++)                    /* TIFR1: TOV1, OCF1A */
+		if (avr->data[0x36] & avr->data[0x6F] & 1 << bit)
+			for (int i = 0; i < avr->interrupts.vector_count; i++) {
+				avr_int_vector_t *v = avr->interrupts.vector[i];
+				if (v->vector != (bit ? 11 : 13)) continue;
+				v->pending = 0;
+				avr_raise_interrupt(avr, v);
+			}
+}
+
 static void run(avr_cycle_count_t cycles)
 {
 	avr_cycle_count_t end = avr->cycle + cycles;
 	while (avr->cycle < end) {
+		uint32_t was = avr->pc;
+		if (avr->flash[was] == 0xA8 && avr->flash[was + 1] == 0x95) {       /* WDR */
+			if (avr->cycle - wd.served > wd.longest) wd.longest = avr->cycle - wd.served;
+			if (!wd.first) wd.first = avr->cycle - wd.at;
+			wd.served = avr->cycle;
+		}
+		int writes = avr->flash[was] == 0xF9 && avr->flash[was + 1] == 0x9A; /* sbi EECR, EEPE */
 		int s = avr_run(avr);
+		if (avr->pc == 0 && was != 0) after_reset();
+		eeprom_busy(writes);
+		restore_lost_interrupts();
 		if (is_output(MISO) || is_output(GDO0) || is_output(HUB)) driven_inputs++;
 		if (s == cpu_Done || s == cpu_Crashed) {
 			check(0, "the CPU stopped at %.1f ms, pc 0x%x", ms(avr->cycle), (unsigned)avr->pc);
@@ -623,6 +696,8 @@ static void blinks(const char *why, unsigned per_second)
 	check(flashes + 1 >= 2 * per_second && flashes <= 2 * per_second + 1 && pulses() == 0,
 	      "%s: %u flashes in 2 s, no pulses", why, flashes);
 }
+
+static const uint16_t first[8] = {1500, 3000, 2250, 1650, 1200, 3300, 2249, 2047};
 
 static void set_values(const uint16_t *v)         /* D16's range is smaller */
 {
@@ -674,15 +749,113 @@ static void check_d16_link(void)
 	      "telemetry: %u out of sequence, %u requests to repeat", tx.out_of_order, tx.asked_again);
 }
 
+/* An endless loop where the main program is now; interrupts go on. */
+static uint8_t was_there[2];
+static uint32_t hang(int in_radio_driver)
+{
+	while (!avr->sreg[S_I] || (in_radio_driver && !cc.selected)) run(1);
+	uint32_t at = avr->pc;
+	was_there[0] = avr->flash[at];
+	was_there[1] = avr->flash[at + 1];
+	avr->flash[at] = 0xFF;                                  /* rjmp .-2 */
+	avr->flash[at + 1] = 0xCF;
+	return at;
+}
+static void heal(uint32_t at) { memcpy(avr->flash + at, was_there, 2); }
+
+static unsigned served(avr_cycle_count_t t)     /* a reset after t, how late? */
+{
+	return (unsigned)(ms(wd.at - t) + 0.5);
+}
+
+/* Fly, then break something. The transmitter goes on all the time. */
+static void check_restart(const char *what, uint8_t *bound, int in_driver, int timer_mask)
+{
+	uint32_t at = 0;
+	uint8_t after[1024];
+
+	power_up(what, bound, 0, 0x80);
+	set_values(first);
+	transmit(TX_SEND);
+	for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
+	run(MS(1500));
+	unsigned before = led.changes;
+	check(led.on && wd.resets == 0 && before == 1, "in operation, LED steadily on");
+	avr_cycle_count_t t = avr->cycle;
+	/* From now on until long after the restart, something pulls channel 8 low. */
+	short_channel_8(1);
+	if (timer_mask) avr->data[0x6F] &= (uint8_t)~timer_mask;          /* TIMSK1 */
+	else at = hang(in_driver);
+	while (!wd.resets && avr->cycle < t + MS(1000)) run(MS(1));
+	if (at) heal(at);
+	check(wd.resets == 1 && served(t) >= 150 && served(t) <= 300,
+	      "the watchdog resets the processor after %u ms", served(t));
+	reset_pulses();
+	run(MS(50));
+	check(pulses() == 0 && !led.on, "... no pulses and no binding, although channel 8 is at GND");
+	short_channel_8(0);
+	for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
+	t = avr->cycle;
+	check(led.on, "... the transmitter is found %.0f ms after the reset", ms(t - wd.at));
+	run(MS(100));
+	reset_pulses();
+	led.changes = 0;
+	run(MS(4200));
+	check_pulses("... afterwards");
+	check(led.changes >= 7 && led.changes <= 9, "... and the LED tells of it: %u gaps in 4.2 s", led.changes / 2);
+	check(wd.resets == 1 && wd.first < MS(2),
+	      "... no other reset: %.2f of the 16 ms were used", ms(wd.first));
+	avr_eeprom_desc_t d = {.ee = after, .offset = 0, .size = sizeof after};
+	avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &d);
+	check(!memcmp(after, bound, sizeof after), "... and the EEPROM as before");
+}
+
+/* A reset of the processor in flight, by something else, with channel 8 at
+ * GND. The flags are what is left in MCUSR for the firmware to see: none, if
+ * a boot loader has cleared them. */
+static void check_reset(const char *what, uint8_t *bound, uint8_t flags, int binds)
+{
+	power_up(what, bound, 0, 0x80);
+	set_values(first);
+	transmit(TX_SEND);
+	run(MS(2000));
+	short_channel_8(1);
+	avr_reset(avr);
+	after_reset();
+	avr->data[0x54] = flags;
+	run(MS(2000));
+	int channel_8 = is_output(JUMPER);
+	check(led.on && (servo[0].high || servo[0].fell > wd.at) != binds && !channel_8,
+	      "%s", binds ? "binding" : "no binding; works, but does not drive channel 8 against GND");
+}
+
+static int hang_test(uint8_t *bound)
+{
+	power_up("the image that hangs on purpose", bound, 0, 0x80);
+	set_values(first);
+	transmit(TX_SEND);
+	for (int round = 1; round <= 2; round++) {
+		for (int i = 0; i < 300 && !led.on; i++) run(MS(10));
+		avr_cycle_count_t t = avr->cycle, last = 0;
+		while (wd.resets < (unsigned)round && avr->cycle < t + MS(15000)) run(MS(1));
+		for (int i = 0; i < 8; i++) if (servo[i].fell > last) last = servo[i].fell;
+		check(wd.resets == (unsigned)round && wd.at - t > MS(10100) && wd.at - t < MS(10350),
+		      "round %d: restarted %.2f s after the first packet", round, ms(wd.at - t) / 1000);
+		check(wd.at - last < MS(20), "... with pulses until then");
+	}
+	return failures != 0;
+}
+
 int main(int argc, char **argv)
 {
 	const char *elf = NULL;
+	int hangs = 0;
 	uint8_t erased[1024], bound[1024];
-	static const uint16_t first[8] = {1500, 3000, 2250, 1650, 1200, 3300, 2249, 2047};
 	static const uint16_t second[8] = {3300, 1200, 1800, 2700, 2251, 2250, 2100, 2400};
 
 	for (int i = 1; i < argc; i++)
 		if (!strcmp(argv[i], "-v")) verbose = 1;
+		else if (!strcmp(argv[i], "--hang-test")) hangs = 1;
 		else if (!strcmp(argv[i], "-p") && i + 1 < argc) {
 			int k = 0;
 			i++;
@@ -692,7 +865,7 @@ int main(int argc, char **argv)
 		}
 		else elf = argv[i];
 	if (!elf || elf_read_firmware(elf, &fw)) {
-		fprintf(stderr, "usage: rx_harness [-v] [-p d8|lbt1|lbt2|fcc1|fcc2] <elf>\n");
+		fprintf(stderr, "usage: rx_harness [-v] [-p d8|lbt1|lbt2|fcc1|fcc2] [--hang-test] <elf>\n");
 		return 64;
 	}
 	strcpy(fw.mmcu, "atmega328p");
@@ -710,6 +883,9 @@ int main(int argc, char **argv)
 	avr_eeprom_desc_t d = {.ee = bound, .offset = 0, .size = sizeof bound};
 	avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &d);
 	check_binding(bound);
+
+	avr_cycle_count_t unserved = wd.longest;
+	if (hangs) return hang_test(bound);
 
 	power_up("fly", bound, 0, 0x80);
 	run(MS(500));
@@ -748,6 +924,28 @@ int main(int argc, char **argv)
 	reset_pulses();
 	run(MS(1000));
 	check_pulses("transmitter back");
+
+	if (wd.longest > unserved) unserved = wd.longest;
+	check(wd.resets == 0 && unserved < MS(125),
+	      "watchdog: served every %.0f ms at the latest, binding included (time-out 250, nominal)",
+	      ms(unserved));
+
+	check_restart("watchdog: the radio driver hangs", bound, 1, 0);
+	check_restart("watchdog: the main loop hangs", bound, 0, 0);
+	check_restart("watchdog: the pulse interrupt stops", bound, 0, 1 << 1);
+	check_restart("watchdog: the clock's interrupt stops", bound, 0, 1 << 0);
+	check_reset("reset by the RESET pin, channel 8 at GND", bound, 2, 0);
+	check_reset("brown-out reset, channel 8 at GND", bound, 4, 0);
+	check_reset("reset with all flags cleared, channel 8 at GND", bound, 0, 0);
+	check_reset("power-up, channel 8 at GND", bound, 1, 1);
+
+	power_up("watchdog: hangs while binding", erased, 1, 0x80);
+	run(MS(300));
+	uint32_t at = hang(1);
+	while (!wd.resets && avr->cycle < MS(1000)) run(MS(1));
+	heal(at);
+	blinks("... restarted, without binding", 2);
+	check(!is_output(JUMPER), "... and channel 8 not driven against the jumper");
 
 	power_up("unbound", erased, 0, 0x80);
 	blinks("no binding stored", 2);

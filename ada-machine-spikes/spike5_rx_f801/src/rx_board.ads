@@ -2,6 +2,7 @@
 --  Rx_Board -- the RX-F801 as this firmware sees it: the receiver on its
 --  radio chip, eight servo outputs, an LED and the bind jumper.
 with ATmega328P.Generic_Pin, ATmega328P.Timer1, ATmega328P.Delays;
+with ATmega328P.Watchdog;
 with Machine.Blocking.Bitbang_SPI, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with Machine.SPI.Generic_Chip_Select;
@@ -43,27 +44,42 @@ is
       Ticks_Per_Ms => ATmega328P.Timer1.Ticks_Per_Ms,
       Now          => ATmega328P.Timer1.Now);
 
-   package Store is new Binding_Store (Rx_Protocol);
-
    package LED is new ATmega328P.Generic_Pin (LED_Pin);
 
-   --  Pins, clock and interrupts; no pulses yet. Bind_Jumper tells whether
-   --  channel 8 is shorted to GND. If so it stays an input: driving it high
-   --  would be a short circuit.
-   procedure Setup (Bind_Jumper : out Boolean);
+   --  Watchdog, pins, clock and interrupts; no pulses yet. Call it first.
+   --
+   --  Bind tells whether the board was switched on with channel 8 shorted to
+   --  GND. Channel 8 then stays an input: driving it high would be a short
+   --  circuit. After any other reset Bind is False, whatever channel 8 reads:
+   --  that may be in flight, and binding would be the end of it.
+   --  Restarted: by the watchdog.
+   procedure Setup (Bind, Restarted : out Boolean);
+
+   --  To be called in every round of the main loop: serves the watchdog, if
+   --  Vital_Signs has no objection. Time_Out is nominal. The longest time
+   --  without a call is that of Receiver.Start, about 60 ms; a beat of the
+   --  clock can add 33 ms.
+   Time_Out : constant ATmega328P.Watchdog.Time_Out :=
+     ATmega328P.Watchdog.T_250_Ms;
+   procedure Keep_Alive;
+
+   --  Wait, and keep alive.
+   procedure Pause (Ms : Machine.Milliseconds);
 
    --  Reset the radio chip and see whether it is there. Start and
    --  Start_Binding of the Receiver do this too.
    procedure Check_Radio (Answers : out Boolean);
 
-   --  Output these values, one pulse per channel every 20 ms, until told
-   --  otherwise; and: no pulses.
    --  Take the last measurement of the supply voltage, if there is one, for
    --  the telemetry, and start the next. Does not wait.
    procedure Measure_Supply;
 
+   --  Output these values, one pulse per channel every 20 ms, until told
+   --  otherwise; and: no pulses.
    procedure Drive_Servos (Values : FrSky.Channels);
    procedure Stop_Servos;
+
+   package Store is new Binding_Store (Rx_Protocol, While_Saving => Keep_Alive);
 
 private
    procedure Timer1_Overflow

@@ -1,7 +1,7 @@
 # Spike 5: receiver firmware for the RX-F801
 
 The RX-F801 is a small 8-channel radio-control receiver: an ATmega328P and a
-2.4 GHz radio chip. This firmware makes it receive one of FrSky's protocols, D8 or D16,
+2.4 GHz radio chip. The print on its circuit board is RX-F702. This firmware makes it receive one of FrSky's protocols, D8 or D16,
 output eight servo signals and send its signal strength back.
 The design is described in [SPIKES.md, Appendix E](../../SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801).
 
@@ -93,13 +93,15 @@ Flashing replaces the original firmware, and we know of no way to read that out 
 - **Fly:** the LED is on while the transmitter is heard.
 - **Failsafe:** no servo pulses before the first packet, and none once the transmitter has been silent for a second. What a servo or motor controller does without a signal is its own affair: try it out.
 - **Two flashes a second:** nothing is bound.
-- **Ten flashes a second, a flicker:** the radio chip does not answer. It is dead, or a line to it is broken. Binding cannot help.
+- **Ten flashes a second, a flicker:** the radio chip does not answer. It is dead, or a line to it is broken. Binding cannot help. The receiver tries the chip again every second.
+- **On, with a short gap every second:** the transmitter is heard, but the receiver has restarted itself since it was switched on. Find out why before you fly again: see [Watchdog](#watchdog).
 
 | LED | Meaning |
 |---|---|
 | on, with the jumper | binding |
 | off, with the jumper | bound: remove the jumper and power up again |
 | on | the transmitter is heard |
+| on, with a short gap every second | the same, but the watchdog has restarted the receiver since power-up |
 | off | the transmitter is not heard |
 | two flashes a second | nothing is bound (or for the other protocol) |
 | ten flashes a second | the radio chip does not answer |
@@ -155,6 +157,47 @@ free. The receiver answers for about 2 ms on the channel on which it has just re
 packet, and only then: after a lost packet it stays silent. It does not listen before it
 answers, and neither do the open receivers that we know of (Betaflight, ArduPilot). Whether
 that satisfies the rules at your place is not something this project can tell you.
+
+### Watchdog
+
+If the main program stopped, the pulse interrupt would go on repeating the last values for ever. So a timer with an
+oscillator of its own restarts the processor when the main program does not show for 250 ms (nominal) that it works:
+
+| Fault | What happens |
+|---|---|
+| The main program hangs: in the radio driver, in a write to the EEPROM, anywhere | restart |
+| The pulse interrupt stops, or never ends | restart |
+| The clock's interrupt stops, so that the receiver cannot measure time | restart |
+| The program runs, but neither passes on new values nor stops the old ones | restart, after 1.3 s |
+| The program runs, but hears no packets, as the radio chip has lost its settings | no restart: failsafe after 1 s, and the radio is set up again every 10 s |
+| The radio chip does not answer when it is set up | no restart: no pulses, 10 flashes a second, tried again every second |
+| A servo output or its setting is damaged, or a wrong value is in memory | **not noticed** |
+
+In the simulator, a hang ends the pulses after 0.23 to 0.27 s; the pulses are back 0.4 s after the restart. On the
+board, add 65 ms that the processor waits after every reset, and the tolerance of the watchdog's oscillator: the data
+sheet names typical times and no limits. The program needs 61 ms at most between two signs of life, a quarter of
+the time-out.
+
+After a restart nothing is output until the transmitter is heard. **The receiver never binds after a restart,** even if a
+servo or a wire pulls channel 8 low at that moment: binding takes a power-up. The same goes for a reset by the RESET
+pad, so after flashing, switch the supply off and on to bind. If channel 8 is at GND all the time, it gets no pulses.
+
+**Supply.** With the fuses that our board has (extended fuse `FF`), the brown-out detector is off: nothing stops the
+processor when the supply drops too low for it. It may then do anything, until the supply has recovered or is gone, also
+write to the EEPROM. The watchdog ends some of these states, not all. According to the data sheet, 16 MHz need about 3.8 V,
+and this board runs at 3.3 V, so there is no reserve to begin with. A detector at 2.7 V (extended fuse `FD`) would help, but our programmer does
+not write fuses. This is also why the receiver does not count its restarts in the EEPROM: it would write just when
+the supply is in doubt.
+
+**To see it work,** there is an image that hangs on purpose 10 seconds after the first packet, and again after every
+restart. It is not for use in a model:
+
+```bash
+make spike5_rx_f801-hang_test
+```
+
+It is `bin/hang_test/hang_test_not_for_use`. The LED is steadily on for 10 seconds, goes out for about half a second,
+and is then on with short gaps.
 
 ## Build and test
 

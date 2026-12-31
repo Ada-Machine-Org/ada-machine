@@ -82,6 +82,7 @@ is
          if Old /= I (N) then
             Start_Write (EEPROM.Address (N - 1), I (N));
          end if;
+         While_Saving;
       end loop;
       Wait_Until_Ready;
    end Save;

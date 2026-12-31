@@ -57,7 +57,9 @@
 #
 # spike5_rx_f801 has one too, Protocol (D8 or D16), and the GPR external
 # RX_PROTOCOL overrides it: `make spike5_rx_f801-d8` and `-d16` build one
-# variant whatever is set in alire.toml.
+# variant whatever is set in alire.toml. `make spike5_rx_f801-hang_test` builds
+# an image that is not for use: it hangs on purpose, to show that the watchdog
+# works. It lands in bin/hang_test/ as hang_test_not_for_use.
 #
 # `make gnatprove` runs `alr gnatprove` (SPARK flow analysis + proof) the
 # same way, per crate. Generic-only crates (machine, machine_async,
@@ -236,7 +238,7 @@ WRITE_CONFIG = $(ALR) build --stop-after=generation
 
 .PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
         cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 cross-esp8266-spike7 test-decoder test-avr-isp test-radio-report list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
-        spike5_rx_f801-d8 spike5_rx_f801-d16 gnatprove-spike5_rx_f801-d16 \
+        spike5_rx_f801-d8 spike5_rx_f801-d16 spike5_rx_f801-hang_test gnatprove-spike5_rx_f801-d16 \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
 
@@ -262,7 +264,7 @@ all:
 cross:
 	@set -e; \
 	failed=""; \
-	for c in $(BOARD_CRATES) $(AVR_CRATES) spike2_avr-i2c spike5_rx_f801-d16; do \
+	for c in $(BOARD_CRATES) $(AVR_CRATES) spike2_avr-i2c spike5_rx_f801-d16 spike5_rx_f801-hang_test; do \
 		echo "==> $$c"; \
 		if $(MAKE) --no-print-directory ALR="$(ALR)" $$c; then \
 			echo "==> $$c: OK"; \
@@ -276,7 +278,7 @@ cross:
 		echo "Failed:$$failed"; \
 		exit 1; \
 	fi; \
-	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates, $(AVR_CRATES), spike2_avr's I2C and spike5_rx_f801's D16 variant)."
+	echo "All cross targets built ($(words $(BOARD_CRATES)) board/check crates, $(AVR_CRATES), spike2_avr's I2C and spike5_rx_f801's D16 variant, its hang test)."
 
 cross-gcc:
 	@set -e; for c in $(BOARD_CRATES) spike2_avr; do \
@@ -306,7 +308,7 @@ sim-avr-diag: cross-test-avr
 	$(MAKE) -C sim/avr run-diag
 
 # Spike 5's firmware against a simulated radio and transmitter.
-sim-rx: spike5_rx_f801-d8 spike5_rx_f801-d16
+sim-rx: spike5_rx_f801-d8 spike5_rx_f801-d16 spike5_rx_f801-hang_test
 	$(MAKE) -C sim/avr run-rx
 
 # Wokwi runs of the spike1_pico test-mode ELF (needs wokwi-cli and the token,
@@ -441,6 +443,9 @@ spike2_avr-i2c:
 
 spike5_rx_f801-d8 spike5_rx_f801-d16:
 	$(GNAT_LLVM) spike5_rx_f801 -X RX_PROTOCOL=$(patsubst spike5_rx_f801-d%,D%,$@)
+
+spike5_rx_f801-hang_test:
+	$(GNAT_LLVM) spike5_rx_f801 -X RX_PROTOCOL=D8 -X RX_HANG_TEST=on
 
 test: host_test tasking_test test-decoder test-avr-isp test-radio-report
 	./host_test/bin/host_test
