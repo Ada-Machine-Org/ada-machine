@@ -150,7 +150,9 @@ Beginners' integer pins (§12, D9) are not affected: `maker` numbers the pins of
 - *A copy of the receiver per protocol.* Every correction would have to be made twice.
 - *A preprocessor or `if Config.Protocol = D8`.* The compiler would still see one text for both, and packets of 20 and of 35 bytes need different types.
 
-**What it cost.** `Auto` takes 13.3 KB of flash and 435 bytes of static RAM; D16 alone 11.5 KB and 430, D8 alone 9.5 KB and 417. For the signature, constants such as `Own_Slots` and `Grace` had to become functions of the details. In an image for one protocol they are still constants to the compiler, but a packet is now read in two steps there too, first its length. The reply of D16 leaves as early as in the image for D16 alone. GNATprove runs for all three images; the default is the one that contains everything.
+**What it cost.** `Auto` takes 13.3 KB of flash and 435 bytes of static RAM; D16 alone 11.5 KB and 430, D8 alone 9.5 KB and 417. For the signature, constants such as `Own_Slots` and `Grace` had to become functions of the details. In an image for one protocol they are still constants to the compiler, but a packet is now read in two steps there too, first its length. The reply of D16 leaves as early as in the image for D16 alone. GNATprove runs for every image; the default is the one that contains everything.
+
+**A third protocol since.** LR12 needed more from the signature: the time of a slot, how to search for the frequency offset, and packets in pieces, since one is 253 bytes long on air and the radio chip's FIFO holds 64. The pieces are handed to the protocol, which says after each one whether it needs more, has a packet, or has given up. A buffer for the whole raw packet in the receiver was rejected: it would take an eighth of the RAM, and noise could be recognised only at its end, which is too late for the packet that follows. `Auto` now takes 23.0 KB of flash and 801 bytes of static RAM; 4.1 KB and 122 bytes of that are LR12 and what the signature needed for it.
 
 ## 6.10 A boot loader that waits for a jumper, not for a time
 

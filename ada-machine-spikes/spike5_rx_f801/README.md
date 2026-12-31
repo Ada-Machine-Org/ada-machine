@@ -1,13 +1,13 @@
 # Spike 5: receiver firmware for the RX-F801
 
 The RX-F801 is a small 8-channel radio-control receiver: an ATmega328P and a
-2.4 GHz radio chip. The print on its circuit board is RX-F702. This firmware makes it receive FrSky's protocols D8 and
-D16, output eight servo signals and send its signal strength back.
+2.4 GHz radio chip. The print on its circuit board is RX-F702. This firmware makes it receive FrSky's protocols D8,
+D16 and LR12, output eight servo signals and, except in LR12, send its signal strength back.
 The design is described in [SPIKES.md, Appendix E](../../SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801).
 
 > **D16 has run on an RX-F801 with a Taranis X-Lite (EU)** on 31 December 2026, and so have the detection of D16, the
-> watchdog, the rule that tells 8 channels from 16, and an update over RX and TX: [Results](#results). D8 has run in the
-> simulators only. Nothing has been tried at a distance, with a servo or for long: **do not fly with it.**
+> watchdog, the rule that tells 8 channels from 16, and an update over RX and TX: [Results](#results). D8 and
+> LR12 have run in the simulators only; for LR12, an X-Lite's packets have been [measured](#lr12-as-an-x-lite-sends-it). Nothing has been tried at a distance, with a servo or for long: **do not fly with it.**
 
 ## Pins
 
@@ -35,8 +35,9 @@ MCU, without an inverter; measured on our board.
 | D8 | D8, V8, D | Taranis X9D Plus, international firmware |
 | D16, 8 channels | D16 or X, *Ch. Range* `CH1-8` | Taranis X-Lite; anything with EU firmware, which has no D8 |
 | D16, 16 channels | the same, `CH1-16` | the same |
+| LR12 | LR12 | Taranis X-Lite |
 
-You need not choose. While binding, the receiver finds out whether the transmitter speaks D8 or D16, and stores it.
+You need not choose. While binding, the receiver finds out whether the transmitter speaks D8, D16 or LR12, and stores it.
 For another transmitter, or after a change of protocol, bind again.
 
 ### 8 or 16 channels
@@ -66,15 +67,41 @@ exceed any.
 - after switching on, for a channel whose first value has not come yet (it usually takes two packets),
 - if you have bound for channels 9 to 16 and then set the transmitter to `CH1-8`: all pulses end after a second, as in failsafe.
 
+### LR12
+
+FrSky made LR12 for its receiver L9R, for a long range. What you pay for that:
+
+- **No telemetry.** The receiver never sends, so the transmitter shows neither *RSSI* nor *RxBt*, and cannot warn you when the signal gets weak.
+- **Half as many values.** There is a packet every 18 ms (D16: 9 ms), with six values in it.
+- 12 channels. The servo outputs carry channels 1 to 8; 9 to 12 are received and kept for a serial output, as with D16.
+
+**How much range you gain is not known.** Nobody has tried it with this receiver, and part of the L9R's range may come from its hardware.
+
+#### LR12, as an X-Lite sends it
+
+From a log of 2,743 packets, received with an RX-F801 about a metre away from an X-Lite with EU firmware:
+
+- It sends what the DIY-Multiprotocol project has published for the rest of the world, with one difference: the order of the radio channels is that
+  of its own D16 for the EU. That makes no difference to the receiver, as binding transfers this order.
+- Each of the six places in a packet carries channel *n* or channel *n* + 6. At rest it alternates, so each channel comes every 36 ms.
+- But a value of channels 1 to 6 that has changed goes first, as with D16. While a stick moves, its channel comes every 18 ms, and the one that shares
+  its place **waits for as long as the stick moves**; up to 0.52 s were seen. So channel 7 may wait for channel 1, and channel 8 for channel 2. Put
+  nothing on 7 and 8 that must react at once.
+- 62 packets were missed (2.2 %), and 23 more had a wrong checksum.
+
+**What the receiver makes of it.** A channel that waits keeps its last value, without a limit. Failsafe sets in when no packet at all has come for a
+second. Channels 9 to 12 count as missing after a second without a value for any of them; that takes four sticks that never rest.
+
 ### Firmware for one protocol
 
 The Alire variable `Protocol` selects what is in the firmware:
 
 | `Protocol` | File | Flash | Static RAM |
 |---|---|---|---|
-| `Auto` (default) | `bin/spike5_rx_f801` | 18.9 KB | 679 bytes |
-| `D8` | `bin/d8/spike5_rx_f801` | 14.4 KB | 665 bytes |
-| `D16` | `bin/d16/spike5_rx_f801` | 17.0 KB | 674 bytes |
+| `Auto` (default) | `bin/spike5_rx_f801` | 23.0 KB | 801 bytes |
+| `D8` | `bin/d8/spike5_rx_f801` | 14.9 KB | 681 bytes |
+| `D16` | `bin/d16/spike5_rx_f801` | 17.9 KB | 703 bytes |
+| `LR12` | `bin/lr12/spike5_rx_f801` | 14.3 KB | 699 bytes |
 
 There are 32 KB and 2 KB. The linker allows 30,592 bytes of flash, so that the [boot loader](#update-over-rx-and-tx) always fits. Set it in [`alire.toml`](alire.toml), under
 `[configuration.values]`:
@@ -89,7 +116,7 @@ spike5_rx_f801.Protocol = "D16"
 make spike5_rx_f801-d16
 ```
 
-`-d8` and `-auto` work alike. All three store bindings in the same way, so `Auto` goes on with what one of the others
+`-d8`, `-lr12` and `-auto` work alike. All of them store bindings in the same way, so `Auto` goes on with what one of the others
 has stored. But the fuses of our board let the programmer erase the EEPROM together with the program (`EESAVE` is not
 set): there, **bind again after every flashing with the programmer**. An update through the boot loader keeps the binding.
 
@@ -202,7 +229,7 @@ The flashing also means: the receiver never starts half a firmware.
 
 ## Use
 
-- **Bind:** short channel 8 to GND, power up, start binding on the transmitter. With the boot loader, the LED flashes evenly for 3 seconds first. Then it is on, and goes off when the binding is stored, after 1 to 10 seconds. Then it flashes what was found, see below. Remove the jumper, power up again.
+- **Bind:** short channel 8 to GND, power up, start binding on the transmitter. With the boot loader, the LED flashes evenly for 3 seconds first. Then it is on, and goes off when the binding is stored, after 1 to 10 seconds; LR12 is searched for last, after about 7. Then it flashes what was found, see below. Remove the jumper, power up again.
 - **Fly:** the LED is on while the transmitter is heard.
 - **Failsafe:** no servo pulses before the first packet. Once the transmitter has been silent for a second, what is set there: see [Failsafe](#failsafe).
 - **Two flashes a second:** nothing is bound.
@@ -217,14 +244,17 @@ The flashing also means: the receiver never starts half a firmware.
 | one flash every four seconds, with the jumper | bound, D8 |
 | two flashes every four seconds, with the jumper | bound, D16 (8 channels, or the transmitter is still binding) |
 | three flashes every four seconds, with the jumper | bound, D16, and the transmitter sends channels above 8 too |
+| four flashes every four seconds, with the jumper | bound, LR12 |
 | on | the transmitter is heard |
 | on, with a short gap every second | the same, but the watchdog has restarted the receiver since power-up |
 | off | the transmitter is not heard |
-| two flashes a second | nothing is bound (or, with a firmware for one protocol, for the other one) |
+| two flashes a second | nothing is bound (or, with a firmware for one protocol, for another one) |
 | ten flashes a second | the radio chip does not answer |
 
 The flashes tell what the receiver hears, so they go from two to three when the transmitter has left its bind mode and
 is set to 16 channels. With the jumper on, no servo gets pulses, but telemetry works already.
+
+Four flashes for LR12 come as a group, with a long pause behind them. The boot loader flashes evenly, without a pause.
 
 Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inputs, RSSI output
 ([TODO.md #16](../../TODO.md)).
@@ -233,6 +263,7 @@ Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inpu
 
 What the receiver does when it has not heard the transmitter for a second is set on the transmitter, for each channel. That works with D16.
 A D8 transmitter sends no such settings, so with D8 there are no pulses.
+With LR12 it is not known whether the X-Lite sends them, so there are no pulses either, **whatever is set on the transmitter.**
 
 | *Failsafe* on the transmitter | Transmitter lost in operation | Lost, and the watchdog has restarted the receiver meanwhile | Receiver switched on, transmitter not heard yet |
 |---|---|---|---|
@@ -278,6 +309,14 @@ On the X-Lite (OpenTX 2.3; the names are those of its small display):
 If the LED stays on for more than fifteen seconds in step 7, the receiver hears nothing that it
 understands. Keep a metre between the two, and check *Mode* again.
 
+### With an X-Lite in LR12
+
+As above, with these differences. **This has not been tried yet.**
+
+- *Mode*: `LR12`. Best make a new model for it: the receiver keeps one binding only, so a model with D16 has to be bound again afterwards.
+- The LED gives four flashes every four seconds.
+- There is no telemetry, so leave out step 9.
+
 ### With an X9D Plus
 
 As above, with these differences:
@@ -289,7 +328,7 @@ As above, with these differences:
 ### Compared with an original receiver
 
 - **Failsafe** can only be set on the transmitter. There is no button for it, so *Receiver* means no pulses.
-- **Telemetry** is the signal strength (*RSSI*) and the receiver's supply (*RxBt*). There are no sensors behind an S.Port. *RxBt* is the voltage at the MCU, about 3.3 V and not that of the battery, and only good to 10 %: the MCU compares it with a reference that is no better.
+- **Telemetry** is the signal strength (*RSSI*) and the receiver's supply (*RxBt*); none in LR12, as with FrSky's L9R. There are no sensors behind an S.Port. *RxBt* is the voltage at the MCU, about 3.3 V and not that of the battery, and only good to 10 %: the MCU compares it with a reference that is no better.
 
 ### Results
 
@@ -374,7 +413,7 @@ not, the transmitter has probably not heard the reply. The next reply says the s
   wired to the devkit then, and somebody was handling the transmitter.
 
 **Not tried:** the failsafe settings on the board; custom values other than the middle; what the X-Lite sends when it goes back to *Not set*; channels 3, 4 and 8, a servo, a supply of 5 V, distance, hours of operation, ACCST version 2, FCC,
-D8, and avrdude.
+D8, LR12, and avrdude.
 
 ### Listen before talk
 
@@ -401,7 +440,7 @@ oscillator of its own restarts the processor when the main program does not show
 
 In the simulator, a hang ends the pulses after 0.23 to 0.27 s; the pulses are back 0.4 s after the restart. On the
 board, add 65 ms that the processor waits after every reset, and the tolerance of the watchdog's oscillator: the data
-sheet names typical times and no limits. The program needs 61 ms at most between two signs of life, a quarter of
+sheet names typical times and no limits. The program needs 87 ms at most between two signs of life, a third of
 the time-out.
 
 After a restart nothing is output until the transmitter is heard, or until custom [failsafe](#failsafe) values set in a second later. **The receiver never binds after a restart,** even if a
@@ -440,7 +479,7 @@ make sim-rx
 ```
 
 in [`ada-machine-spikes/`](..). The second needs simavr (`nix-shell` in `sim/avr/`). It builds all variants, and lets
-each meet every transmitter that it speaks with: D8, and D16 of the four kinds with 8 and 16 channels.
+each meet every transmitter that it speaks with: D8, D16 of the four kinds with 8 and 16 channels, and LR12.
 `make sim-boot` does the same for the [boot loader](../rx_f801_boot/README.md).
 
 ## Sources
@@ -462,6 +501,11 @@ For D16:
 Most of these projects learned from each other, so that they agree does not prove much. The
 captured packets do: they confirm the checksum, the order of the bytes and the sequence
 numbers.
+
+For LR12:
+
+- Transmitter: DIY-Multiprotocol-TX-Module, [`FrSkyL_cc2500.ino`](https://github.com/pascallanger/DIY-Multiprotocol-TX-Module/blob/master/Multiprotocol/FrSkyL_cc2500.ino). We know of no open receiver
+- The [log](#lr12-as-an-x-lite-sends-it) of an X-Lite's packets, which confirms the coding, the checksum and the order of the values. It identifies the transmitter, so it is not published here
 
 For the board:
 

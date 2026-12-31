@@ -1252,7 +1252,7 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 ([results](ada-machine-spikes/spike5_rx_f801/README.md#results)). Open, in this order:
 - [x] Crystal (16 MHz), and the pins to the radio, LED and channels:
       `spike5_rx_f801/src/rx_wiring.ads`, and the same table in `sim/avr/rx_harness.c`.
-- [x] Detect D8 and D16 while binding (`FrSky.Auto`, the default).
+- [x] Detect D8, D16 and LR12 while binding (`FrSky.Auto`, the default).
 - [x] Detect 8 or 16 channels. The packets of the X-Lite have been logged: it mixes both banks
       place by place, and with `CH1-8` sends 0 for the channels that there are not
       ([rule](ada-machine-spikes/spike5_rx_f801/README.md#8-or-16-channels)).
@@ -1307,22 +1307,25 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
 - [ ] D16 FCC, version 1: the reply leaves 1.34 to 1.41 ms after the packet, and after 1.45 ms the
       simulated transmitter no longer hears all of it. The time is that of the program, not of a timer:
       make `Prepare_Reply` faster, or prepare most of the frame before the packet comes.
-- [ ] LR12, FrSky's long-range mode for 12 channels: `FrSky.LR12`, a child package beside D8 and
-      D16, and one more find of `FrSky.Auto`. It was made for the L9R receiver, which has no
-      telemetry. The CC2500 can do it: DIY-Multiprotocol lists it as FrSkyL for that chip, with
-      12 or 6 channels. Only after D16 is finished (servo, range, S-Bus), and only if D16's range
-      is not enough.
-  - First step: look what the X-Lite (EU) sends, while binding and in operation. Its menu
-    offers LR12, but whether it sends what DIY-Multiprotocol sends, or an LBT variant, is
-    not known. This takes a packet log like the one for D16, but with other radio settings.
-  - What DIY-Multiprotocol sends: a packet every 18 ms with six values, so 12 channels take
-    36 ms. Each bit goes out as 11, and a packet is 256 bytes long, four times what the
-    chip's FIFO holds. The receiver has to read it while it arrives, and decode it.
-  - Price: no telemetry, so the transmitter shows neither signal strength nor the
-    receiver's voltage. Gain: range. How much of it comes from the protocol, and how much
-    from the L9R's hardware, is not known: measure it against D16 on the same receiver.
-  - Flash is no obstacle (about 13 of 30 KB are used). Binding has one more signal to try,
-    so it takes longer. The sources are under the GPL: take facts from them, no code.
+- [x] LR12, FrSky's long-range mode for 12 channels: `FrSky.LR12`. The X-Lite's packets have been
+      logged: they are those that DIY-Multiprotocol has published
+      ([what we saw](ada-machine-spikes/spike5_rx_f801/README.md#lr12-as-an-x-lite-sends-it)).
+      Passes in `host_test` and simavr.
+- [ ] LR12 on the board: bind the X-Lite, look at channels 1 to 8 and at the time until failsafe.
+      New there is that the radio chip tells by GDO0 when 16 bytes are in its FIFO; the
+      firmware that made the log polled the chip instead.
+- [ ] LR12: is the range better than that of D16, on the same receiver? How much of it comes from the
+      protocol, and how much from the L9R's hardware, is not known. If it is not better, LR12 is
+      not worth the loss of telemetry.
+- [ ] LR12: 23 of 2,743 logged packets had a wrong checksum, each with some 20 bits displaced by one or
+      a few chips, always at the same place in the packet. The transmitter, or our receiver? They
+      are dropped, so this costs less than 1 % of the packets.
+- [ ] LR12: whether the transmitter sends its failsafe setting, and how, is not known. The receiver stops all
+      pulses after a second.
+- [ ] Binding: if the transmitter starts to bind while the receiver is in the middle of trying that
+      protocol's frequency offsets, it finds only a part of the audible range, and the stored
+      offset is up to 16 steps (25 kHz) off. It works all the same, with less reserve at a
+      distance. Go through the offsets once more after the first find.
 - [x] A watchdog, served by the main loop only while `Vital_Signs` finds that it does its
       work ([what it catches](ada-machine-spikes/spike5_rx_f801/README.md#watchdog)).
 - [x] Seen on the board with `make spike5_rx_f801-hang_test`: pulses away for 0.35 to 0.41 s,
