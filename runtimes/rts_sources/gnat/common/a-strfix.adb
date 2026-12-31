@@ -38,6 +38,16 @@
 --  bounds of function return results were also fixed, and use of & removed for
 --  efficiency reasons.
 
+--  Postconditions, ghost code, loop invariants and assertions in this unit are
+--  meant for analysis only, not for run-time checking, as it would be too
+--  costly otherwise. This is enforced by setting the assertion policy to
+--  Ignore.
+
+pragma Assertion_Policy (Post           => Ignore,
+                         Ghost          => Ignore,
+                         Loop_Invariant => Ignore,
+                         Assert         => Ignore);
+
 with Ada.Strings.Maps; use Ada.Strings.Maps;
 
 package body Ada.Strings.Fixed with SPARK_Mode is
@@ -145,9 +155,12 @@ package body Ada.Strings.Fixed with SPARK_Mode is
       Right : Character) return String
    is
    begin
-      return Result : String (1 .. Left) do
+      return Result : String (1 .. Left) with Relaxed_Initialization do
          for J in Result'Range loop
             Result (J) := Right;
+            pragma Loop_Invariant (Result (1 .. J)'Initialized);
+            pragma Loop_Invariant
+              (for all K in 1 .. J => Result (K) = Right);
          end loop;
       end return;
    end "*";
@@ -157,15 +170,65 @@ package body Ada.Strings.Fixed with SPARK_Mode is
       Right : String) return String
    is
       Ptr : Integer := 0;
+
+      procedure Lemma_Mod (Q : Natural) with
+        Ghost,
+        Pre  => Right'Length /= 0
+          and then Q mod Right'Length = 0
+          and then Q <= Natural'Last - Right'Length,
+        Post =>
+          (for all K in Q .. Q + Right'Length - 1 =>
+             K mod Right'Length = K - Q);
+      --  Q is the length of some copies of Right, and the next one follows
+
+      procedure Lemma_One (K, Q : Natural) with
+        Ghost,
+        Pre  => Right'Length /= 0
+          and then Q mod Right'Length = 0
+          and then K - Q in 0 .. Right'Length - 1,
+        Post => K mod Right'Length = K - Q;
+
+      procedure Lemma_One (K, Q : Natural) is null;
+
+      procedure Lemma_Mod (Q : Natural) is
+      begin
+         for K in Q .. Q + Right'Length - 1 loop
+            Lemma_One (K, Q);
+            pragma Loop_Invariant
+              (for all L in Q .. K => L mod Right'Length = L - Q);
+         end loop;
+      end Lemma_Mod;
+
    begin
       if Right'Length = 0 then
          return "";
       end if;
 
-      return Result : String (1 .. Left * Right'Length) do
+      return Result : String (1 .. Left * Right'Length)
+        with Relaxed_Initialization
+      do
          for J in 1 .. Left loop
             Result (Ptr + 1 .. Ptr + Right'Length) := Right;
+            Lemma_Mod (Ptr);
+            pragma Assert
+              (for all K in 1 .. Ptr =>
+                 Result (K) =
+                   Right (Right'First + (K - 1) mod Right'Length));
+            pragma Assert
+              (for all K in Ptr + 1 .. Ptr + Right'Length =>
+                 Result (K) = Right (Right'First + (K - 1 - Ptr)));
+            pragma Assert
+              (for all K in Ptr + 1 .. Ptr + Right'Length =>
+                 Result (K) =
+                   Right (Right'First + (K - 1) mod Right'Length));
             Ptr := Ptr + Right'Length;
+            pragma Loop_Invariant (Ptr = J * Right'Length);
+            pragma Loop_Invariant (Ptr mod Right'Length = 0);
+            pragma Loop_Invariant (Result (1 .. Ptr)'Initialized);
+            pragma Loop_Invariant
+              (for all K in 1 .. Ptr =>
+                 Result (K) =
+                   Right (Right'First + (K - 1) mod Right'Length));
          end loop;
       end return;
    end "*";
@@ -200,7 +263,9 @@ package body Ada.Strings.Fixed with SPARK_Mode is
             Result_Length : constant Integer := Front_Len + Back_Len;
             --  Length of result
          begin
-            return Result : String (1 .. Result_Length) do
+            return Result : String (1 .. Result_Length)
+              with Relaxed_Initialization
+            do
                Result (1 .. Front_Len) :=
                  Source (Source'First .. From - 1);
 
@@ -244,11 +309,16 @@ package body Ada.Strings.Fixed with SPARK_Mode is
            Result_Type (Source (Source'First .. Source'First + (Count - 1)));
 
       else
-         return Result : Result_Type do
+         return Result : Result_Type with Relaxed_Initialization do
             Result (1 .. Source'Length) := Source;
 
             for J in Source'Length + 1 .. Count loop
                Result (J) := Pad;
+               pragma Loop_Invariant (Result (1 .. J)'Initialized);
+               pragma Loop_Invariant
+                 (Result (1 .. Source'Length) = Source);
+               pragma Loop_Invariant
+                 (for all K in Source'Length + 1 .. J => Result (K) = Pad);
             end loop;
          end return;
       end if;
@@ -282,7 +352,9 @@ package body Ada.Strings.Fixed with SPARK_Mode is
          raise Index_Error;
       end if;
 
-      return Result : String (1 .. Source'Length + New_Item'Length) do
+      return Result : String (1 .. Source'Length + New_Item'Length)
+        with Relaxed_Initialization
+      do
          Result (1 .. Front) :=
            Source (Source'First .. Before - 1);
          Result (Front + 1 .. Front + New_Item'Length) :=
@@ -316,7 +388,6 @@ package body Ada.Strings.Fixed with SPARK_Mode is
       Drop    : Truncation := Error;
       Justify : Alignment  := Left;
       Pad     : Character  := Space)
-   with SPARK_Mode => Off
    is
       Sfirst  : constant Integer := Source'First;
       Slast   : constant Integer := Source'Last;
@@ -326,7 +397,9 @@ package body Ada.Strings.Fixed with SPARK_Mode is
       Tlast   : constant Integer := Target'Last;
       Tlength : constant Integer := Target'Length;
 
-      function Is_Padding (Item : String) return Boolean;
+      function Is_Padding (Item : String) return Boolean
+      with
+        Post => Is_Padding'Result = (for all C of Item => C = Pad);
       --  Check if Item is all Pad characters, return True if so, False if not
 
       function Is_Padding (Item : String) return Boolean is
@@ -335,12 +408,18 @@ package body Ada.Strings.Fixed with SPARK_Mode is
             if Item (J) /= Pad then
                return False;
             end if;
+
+            pragma Loop_Invariant
+              (for all K in Item'First .. J => Item (K) = Pad);
          end loop;
 
          return True;
       end Is_Padding;
 
    --  Start of processing for Move
+
+   --  A string of length 0 is left out where the index after 'Last is needed:
+   --  there is none if 'Last is Integer'Last.
 
    begin
       if Slength = Tlength then
@@ -349,7 +428,11 @@ package body Ada.Strings.Fixed with SPARK_Mode is
       elsif Slength > Tlength then
          case Drop is
             when Left =>
-               Target := Source (Slast - Tlength + 1 .. Slast);
+               if Tlength > 0 then
+                  Target := Source (Slast - Tlength + 1 .. Slast);
+               else
+                  Target := "";
+               end if;
 
             when Right =>
                Target := Source (Sfirst .. Sfirst + Tlength - 1);
@@ -366,7 +449,11 @@ package body Ada.Strings.Fixed with SPARK_Mode is
 
                   when Right =>
                      if Is_Padding (Source (Sfirst .. Slast - Tlength)) then
-                        Target := Source (Slast - Tlength + 1 .. Slast);
+                        if Tlength > 0 then
+                           Target := Source (Slast - Tlength + 1 .. Slast);
+                        else
+                           Target := "";
+                        end if;
                      else
                         raise Length_Error;
                      end if;
@@ -385,14 +472,33 @@ package body Ada.Strings.Fixed with SPARK_Mode is
 
                for I in Tfirst + Slength .. Tlast loop
                   Target (I) := Pad;
+                  pragma Loop_Invariant (Target (Tfirst .. I)'Initialized);
+                  pragma Loop_Invariant
+                    (Target (Tfirst .. Tfirst + Slength - 1) = Source);
+                  pragma Loop_Invariant
+                    (for all K in Tfirst + Slength .. I => Target (K) = Pad);
                end loop;
+
+               pragma Assert (Target'Initialized);
 
             when Right =>
                for I in Tfirst .. Tlast - Slength loop
                   Target (I) := Pad;
+                  pragma Loop_Invariant (Target (Tfirst .. I)'Initialized);
+                  pragma Loop_Invariant
+                    (for all K in Tfirst .. I => Target (K) = Pad);
                end loop;
 
-               Target (Tlast - Slength + 1 .. Tlast) := Source;
+               if Slength > 0 then
+                  Target (Tlast - Slength + 1 .. Tlast) := Source;
+               end if;
+
+               pragma Assert
+                 (for all K in Tfirst .. Tlast - Slength =>
+                    Target (K)'Initialized);
+               pragma Assert
+                 (for all K in Target'Range => Target (K)'Initialized);
+               pragma Assert (Target'Initialized);
 
             when Center =>
                declare
@@ -402,13 +508,32 @@ package body Ada.Strings.Fixed with SPARK_Mode is
                begin
                   for I in Tfirst .. Tfirst_Fpad - 1 loop
                      Target (I) := Pad;
+                     pragma Loop_Invariant
+                       (Target (Tfirst .. I)'Initialized);
+                     pragma Loop_Invariant
+                       (for all K in Tfirst .. I => Target (K) = Pad);
                   end loop;
 
                   Target (Tfirst_Fpad .. Tfirst_Fpad + Slength - 1) := Source;
+                  pragma Assert
+                    (Target (Tfirst .. Tfirst_Fpad + Slength - 1)'Initialized);
 
                   for I in Tfirst_Fpad + Slength .. Tlast loop
                      Target (I) := Pad;
+                     pragma Loop_Invariant
+                       (Target (Tfirst .. I)'Initialized);
+                     pragma Loop_Invariant
+                       (for all K in Tfirst .. Tfirst_Fpad - 1 =>
+                          Target (K) = Pad);
+                     pragma Loop_Invariant
+                       (Target (Tfirst_Fpad .. Tfirst_Fpad + Slength - 1) =
+                          Source);
+                     pragma Loop_Invariant
+                       (for all K in Tfirst_Fpad + Slength .. I =>
+                          Target (K) = Pad);
                   end loop;
+
+                  pragma Assert (Target'Initialized);
                end;
          end case;
       end if;
@@ -434,7 +559,9 @@ package body Ada.Strings.Fixed with SPARK_Mode is
          Front         : constant Integer := Position - Source'First;
 
       begin
-         return Result : String (1 .. Result_Length) do
+         return Result : String (1 .. Result_Length)
+           with Relaxed_Initialization
+         do
             Result (1 .. Front) := Source (Source'First .. Position - 1);
             Result (Front + 1 .. Front + New_Item'Length) := New_Item;
 
@@ -485,7 +612,9 @@ package body Ada.Strings.Fixed with SPARK_Mode is
             --  Length of result
 
          begin
-            return Result : String (1 .. Result_Length) do
+            return Result : String (1 .. Result_Length)
+              with Relaxed_Initialization
+            do
                Result (1 .. Front_Len) := Source (Source'First .. Low - 1);
                Result (Front_Len + 1 .. Front_Len + By'Length) := By;
 
@@ -532,9 +661,12 @@ package body Ada.Strings.Fixed with SPARK_Mode is
       --  Pad on left
 
       else
-         return Result : Result_Type do
+         return Result : Result_Type with Relaxed_Initialization do
             for J in 1 .. Count - Source'Length loop
                Result (J) := Pad;
+               pragma Loop_Invariant (Result (1 .. J)'Initialized);
+               pragma Loop_Invariant
+                 (for all K in 1 .. J => Result (K) = Pad);
             end loop;
 
             if Source'Length /= 0 then
@@ -565,9 +697,17 @@ package body Ada.Strings.Fixed with SPARK_Mode is
      (Source  : String;
       Mapping : Maps.Character_Mapping) return String is
    begin
-      return Result : String (1 .. Source'Length) do
+      return Result : String (1 .. Source'Length)
+        with Relaxed_Initialization
+      do
          for J in Source'Range loop
             Result (J - (Source'First - 1)) := Value (Mapping, Source (J));
+            pragma Loop_Invariant
+              (Result (1 .. J - (Source'First - 1))'Initialized);
+            pragma Loop_Invariant
+              (for all K in Source'First .. J =>
+                 Result (K - (Source'First - 1)) =
+                   Value (Mapping, Source (K)));
          end loop;
       end return;
    end Translate;
@@ -578,6 +718,12 @@ package body Ada.Strings.Fixed with SPARK_Mode is
    begin
       for J in Source'Range loop
          Source (J) := Value (Mapping, Source (J));
+         pragma Loop_Invariant
+           (for all K in Source'First .. J =>
+              Source (K) = Value (Mapping, Source'Loop_Entry (K)));
+         pragma Loop_Invariant
+           (for all K in Source'Range =>
+              (if K > J then Source (K) = Source'Loop_Entry (K)));
       end loop;
    end Translate;
 
@@ -587,9 +733,17 @@ package body Ada.Strings.Fixed with SPARK_Mode is
    is
       pragma Unsuppress (Access_Check);
    begin
-      return Result : String (1 .. Source'Length) do
+      return Result : String (1 .. Source'Length)
+        with Relaxed_Initialization
+      do
          for J in Source'Range loop
             Result (J - (Source'First - 1)) := Mapping.all (Source (J));
+            pragma Loop_Invariant
+              (Result (1 .. J - (Source'First - 1))'Initialized);
+            pragma Loop_Invariant
+              (for all K in Source'First .. J =>
+                 Result (K - (Source'First - 1)) =
+                   Mapping (Source (K)));
          end loop;
       end return;
    end Translate;
@@ -602,6 +756,12 @@ package body Ada.Strings.Fixed with SPARK_Mode is
    begin
       for J in Source'Range loop
          Source (J) := Mapping.all (Source (J));
+         pragma Loop_Invariant
+           (for all K in Source'First .. J =>
+              Source (K) = Mapping (Source'Loop_Entry (K)));
+         pragma Loop_Invariant
+           (for all K in Source'Range =>
+              (if K > J then Source (K) = Source'Loop_Entry (K)));
       end loop;
    end Translate;
 

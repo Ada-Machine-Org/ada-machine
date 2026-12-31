@@ -17,5 +17,7 @@ package System.Clock_Status with SPARK_Mode is
    for Status'Size use 32;
 
    Current : Status := Not_Run
-     with Volatile, Export, External_Name => "__clock_status";
+     with Volatile, Async_Readers, Export,
+          External_Name => "__clock_status";
+   --  Written once, by the start-up code before any elaboration
 end System.Clock_Status;

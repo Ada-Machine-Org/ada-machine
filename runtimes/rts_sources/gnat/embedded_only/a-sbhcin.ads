@@ -39,6 +39,7 @@ generic
 
 function Ada.Strings.Bounded.Hash_Case_Insensitive
   (Key : Bounded.Bounded_String)
-  return Containers.Hash_Type;
+  return Containers.Hash_Type with
+  Global => null;
 
 pragma Preelaborate (Ada.Strings.Bounded.Hash_Case_Insensitive);

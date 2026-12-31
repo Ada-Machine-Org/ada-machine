@@ -14,8 +14,10 @@ package System.IMXRT_Clocks
        Initializes    => Hardware
 is
    pragma Preelaborate;
+   use all type System.Clock_Status.Status;
 
    procedure Setup (Result : out System.Clock_Status.Status)
-     with Global => (In_Out => Hardware), Always_Terminates;
+     with Global => (In_Out => Hardware), Always_Terminates,
+          Post => Result /= Not_Run;
 
 end System.IMXRT_Clocks;

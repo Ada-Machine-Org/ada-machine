@@ -39,6 +39,13 @@ generic
 package Ada.Numerics.Generic_Complex_Types is
    pragma Pure;
 
+   --  The contracts are for analysis only. They are not executed, and the
+   --  exceptions of the Reference Manual are raised as before. A component is
+   --  given where it cannot overflow for any actual of Real; without a value,
+   --  it can be an infinity.
+
+   pragma Assertion_Policy (Pre => Ignore, Post => Ignore);
+
    type Complex is record
       Re, Im : Real'Base;
    end record;
@@ -51,23 +58,91 @@ package Ada.Numerics.Generic_Complex_Types is
    i : constant Imaginary;
    j : constant Imaginary;
 
-   function Re (X : Complex)   return Real'Base;
-   function Im (X : Complex)   return Real'Base;
+   function Re (X : Complex)   return Real'Base
+   with
+     Global => null,
+     Post   => Re'Result = X.Re;
+
+   function Im (X : Complex)   return Real'Base
+   with
+     Global => null,
+     Post   => Im'Result = X.Im;
+
    function Im (X : Imaginary) return Real'Base;
 
-   procedure Set_Re (X : in out Complex; Re : Real'Base);
-   procedure Set_Im (X : in out Complex; Im : Real'Base);
-   procedure Set_Im (X : out Imaginary;  Im : Real'Base);
+   procedure Set_Re (X : in out Complex; Re : Real'Base)
+   with
+     Global => null,
+     Post   => X.Re = Re and then X.Im = X.Im'Old,
+     Always_Terminates;
 
-   function Compose_From_Cartesian (Re, Im : Real'Base) return Complex;
-   function Compose_From_Cartesian (Re     : Real'Base) return Complex;
-   function Compose_From_Cartesian (Im     : Imaginary) return Complex;
+   procedure Set_Im (X : in out Complex; Im : Real'Base)
+   with
+     Global => null,
+     Post   => X.Im = Im and then X.Re = X.Re'Old,
+     Always_Terminates;
 
-   function Modulus (X     : Complex) return Real'Base;
+   procedure Set_Im (X : out Imaginary;  Im : Real'Base)
+   with
+     Global => null,
+     Post   => Ada.Numerics.Generic_Complex_Types.Im (X) = Im,
+     Always_Terminates;
+
+   function Compose_From_Cartesian (Re, Im : Real'Base) return Complex
+   with
+     Global => null,
+     Post   => Compose_From_Cartesian'Result.Re = Re
+       and then Compose_From_Cartesian'Result.Im = Im;
+
+   function Compose_From_Cartesian (Re     : Real'Base) return Complex
+   with
+     Global => null,
+     Post   => Compose_From_Cartesian'Result.Re = Re
+       and then Compose_From_Cartesian'Result.Im = 0.0;
+
+   function Compose_From_Cartesian (Im     : Imaginary) return Complex
+   with
+     Global => null,
+     Post   => Compose_From_Cartesian'Result.Re = 0.0
+       and then Compose_From_Cartesian'Result.Im =
+                  Ada.Numerics.Generic_Complex_Types.Im (Im);
+
+   function Modulus (X     : Complex) return Real'Base
+   with
+     Global => null,
+     Post   => Modulus'Result >= 0.0
+       and then (if X.Re = 0.0 then Modulus'Result = abs X.Im)
+       and then (if X.Im = 0.0 then Modulus'Result = abs X.Re);
+
    function "abs"   (Right : Complex) return Real'Base renames Modulus;
 
-   function Argument (X : Complex)                    return Real'Base;
-   function Argument (X : Complex; Cycle : Real'Base) return Real'Base;
+   function Argument (X : Complex)                    return Real'Base
+   with
+     Global => null,
+     Post   => Argument'Result in -Pi .. Pi
+       and then (if X.Im > 0.0 then Argument'Result >= 0.0)
+       and then (if X.Im < 0.0 then Argument'Result <= 0.0)
+       and then (if X.Re >= 0.0
+                 then Argument'Result in -Pi / 2.0 .. Pi / 2.0)
+       and then (if X.Re >= 0.0 and then X.Im = 0.0
+                 then Argument'Result = 0.0);
+
+   function Argument (X : Complex; Cycle : Real'Base) return Real'Base
+   with
+     Global => null,
+     Pre    => Cycle > 0.0,
+     Post   => (if X.Im > 0.0 then Argument'Result >= 0.0)
+       and then (if X.Im < 0.0 then Argument'Result <= 0.0)
+       and then (if X.Re >= 0.0 and then X.Im = 0.0
+                 then Argument'Result = 0.0)
+       and then (if Cycle in 1.0E-30 .. 1.0E30
+                 then abs Argument'Result
+                   <= Cycle * (0.5 + Real'Base'Model_Epsilon))
+       and then (if Cycle in 1.0 | 2.0 | 24.0 | 60.0 | 100.0 | 360.0 | 400.0
+                 then abs Argument'Result <= Cycle / 2.0
+                   and then
+                     (if X.Re >= 0.0
+                      then abs Argument'Result <= Cycle / 4.0));
 
    function Compose_From_Polar (
      Modulus, Argument : Real'Base)
@@ -77,14 +152,49 @@ package Ada.Numerics.Generic_Complex_Types is
      Modulus, Argument, Cycle : Real'Base)
      return Complex;
 
-   function "+"       (Right : Complex) return Complex;
-   function "-"       (Right : Complex) return Complex;
-   function Conjugate (X     : Complex) return Complex;
+   function "+"       (Right : Complex) return Complex
+   with
+     Global => null,
+     Post   => "+"'Result.Re = Right.Re
+       and then "+"'Result.Im = Right.Im;
 
-   function "+"       (Left, Right : Complex) return Complex;
-   function "-"       (Left, Right : Complex) return Complex;
+   function "-"       (Right : Complex) return Complex
+   with
+     Global => null,
+     Post   => "-"'Result.Re = -Right.Re
+       and then "-"'Result.Im = -Right.Im;
+
+   function Conjugate (X     : Complex) return Complex
+   with
+     Global => null,
+     Post   => Conjugate'Result.Re = X.Re
+       and then Conjugate'Result.Im = -X.Im;
+
+   function "+"       (Left, Right : Complex) return Complex
+   with
+     Global => null,
+     Post   => (if abs Left.Re <= Real'Base'Last / 2.0
+                   and then abs Right.Re <= Real'Base'Last / 2.0
+                 then "+"'Result.Re = Left.Re + Right.Re)
+       and then (if abs Left.Im <= Real'Base'Last / 2.0
+                   and then abs Right.Im <= Real'Base'Last / 2.0
+                 then "+"'Result.Im = Left.Im + Right.Im);
+
+   function "-"       (Left, Right : Complex) return Complex
+   with
+     Global => null,
+     Post   => (if abs Left.Re <= Real'Base'Last / 2.0
+                   and then abs Right.Re <= Real'Base'Last / 2.0
+                 then "-"'Result.Re = Left.Re - Right.Re)
+       and then (if abs Left.Im <= Real'Base'Last / 2.0
+                   and then abs Right.Im <= Real'Base'Last / 2.0
+                 then "-"'Result.Im = Left.Im - Right.Im);
+
    function "*"       (Left, Right : Complex) return Complex;
-   function "/"       (Left, Right : Complex) return Complex;
+   function "/"       (Left, Right : Complex) return Complex
+   with
+     Global => null,
+     Pre    => Right.Re /= 0.0 or else Right.Im /= 0.0;
 
    function "**"      (Left : Complex; Right : Integer) return Complex;
 
@@ -105,14 +215,73 @@ package Ada.Numerics.Generic_Complex_Types is
    function ">"       (Left, Right : Imaginary) return Boolean;
    function ">="      (Left, Right : Imaginary) return Boolean;
 
-   function "+"       (Left : Complex;   Right : Real'Base) return Complex;
-   function "+"       (Left : Real'Base; Right : Complex)   return Complex;
-   function "-"       (Left : Complex;   Right : Real'Base) return Complex;
-   function "-"       (Left : Real'Base; Right : Complex)   return Complex;
-   function "*"       (Left : Complex;   Right : Real'Base) return Complex;
-   function "*"       (Left : Real'Base; Right : Complex)   return Complex;
-   function "/"       (Left : Complex;   Right : Real'Base) return Complex;
-   function "/"       (Left : Real'Base; Right : Complex)   return Complex;
+   function "+"       (Left : Complex;   Right : Real'Base) return Complex
+   with
+     Global => null,
+     Post   => (if abs Left.Re <= Real'Base'Last / 2.0
+                   and then abs Right <= Real'Base'Last / 2.0
+                 then "+"'Result.Re = Left.Re + Right)
+       and then "+"'Result.Im = Left.Im;
+
+   function "+"       (Left : Real'Base; Right : Complex)   return Complex
+   with
+     Global => null,
+     Post   => (if abs Left <= Real'Base'Last / 2.0
+                   and then abs Right.Re <= Real'Base'Last / 2.0
+                 then "+"'Result.Re = Left + Right.Re)
+       and then "+"'Result.Im = Right.Im;
+
+   function "-"       (Left : Complex;   Right : Real'Base) return Complex
+   with
+     Global => null,
+     Post   => (if abs Left.Re <= Real'Base'Last / 2.0
+                   and then abs Right <= Real'Base'Last / 2.0
+                 then "-"'Result.Re = Left.Re - Right)
+       and then "-"'Result.Im = Left.Im;
+
+   function "-"       (Left : Real'Base; Right : Complex)   return Complex
+   with
+     Global => null,
+     Post   => (if abs Left <= Real'Base'Last / 2.0
+                   and then abs Right.Re <= Real'Base'Last / 2.0
+                 then "-"'Result.Re = Left - Right.Re)
+       and then "-"'Result.Im = -Right.Im;
+
+   function "*"       (Left : Complex;   Right : Real'Base) return Complex
+   with
+     Global => null,
+     Post   => (if abs Left.Re <= 1.0E15
+                   and then abs Right <= 1.0E15
+                 then "*"'Result.Re = Left.Re * Right)
+       and then (if abs Left.Im <= 1.0E15
+                   and then abs Right <= 1.0E15
+                 then "*"'Result.Im = Left.Im * Right);
+
+   function "*"       (Left : Real'Base; Right : Complex)   return Complex
+   with
+     Global => null,
+     Post   => (if abs Left <= 1.0E15
+                   and then abs Right.Re <= 1.0E15
+                 then "*"'Result.Re = Left * Right.Re)
+       and then (if abs Left <= 1.0E15
+                   and then abs Right.Im <= 1.0E15
+                 then "*"'Result.Im = Left * Right.Im);
+
+   function "/"       (Left : Complex;   Right : Real'Base) return Complex
+   with
+     Global => null,
+     Pre    => Right /= 0.0,
+     Post   => (if abs Left.Re <= 1.0E15
+                   and then abs Right >= 1.0E-15
+                 then "/"'Result.Re = Left.Re / Right)
+       and then (if abs Left.Im <= 1.0E15
+                   and then abs Right >= 1.0E-15
+                 then "/"'Result.Im = Left.Im / Right);
+
+   function "/"       (Left : Real'Base; Right : Complex)   return Complex
+   with
+     Global => null,
+     Pre    => Right.Re /= 0.0 or else Right.Im /= 0.0;
 
    function "+"       (Left : Complex;   Right : Imaginary) return Complex;
    function "+"       (Left : Imaginary; Right : Complex)   return Complex;

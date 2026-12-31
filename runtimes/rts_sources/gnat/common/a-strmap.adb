@@ -35,6 +35,16 @@
 --  is bit-by-bit or character-by-character and therefore rather slow.
 --  Generally for character sets we favor the full 32-byte representation.
 
+--  Ghost code, loop invariants and assertions in this unit are meant for
+--  analysis only, not for run-time checking, as it would be too costly
+--  otherwise. This is enforced by setting the assertion policy to Ignore.
+
+pragma Assertion_Policy (Ghost          => Ignore,
+                         Loop_Invariant => Ignore,
+                         Loop_Variant   => Ignore,
+                         Assert         => Ignore,
+                         Assert_And_Cut => Ignore);
+
 package body Ada.Strings.Maps
   with SPARK_Mode
 is
@@ -123,7 +133,7 @@ is
    ---------------
 
    function To_Domain (Map : Character_Mapping) return Character_Sequence is
-      Result : String (1 .. Map'Length);
+      Result : String (1 .. Map'Length) with Relaxed_Initialization;
       J      : Natural;
    begin
       J := 0;
@@ -132,7 +142,41 @@ is
             J := J + 1;
             Result (J) := C;
          end if;
+
+         pragma Loop_Invariant (J <= Character'Pos (C) + 1);
+         pragma Loop_Invariant (Result (1 .. J)'Initialized);
+         pragma Loop_Invariant (for all K in 1 .. J => Result (K) <= C);
+         pragma Loop_Invariant
+           (SPARK_Proof_Sorted_Character_Sequence (Result (1 .. J)));
+         pragma Loop_Invariant
+           (for all Char in Map'First .. C =>
+              (if Map (Char) /= Char
+               then
+                 (for some K in 1 .. J =>
+                    Result (K)'Initialized and then Result (K) = Char)));
+         pragma Loop_Invariant
+           (for all K in 1 .. J =>
+              Result (K)'Initialized
+                and then Map (Result (K)) /= Result (K));
       end loop;
+
+      pragma Assert (if J > 0 then Map (Result (1)) /= Result (1));
+      pragma Assert (if J > 0 then Map /= Identity);
+      pragma Assert
+        (for all Char in Character => Value (Map, Char) = Map (Char));
+      pragma Assert_And_Cut
+        (J <= 256
+           and then Result (1 .. J)'Initialized
+           and then (if Map = Identity then J = 0)
+           and then
+             SPARK_Proof_Sorted_Character_Sequence (Result (1 .. J))
+           and then
+             (for all Char in Character =>
+                (if Value (Map, Char) /= Char
+                 then (for some K in 1 .. J => Result (K) = Char)))
+           and then
+             (for all K in 1 .. J =>
+                Value (Map, Result (K)) /= Result (K)));
 
       return Result (1 .. J);
    end To_Domain;
@@ -144,7 +188,7 @@ is
    function To_Mapping
      (From, To : Character_Sequence) return Character_Mapping
    is
-      Result   : Character_Mapping;
+      Result   : Character_Mapping with Relaxed_Initialization;
       Inserted : Character_Set := Null_Set;
       From_Len : constant Natural := From'Length;
       To_Len   : constant Natural := To'Length;
@@ -156,6 +200,9 @@ is
 
       for Char in Character loop
          Result (Char) := Char;
+         pragma Loop_Invariant
+           (for all C in Character'First .. Char =>
+              Result (C)'Initialized and then Result (C) = C);
       end loop;
 
       for J in From'Range loop
@@ -165,6 +212,19 @@ is
 
          Result   (From (J)) := To (J - From'First + To'First);
          Inserted (From (J)) := True;
+
+         pragma Loop_Invariant (Result'Initialized);
+         pragma Loop_Invariant
+           (for all K in From'First .. J =>
+              Result (From (K)) = To (K - From'First + To'First)
+                and then Inserted (From (K)));
+         pragma Loop_Invariant
+           (for all Char in Character =>
+              Inserted (Char) =
+                (for some K in From'First .. J => From (K) = Char));
+         pragma Loop_Invariant
+           (for all Char in Character =>
+              (if not Inserted (Char) then Result (Char) = Char));
       end loop;
 
       return Result;
@@ -175,16 +235,73 @@ is
    --------------
 
    function To_Range (Map : Character_Mapping) return Character_Sequence is
-      Result : String (1 .. Map'Length);
+      Result : String (1 .. Map'Length) with Relaxed_Initialization;
       J      : Natural;
+
+      Domain : constant Character_Sequence := To_Domain (Map) with Ghost;
+
+      procedure Lemma_Domain with
+        Ghost,
+        Post =>
+          (for all K in Domain'Range =>
+             (for all L in Domain'Range =>
+                (if K < L then Domain (K) < Domain (L))))
+            and then
+              (for all K in Domain'Range => Map (Domain (K)) /= Domain (K))
+            and then
+              (for all C in Character =>
+                 (if Map (C) /= C
+                  then (for some K in Domain'Range => Domain (K) = C)));
+      --  The elements of the domain are sorted, not only the adjacent ones,
+      --  and they are the characters that Map changes.
+
+      procedure Lemma_Domain is
+      begin
+         for M in Domain'Range loop
+            pragma Loop_Invariant
+              (for all K in 1 .. M =>
+                 (for all L in 1 .. M =>
+                    (if K < L then Domain (K) < Domain (L))));
+         end loop;
+
+         for C in Character loop
+            pragma Assert (Value (Map, C) = Map (C));
+            pragma Loop_Invariant
+              (for all D in Character'First .. C => Value (Map, D) = Map (D));
+         end loop;
+      end Lemma_Domain;
+
    begin
+      Lemma_Domain;
       J := 0;
       for C in Map'Range loop
          if Map (C) /= C then
+            pragma Assert (for some K in Domain'Range => Domain (K) = C);
             J := J + 1;
             Result (J) := Map (C);
+            pragma Assert (J <= Domain'Last);
+            pragma Assert (Domain (J) = C);
+            pragma Assert
+              (for all K in Domain'Range => (if K > J then Domain (K) > C));
          end if;
+
+         pragma Assert
+           (if Map (C) = C
+            then (for all K in Domain'Range => Domain (K) /= C));
+         pragma Assert (for all K in 1 .. J => Domain (K) <= C);
+         pragma Assert (for all K in J + 1 .. Domain'Last => Domain (K) > C);
+         pragma Loop_Invariant (J <= Domain'Last);
+         pragma Loop_Invariant (Result (1 .. J)'Initialized);
+         pragma Loop_Invariant
+           (for all K in Domain'Range =>
+              (if K <= J then Domain (K) <= C else Domain (K) > C));
+         pragma Loop_Invariant
+           (for all K in 1 .. J =>
+              Result (K)'Initialized
+                and then Result (K) = Map (Domain (K)));
       end loop;
+
+      pragma Assert (if J < Domain'Last then Domain (J + 1) > Character'Last);
 
       return Result (1 .. J);
    end To_Range;
@@ -194,7 +311,11 @@ is
    ---------------
 
    function To_Ranges (Set : Character_Set) return Character_Ranges is
-      Max_Ranges : Character_Ranges (1 .. Set'Length / 2 + 1);
+      Max_Ranges : Character_Ranges (1 .. Set'Length / 2 + 1)
+        with Relaxed_Initialization;
+      pragma Warnings (Off, Max_Ranges);
+      --  The first text that reads it is an invariant, for an empty part
+
       Range_Num  : Natural;
       C          : Character;
 
@@ -203,11 +324,47 @@ is
       Range_Num := 0;
 
       loop
+         --  The part of Set before C is known. C is not in Set, except for the
+         --  first character.
+
+         pragma Loop_Invariant
+           (if Range_Num > 0
+            then not Set (C) and then 2 * Range_Num <= Character'Pos (C) + 1);
+         pragma Loop_Invariant
+           (for all J in 1 .. Range_Num => Max_Ranges (J)'Initialized);
+         pragma Loop_Invariant
+           (for all J in 1 .. Range_Num =>
+              Max_Ranges (J).Low <= Max_Ranges (J).High
+                and then Max_Ranges (J).High < C);
+         pragma Loop_Invariant
+           (for all J in 1 .. Range_Num =>
+              (for all Char in Max_Ranges (J).Low .. Max_Ranges (J).High =>
+                 Set (Char)));
+         pragma Loop_Invariant
+           (for all J in 1 .. Range_Num - 1 =>
+              Character'Pos (Max_Ranges (J).High) + 1
+                < Character'Pos (Max_Ranges (J + 1).Low));
+         pragma Loop_Invariant
+           (for all Char in Character =>
+              (if Char < C and then Set (Char)
+               then
+                 (for some J in 1 .. Range_Num =>
+                    Char in Max_Ranges (J).Low .. Max_Ranges (J).High)));
+         pragma Loop_Invariant
+           (if Range_Num > 0
+            then Max_Ranges (Range_Num).High = Character'Pred (C));
+         pragma Loop_Variant (Increases => C, Increases => Range_Num);
+
          --  Skip gap between subsets
 
          while not Set (C) loop
             exit when C = Character'Last;
             C := Character'Succ (C);
+            pragma Loop_Invariant (C > C'Loop_Entry);
+            pragma Loop_Invariant
+              (for all Char in C'Loop_Entry .. Character'Pred (C) =>
+                 not Set (Char));
+            pragma Loop_Variant (Increases => C);
          end loop;
 
          exit when not Set (C);
@@ -218,6 +375,11 @@ is
          --  Span a subset
 
          loop
+            pragma Loop_Invariant (C >= Max_Ranges (Range_Num).Low);
+            pragma Loop_Invariant
+              (for all Char in Max_Ranges (Range_Num).Low .. C =>
+                 (if Char < C then Set (Char)));
+            pragma Loop_Variant (Increases => C);
             exit when not Set (C) or else C = Character'Last;
             C := Character'Succ (C);
          end loop;
@@ -238,7 +400,8 @@ is
    -----------------
 
    function To_Sequence (Set : Character_Set) return Character_Sequence is
-      Result : String (1 .. Character'Pos (Character'Last) + 1);
+      Result : String (1 .. Character'Pos (Character'Last) + 1)
+        with Relaxed_Initialization;
       Count  : Natural := 0;
    begin
       for Char in Set'Range loop
@@ -246,6 +409,18 @@ is
             Count := Count + 1;
             Result (Count) := Char;
          end if;
+
+         pragma Loop_Invariant (Count <= Character'Pos (Char) + 1);
+         pragma Loop_Invariant (Result (1 .. Count)'Initialized);
+         pragma Loop_Invariant
+           (for all K in 1 .. Count => Result (K) <= Char);
+         pragma Loop_Invariant
+           (SPARK_Proof_Sorted_Character_Sequence (Result (1 .. Count)));
+         pragma Loop_Invariant
+           (for all C in Set'First .. Char =>
+              (if Set (C) then (for some K in 1 .. Count => Result (K) = C)));
+         pragma Loop_Invariant
+           (for all K in 1 .. Count => Set (Result (K)));
       end loop;
 
       return Result (1 .. Count);
@@ -261,7 +436,18 @@ is
       for R in Ranges'Range loop
          for C in Ranges (R).Low .. Ranges (R).High loop
             Result (C) := True;
+            pragma Loop_Invariant
+              (for all Char in Character =>
+                 Result (Char) =
+                   (Result'Loop_Entry (Char)
+                      or else Char in Ranges (R).Low .. C));
          end loop;
+
+         pragma Loop_Invariant
+           (for all Char in Character =>
+              Result (Char) =
+                (for some K in Ranges'First .. R =>
+                   Char in Ranges (K).Low .. Ranges (K).High));
       end loop;
 
       return Result;
@@ -272,6 +458,9 @@ is
    begin
       for C in Span.Low .. Span.High loop
          Result (C) := True;
+         pragma Loop_Invariant
+           (for all Char in Character =>
+              Result (Char) = (Char in Span.Low .. C));
       end loop;
 
       return Result;
@@ -282,6 +471,10 @@ is
    begin
       for J in Sequence'Range loop
          Result (Sequence (J)) := True;
+         pragma Loop_Invariant
+           (for all Char in Character =>
+              Result (Char) =
+                (for some K in Sequence'First .. J => Sequence (K) = Char));
       end loop;
 
       return Result;

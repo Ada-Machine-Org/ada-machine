@@ -116,13 +116,26 @@ is
                 Char in Span.Low .. Span.High)))
           and then
        (for all Span of To_Ranges'Result =>
-          (for all Char in Span.Low .. Span.High => Is_In (Char, Set)));
+          (for all Char in Span.Low .. Span.High => Is_In (Char, Set)))
+          and then
+       To_Ranges'Result'First = 1
+          and then
+       To_Ranges'Result'Last in 0 .. 128
+          and then
+       (for all Span of To_Ranges'Result => Span.Low <= Span.High)
+          and then
+
+       --  The ranges are sorted, and there is a gap between two of them, so
+       --  that there is no shorter array.
+
+       (for all J in To_Ranges'Result'Range =>
+          (if J /= To_Ranges'Result'Last
+           then
+             Character'Pos (To_Ranges'Result (J).High) + 1
+               < Character'Pos (To_Ranges'Result (J + 1).Low)));
    --  If Set = Null_Set, then an empty Character_Ranges array is returned;
    --  otherwise, the shortest array of contiguous ranges of Character values
    --  in Set, in increasing order of Low, is returned.
-   --
-   --  The postcondition above does not express that the result is the shortest
-   --  array and that it is sorted.
 
    ----------------------------------
    -- Operations on Character Sets --
@@ -241,6 +254,10 @@ is
      Post =>
        (if Set = Null_Set then To_Sequence'Result'Length = 0)
           and then
+       To_Sequence'Result'First = 1
+          and then
+       To_Sequence'Result'Last in 0 .. 256
+          and then
        (for all Char in Character =>
           (if Is_In (Char, Set)
            then (for some X of To_Sequence'Result => Char = X)))
@@ -328,6 +345,8 @@ is
           and then
        To_Domain'Result'First = 1
           and then
+       To_Domain'Result'Last in 0 .. 256
+          and then
        SPARK_Proof_Sorted_Character_Sequence (To_Domain'Result)
           and then
        (for all Char in Character =>
@@ -344,18 +363,13 @@ is
      Post =>
        To_Range'Result'First = 1
          and then
-       To_Range'Result'Length = To_Domain (Map)'Length
+       To_Range'Result'Last = To_Domain (Map)'Last
          and then
        (for all J in To_Range'Result'Range =>
           To_Range'Result (J) = Value (Map, To_Domain (Map) (J)));
    --  To_Range returns the Character_Sequence value R, such that if D =
    --  To_Domain(Map), then R has the same bounds as D, and D(I) maps to
    --  R(I) for each I in D'Range.
-   --
-   --  A direct encoding of the Ada RM would be the postcondition
-   --    To_Range'Result'Last = To_Domain (Map)'Last
-   --  which is not provable unless the postcondition of To_Domain is also
-   --  strengthened to state the value of the high bound for an empty result.
 
    type Character_Mapping_Function is
       access function (From : Character) return Character;

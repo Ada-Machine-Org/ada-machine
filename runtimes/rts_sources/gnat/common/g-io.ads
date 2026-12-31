@@ -42,7 +42,8 @@ package GNAT.IO
 with
   SPARK_Mode,
   Abstract_State => (File_System),
-  Initializes    => (File_System)
+  Initializes    => (File_System),
+  Always_Terminates
 is
    pragma Preelaborate;
 

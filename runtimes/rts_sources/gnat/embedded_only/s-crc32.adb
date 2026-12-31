@@ -29,7 +29,10 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
-package body System.CRC32 is
+package body System.CRC32 with SPARK_Mode is
+
+   pragma Assertion_Policy (Ghost  => Ignore,
+                            Assert => Ignore);
 
    Init   : constant CRC32 := 16#FFFF_FFFF#;  -- Initial value
    XorOut : constant CRC32 := 16#FFFF_FFFF#;  -- To compute final result.
@@ -104,6 +107,23 @@ package body System.CRC32 is
       16#B366_7A2E#, 16#C461_4AB8#, 16#5D68_1B02#, 16#2A6F_2B94#,
       16#B40B_BE37#, 16#C30C_8EA1#, 16#5A05_DF1B#, 16#2D02_EF8D#];
 
+   procedure Prove_Split (High, Low : CRC32) with
+     Ghost,
+     Global => null,
+     Pre    => (High and 16#0000_00FF#) = 0,
+     Post   => Updated (High xor Low, Character'Val (0)) =
+                 (Shift_Right (High, 8)
+                    xor Updated (Low, Character'Val (0)));
+   --  Lemma: what is above the lowest byte is only shifted
+
+   procedure Prove_Shifted (High, Low : CRC32) with
+     Ghost,
+     Global => null,
+     Pre    => (High and 1) = 0,
+     Post   => Shifted (High xor Low) =
+                 (Shift_Right (High, 1) xor Shifted (Low));
+   --  The same for one bit
+
    ---------------
    -- Get_Value --
    ---------------
@@ -122,6 +142,35 @@ package body System.CRC32 is
       C := Init;
    end Initialize;
 
+   -------------------
+   -- Prove_Shifted --
+   -------------------
+
+   procedure Prove_Shifted (High, Low : CRC32) is null;
+
+   -----------------
+   -- Prove_Split --
+   -----------------
+
+   procedure Prove_Split (High, Low : CRC32) is
+      L1 : constant CRC32 := Shifted (Low);
+      L2 : constant CRC32 := Shifted (L1);
+      L3 : constant CRC32 := Shifted (L2);
+      L4 : constant CRC32 := Shifted (L3);
+      L5 : constant CRC32 := Shifted (L4);
+      L6 : constant CRC32 := Shifted (L5);
+      L7 : constant CRC32 := Shifted (L6);
+   begin
+      Prove_Shifted (High, Low);
+      Prove_Shifted (Shift_Right (High, 1), L1);
+      Prove_Shifted (Shift_Right (High, 2), L2);
+      Prove_Shifted (Shift_Right (High, 3), L3);
+      Prove_Shifted (Shift_Right (High, 4), L4);
+      Prove_Shifted (Shift_Right (High, 5), L5);
+      Prove_Shifted (Shift_Right (High, 6), L6);
+      Prove_Shifted (Shift_Right (High, 7), L7);
+   end Prove_Split;
+
    ------------
    -- Update --
    ------------
@@ -129,6 +178,15 @@ package body System.CRC32 is
    procedure Update (C : in out CRC32; Value : Character) is
       V : constant CRC32 := CRC32 (Character'Pos (Value));
    begin
+      pragma Assert (V <= 16#FF#);
+      pragma Assert ((V xor (C and 16#0000_00FF#)) <= 16#FF#);
+      Prove_Split (C and 16#FFFF_FF00#, V xor (C and 16#0000_00FF#));
+      pragma Assert
+        (((C and 16#FFFF_FF00#) xor (V xor (C and 16#0000_00FF#))) =
+           (C xor V));
+      pragma Assert
+        (for all K in Table'Range =>
+           Table (K) = Updated (K, Character'Val (0)));
       C := Shift_Right (C, 8) xor Table (V xor (C and 16#0000_00FF#));
    end Update;
 

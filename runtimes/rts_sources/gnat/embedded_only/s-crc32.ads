@@ -56,22 +56,47 @@
 
 with Interfaces;
 
-package System.CRC32 with Pure, Always_Terminates is
+package System.CRC32 with Pure, SPARK_Mode, Always_Terminates is
+
+   --  The contracts are for analysis only and not executed
+
+   pragma Assertion_Policy (Post   => Ignore,
+                            Ghost  => Ignore,
+                            Assert => Ignore);
 
    type CRC32 is new Interfaces.Unsigned_32;
    --  Used to represent CRC32 values, which are 32 bit bit-strings
 
-   procedure Initialize (C : out CRC32);
+   function Shifted (C : CRC32) return CRC32 is
+     (Shift_Right (C, 1)
+        xor (if (C and 1) = 1 then 16#EDB8_8320# else 0))
+     with Ghost;
+   --  C after one bit: a division by the polynomial of IEEE 802.3, with the
+   --  lowest bit first
+
+   function Updated (C : CRC32; Value : Character) return CRC32 is
+     (Shifted (Shifted (Shifted (Shifted (Shifted (Shifted (Shifted (Shifted
+        (C xor Character'Pos (Value))))))))))
+     with Ghost;
+   --  C after the eight bits of Value
+
+   procedure Initialize (C : out CRC32)
+     with Global => null,
+          Post   => C = 16#FFFF_FFFF#;
    pragma Inline (Initialize);
    --  Initialize CRC value by assigning the standard Init value (16#FFFF_FFFF)
 
    procedure Update
      (C     : in out CRC32;
-      Value : Character);
+      Value : Character)
+     with Global => null,
+          Post   => C = Updated (C'Old, Value);
    pragma Inline (Update);
    --  Evolve CRC by including the contribution from Character'Pos (Value)
 
-   function Get_Value (C : CRC32) return Interfaces.Unsigned_32;
+   function Get_Value (C : CRC32) return Interfaces.Unsigned_32
+     with Global => null,
+          Post   => CRC32 (Get_Value'Result) = (C xor 16#FFFF_FFFF#);
    pragma Inline (Get_Value);
    --  Get_Value computes the CRC32 value by performing an XOR with the
    --  standard XorOut value (16#FFFF_FFFF). Note that this does not

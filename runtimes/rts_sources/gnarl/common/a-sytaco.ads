@@ -59,12 +59,14 @@ is
    procedure Set_True (S : in out Suspension_Object) with
      Global  => null,
      Depends => (S    => null,
-                 null => S);
+                 null => S),
+     Always_Terminates;
 
    procedure Set_False (S : in out Suspension_Object) with
      Global  => null,
      Depends => (S    => null,
-                 null => S);
+                 null => S),
+     Always_Terminates;
 
    function Current_State (S : Suspension_Object) return Boolean with
      Volatile_Function,
@@ -73,7 +75,9 @@ is
    procedure Suspend_Until_True (S : in out Suspension_Object) with
      Global  => null,
      Depends => (S    => null,
-                 null => S);
+                 null => S),
+     Always_Terminates => False;
+   --  Waits for as long as nobody calls Set_True
 
 private
    pragma SPARK_Mode (Off);

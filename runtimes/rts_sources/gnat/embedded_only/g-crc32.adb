@@ -31,7 +31,76 @@
 
 with Ada.Unchecked_Conversion;
 
-package body GNAT.CRC32 is
+package body GNAT.CRC32 with SPARK_Mode is
+
+   pragma Assertion_Policy (Ghost          => Ignore,
+                            Assert         => Ignore,
+                            Loop_Invariant => Ignore);
+
+   -----------------
+   -- Prove_Parts --
+   -----------------
+
+   procedure Prove_Parts (C : CRC32; Value : String; Middle : Positive) is
+   begin
+      for K in Value'First .. Middle loop
+         pragma Loop_Invariant
+           (Updated (C, Value (Value'First .. Middle), K) =
+              Updated (C, Value, K));
+      end loop;
+
+      for K in Middle + 1 .. Value'Last loop
+         pragma Loop_Invariant
+           (Updated
+              (Updated (C, Value (Value'First .. Middle), Middle),
+               Value (Middle + 1 .. Value'Last), K) =
+              Updated (C, Value, K));
+      end loop;
+   end Prove_Parts;
+
+   procedure Prove_Parts
+     (C      : CRC32;
+      Value  : Ada.Streams.Stream_Element_Array;
+      Middle : Ada.Streams.Stream_Element_Offset) is
+   begin
+      for K in Value'First .. Middle loop
+         pragma Loop_Invariant
+           (Updated (C, Value (Value'First .. Middle), K) =
+              Updated (C, Value, K));
+      end loop;
+
+      for K in Middle + 1 .. Value'Last loop
+         pragma Loop_Invariant
+           (Updated
+              (Updated (C, Value (Value'First .. Middle), Middle),
+               Value (Middle + 1 .. Value'Last), K) =
+              Updated (C, Value, K));
+      end loop;
+   end Prove_Parts;
+
+   ----------------
+   -- Prove_Same --
+   ----------------
+
+   procedure Prove_Same (C : CRC32; Left, Right : String) is
+   begin
+      for K in Left'Range loop
+         pragma Loop_Invariant
+           (Updated (C, Left, K) =
+              Updated (C, Right, Right'First + (K - Left'First)));
+      end loop;
+   end Prove_Same;
+
+   procedure Prove_Same
+     (C           : CRC32;
+      Left, Right : Ada.Streams.Stream_Element_Array) is
+   begin
+      for K in Left'Range loop
+         pragma Loop_Invariant
+           (Updated (C, Left, K) =
+              Updated (C, Right, Right'First + (K - Left'First)));
+      end loop;
+   end Prove_Same;
 
    ------------
    -- Update --
@@ -41,13 +110,12 @@ package body GNAT.CRC32 is
    begin
       for K in Value'Range loop
          Update (C, Value (K));
+         pragma Loop_Invariant (C = Updated (C'Loop_Entry, Value, K));
       end loop;
    end Update;
 
    procedure Update (C : in out CRC32; Value : Ada.Streams.Stream_Element) is
-      function To_Char is new Ada.Unchecked_Conversion
-        (Ada.Streams.Stream_Element, Character);
-      V : constant Character := To_Char (Value);
+      V : constant Character := Character'Val (Value);
    begin
       Update (C, V);
    end Update;
@@ -59,6 +127,7 @@ package body GNAT.CRC32 is
    begin
       for K in Value'Range loop
          Update (C, Value (K));
+         pragma Loop_Invariant (C = Updated (C'Loop_Entry, Value, K));
       end loop;
    end Update;
 
@@ -79,6 +148,7 @@ package body GNAT.CRC32 is
    begin
       for K in Value'Range loop
          Wide_Update (C, Value (K));
+         pragma Loop_Invariant (True);
       end loop;
    end Wide_Update;
 

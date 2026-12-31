@@ -8,7 +8,8 @@ pragma Restrictions (No_Elaboration_Code);
 package System.Chip_Reset with SPARK_Mode is
    pragma Preelaborate;
 
-   procedure Request with Always_Terminates;
+   procedure Request
+     with Global => null, Always_Terminates;
    --  Asks for a reset. It may return before the reset happens.
 
 end System.Chip_Reset;

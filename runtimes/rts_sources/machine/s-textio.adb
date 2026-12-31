@@ -6,7 +6,9 @@
 
 with System.Console;
 
-package body System.Text_IO is
+package body System.Text_IO
+  with SPARK_Mode
+is
 
    procedure Initialize is null;
 

@@ -32,14 +32,22 @@
 --  This package defines the console I/O interface for the simplified version
 --  of ``Ada.Text_IO`` used in embedded systems with limited I/O capabilities.
 
-package System.Text_IO is
+with System.Console;
+
+package System.Text_IO
+  with SPARK_Mode
+is
    pragma Preelaborate;
+
+   pragma Assertion_Policy (Post => Ignore);
+   --  The postconditions are for the analysis of programs
 
    --  The interface uses two subprograms for each direction: one for the ready
    --  status and one for the action. This is done on purpose to avoid busy
    --  waiting loops in the body.
 
-   procedure Initialize;
+   procedure Initialize
+     with Global => null, Always_Terminates;
    --  Must be called before all other subprograms to initialize the service.
    --  We avoid the use of elaboration to make this package preelaborated.
 
@@ -51,18 +59,21 @@ package System.Text_IO is
    --  Output  --
    --------------
 
-   function Is_Tx_Ready return Boolean;
+   function Is_Tx_Ready return Boolean
+     with Global => null, Post => Is_Tx_Ready'Result;
    --  Return True if it is possible to call Put. This function can be used for
    --  checking that the output register of an UART is empty before write a
    --  new character on it. For non blocking output system, this function can
    --  always return True. Once this function has returned True, it must always
    --  return True before the next call to Put.
 
-   procedure Put (C : Character);
+   procedure Put (C : Character)
+     with Global => (In_Out => System.Console.State), Always_Terminates;
    --  Write a character on the console. Must be called only when Is_Tx_Ready
    --  has returned True before, otherwise its behavior is undefined.
 
-   function Use_Cr_Lf_For_New_Line return Boolean;
+   function Use_Cr_Lf_For_New_Line return Boolean
+     with Global => null, Post => not Use_Cr_Lf_For_New_Line'Result;
    --  Return True if New_Line should output CR + LF, otherwise it will output
    --  only LF.
 
@@ -70,12 +81,18 @@ package System.Text_IO is
    --  Input  --
    -------------
 
-   function Is_Rx_Ready return Boolean;
+   function Is_Rx_Ready return Boolean
+     with Volatile_Function, Global => (Input => System.Console.State),
+          Post => (if Is_Rx_Ready'Result then System.Console.Has_Input);
    --  Return True is a character can be read by Get. On systems where is it
    --  difficult or impossible to know wether a character is available, this
    --  function can always return True and Get will be blocking.
 
-   function Get return Character;
+   function Get return Character
+     with Side_Effects, Global => (In_Out => System.Console.State),
+          Always_Terminates,
+          Post => (if not System.Console.Has_Input
+                   then Get'Result = ASCII.NUL);
    --  Read a character from the console. Must be called only when Is_Rx_Ready
    --  has returned True, otherwise behavior is undefined.
 end System.Text_IO;

@@ -46,6 +46,11 @@ generic
 package GNAT.Bounded_Buffers is
    pragma Pure;
 
+   --  The postcondition in this unit is meant for analysis only, not for
+   --  run-time checking, in order not to slow down the operations.
+
+   pragma Assertion_Policy (Post => Ignore);
+
    type Content is array (Positive range <>) of Element;
    --  Content is an internal artefact that cannot be hidden because protected
    --  types cannot contain type declarations.
@@ -64,22 +69,30 @@ package GNAT.Bounded_Buffers is
    is
       pragma Priority (Ceiling);
 
-      entry Insert (Item : Element);
+      entry Insert (Item : Element) with
+        Global => null,
+        Always_Terminates => False;
       --  Insert Item into the buffer, blocks caller until space is available
 
-      entry Remove (Item : out Element);
+      entry Remove (Item : out Element) with
+        Global => null,
+        Always_Terminates => False;
       --  Remove next available Element from buffer. Blocks caller until an
       --  Element is available.
 
-      function Empty return Boolean;
+      function Empty return Boolean with
+        Global => null;
       --  Returns whether the instance contains any Elements.
       --  Note: State may change immediately after call returns.
 
-      function Full return Boolean;
+      function Full return Boolean with
+        Global => null;
       --  Returns whether any space remains within the instance.
       --  Note: State may change immediately after call returns.
 
-      function Extent return Natural;
+      function Extent return Natural with
+        Global => null,
+        Post   => Extent'Result <= Capacity;
       --  Returns the number of Element values currently held
       --  within the instance.
       --  Note: State may change immediately after call returns.

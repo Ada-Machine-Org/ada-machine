@@ -29,9 +29,38 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Ghost code, loop invariants and assertions in this unit are meant for
+--  analysis only, not for run-time checking, as it would be too costly
+--  otherwise. This is enforced by setting the assertion policy to Ignore.
+
+pragma Assertion_Policy (Ghost          => Ignore,
+                         Loop_Invariant => Ignore,
+                         Loop_Variant   => Ignore,
+                         Assert         => Ignore);
+
 package body Interfaces.C
   with SPARK_Mode
 is
+
+   --------------------
+   -- C_Length_Ghost --
+   --------------------
+
+   --  Case of char_array
+
+   function C_Length_Ghost (Item : char_array) return size_t is
+   begin
+      for J in Item'Range loop
+         if Item (J) = nul then
+            return J - Item'First;
+         end if;
+
+         pragma Loop_Invariant
+           (for all K in Item'First .. J => Item (K) /= nul);
+      end loop;
+
+      raise Program_Error;
+   end C_Length_Ghost;
 
    -----------------------
    -- Is_Nul_Terminated --
@@ -45,6 +74,9 @@ is
          if Item (J) = nul then
             return True;
          end if;
+
+         pragma Loop_Invariant
+           (for all K in Item'First .. J => Item (K) /= nul);
       end loop;
 
       return False;
@@ -75,6 +107,10 @@ is
          From := Item'First;
 
          loop
+            pragma Loop_Invariant
+              (From in Item'First .. Item'First + C_Length_Ghost (Item));
+            pragma Loop_Variant (Increases => From);
+
             if From > Item'Last then
                raise Terminator_Error;
             elsif Item (From) = nul then
@@ -91,10 +127,18 @@ is
       end if;
 
       declare
-         R : String (1 .. Count);
+         Count_Cst : constant Natural := Count;
+         --  GNATprove wants bounds that do not depend on a variable
+         R : String (1 .. Count_Cst) with Relaxed_Initialization;
       begin
          for J in R'Range loop
             R (J) := To_Ada (Item (size_t (J) - 1 + Item'First));
+
+            pragma Loop_Invariant
+              (for all K in 1 .. J => R (K)'Initialized);
+            pragma Loop_Invariant
+              (for all K in 1 .. J =>
+                 R (K) = To_Ada (Item (size_t (K) - 1 + Item'First)));
          end loop;
 
          return R;
@@ -116,6 +160,10 @@ is
       if Trim_Nul then
          From := Item'First;
          loop
+            pragma Loop_Invariant
+              (From in Item'First .. Item'First + C_Length_Ghost (Item));
+            pragma Loop_Variant (Increases => From);
+
             if From > Item'Last then
                raise Terminator_Error;
             elsif Item (From) = nul then
@@ -141,6 +189,16 @@ is
          for J in 1 .. Count loop
             Target (To) := Character (Item (From));
 
+            pragma Loop_Invariant
+              (From = Item'First + size_t (J - 1)
+                 and then To = Target'First + (J - 1));
+            pragma Loop_Invariant
+              (for all K in Target'First .. To => Target (K)'Initialized);
+            pragma Loop_Invariant
+              (for all K in Target'First .. To =>
+                 Target (K) =
+                   To_Ada (Item (size_t (K - Target'First) + Item'First)));
+
             --  Avoid possible overflow when incrementing To in the last
             --  iteration of the loop.
             exit when J = Count;
@@ -148,6 +206,10 @@ is
             From := From + 1;
             To   := To + 1;
          end loop;
+
+         pragma Assert
+           (for all K in Target'First .. Target'First + (Count - 1) =>
+              Target (K)'Initialized);
       end if;
    end To_Ada;
 
@@ -171,10 +233,18 @@ is
    begin
       if Append_Nul then
          declare
-            R : char_array (0 .. Item'Length);
+            R : char_array (0 .. Item'Length)
+              with Relaxed_Initialization;
          begin
             for J in Item'Range loop
                R (size_t (J - Item'First)) := To_C (Item (J));
+
+               pragma Loop_Invariant
+                 (for all K in 0 .. size_t (J - Item'First) =>
+                    R (K)'Initialized);
+               pragma Loop_Invariant
+                 (for all K in Item'First .. J =>
+                    R (size_t (K - Item'First)) = To_C (Item (K)));
             end loop;
 
             R (R'Last) := nul;
@@ -199,10 +269,18 @@ is
 
          else
             declare
-               R : char_array (0 .. Item'Length - 1);
+               R : char_array (0 .. Item'Length - 1)
+                 with Relaxed_Initialization;
             begin
                for J in Item'Range loop
                   R (size_t (J - Item'First)) := To_C (Item (J));
+
+                  pragma Loop_Invariant
+                    (for all K in 0 .. size_t (J - Item'First) =>
+                       R (K)'Initialized);
+                  pragma Loop_Invariant
+                    (for all K in Item'First .. J =>
+                       R (size_t (K - Item'First)) = To_C (Item (K)));
                end loop;
 
                return R;
@@ -229,6 +307,15 @@ is
          To := Target'First;
          for From in Item'Range loop
             Target (To) := char (Item (From));
+
+            pragma Loop_Invariant
+              (To = Target'First + size_t (From - Item'First));
+            pragma Loop_Invariant
+              (for all K in Target'First .. To => Target (K)'Initialized);
+            pragma Loop_Invariant
+              (for all K in Item'First .. From =>
+                 Target (Target'First + size_t (K - Item'First)) =
+                   To_C (Item (K)));
 
             To := To + 1;
          end loop;

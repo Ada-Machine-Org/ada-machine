@@ -41,6 +41,13 @@
 
 --  RQ 1: Provide the specification of the Ada.Calendar package.
 
+--  The contracts of this unit are meant for analysis only, not for run-time
+--  checking. This is enforced by setting the assertion policy to Ignore.
+--  Time_Error is raised as before.
+
+pragma Assertion_Policy (Pre  => Ignore,
+                         Post => Ignore);
+
 package Ada.Calendar with
   SPARK_Mode,
   Abstract_State => (Clock_Time with Synchronous),
@@ -72,16 +79,20 @@ is
    --  RQ 2.9: This function shall return the current time in days which
    --  elapsed since 17'th November 1858.
 
-   function Year    (Date : Time) return Year_Number;
+   function Year    (Date : Time) return Year_Number with
+     Global => null;
    --  RQ 2.19: This function shall return year of the specified time.
 
-   function Month   (Date : Time) return Month_Number;
+   function Month   (Date : Time) return Month_Number with
+     Global => null;
    --  RQ 2.11: This function shall return month of the specified time.
 
-   function Day     (Date : Time) return Day_Number;
+   function Day     (Date : Time) return Day_Number with
+     Global => null;
    --  RQ 2.10: This function shall return day of the specified time.
 
-   function Seconds (Date : Time) return Day_Duration;
+   function Seconds (Date : Time) return Day_Duration with
+     Global => null;
    --  RQ 2.12: This function shall return seconds of the specified time.
 
    procedure Split
@@ -89,7 +100,15 @@ is
       Year    : out Year_Number;
       Month   : out Month_Number;
       Day     : out Day_Number;
-      Seconds : out Day_Duration);
+      Seconds : out Day_Duration)
+   with
+     Always_Terminates,
+     Global => null,
+     Post   =>
+       Year = Ada.Calendar.Year (Date)
+         and then Month = Ada.Calendar.Month (Date)
+         and then Day = Ada.Calendar.Day (Date)
+         and then Seconds = Ada.Calendar.Seconds (Date);
    --  RQ 2.13: This function shall get a Gregorian date (year number, month
    --  number, day number and duration) corresponding to the specified value
    --  of the Time type.
@@ -102,50 +121,84 @@ is
       Month   : Month_Number;
       Day     : Day_Number;
       Seconds : Day_Duration := 0.0)
-     return    Time;
+     return    Time
+   with
+     Global => null,
+     Pre    =>
+       Day <=
+         (case Month is
+            when 4 | 6 | 9 | 11 => 30,
+            when 2              => (if Year mod 4 = 0 then 29 else 28),
+            when others         => 31),
+     Post   =>
+       (if Seconds < 86_400.0
+        then
+          Ada.Calendar.Year (Time_Of'Result) = Year
+            and then Ada.Calendar.Month (Time_Of'Result) = Month
+            and then Ada.Calendar.Day (Time_Of'Result) = Day
+            and then Ada.Calendar.Seconds (Time_Of'Result) = Seconds);
    --  RQ 2.14: This function shall convert the specified Greogorian date into
    --  a value of type Time.
    --  RQ 2.14.1: If the specified values do not represent a valid Gregorian
    --  calendar date, then raise the Time_Error.
 
-   function "+" (Left : Time;     Right : Duration) return Time;
+   function "+" (Left : Time;     Right : Duration) return Time with
+     Global => null,
+     Post   => "+"'Result - Left = Right;
    --  RQ 2.1: This function shall add the specified duration to the given
    --  point in time.
    --  RQ 2.1-1: If the result is not representable in the type Time, then
    --  raise the Time_Error.
 
-   function "+" (Left : Duration; Right : Time)     return Time;
+   function "+" (Left : Duration; Right : Time)     return Time with
+     Global => null,
+     Post   => "+"'Result - Right = Left;
    --  RQ 2.2: This function shall add the specified duration to the given
    --  point in time.
    --  RQ 2.2-1: If the result is not representable in the type Time, then
    --  raise the Time_Error.
 
-   function "-" (Left : Time;     Right : Duration) return Time;
+   function "-" (Left : Time;     Right : Duration) return Time with
+     Global => null,
+     Post   => Left - "-"'Result = Right;
    --  RQ 2.3: This function shall subtract the specified duration from the
    --  given point in time.
    --  RQ 2.3-1: If the result is not representable in the type Time, then
    --  raise the Time_Error.
 
-   function "-" (Left : Time;     Right : Time)     return Duration;
+   function "-" (Left : Time;     Right : Time)     return Duration with
+     Global => null,
+     Post   =>
+       ("-"'Result = 0.0) = (Left = Right)
+         and then ("-"'Result > 0.0) = (Right < Left)
+         and then ("-"'Result < 0.0) = (Left < Right);
    --  RQ 2.4: This function shall determine the amount of time which elapsed
    --  since <Left> point in time till <Right>.
    --  RQ 2.4-1: If the result is not representable in the type Duration, then
    --  raise the Time_Error.
 
-   function "<"  (Left, Right : Time) return Boolean;
+   function "<"  (Left, Right : Time) return Boolean with
+     Global => null,
+     Post   => (if "<"'Result then Left /= Right);
    --  RQ 2.5: This function shall return True if the <Left> point in time is
    --  before the <Right> point in time, False otherwise.
 
-   function "<=" (Left, Right : Time) return Boolean;
+   function "<=" (Left, Right : Time) return Boolean with
+     Global => null,
+     Post   => "<="'Result = (Left < Right or else Left = Right);
    --  RQ 2.6: This function shall return True if both times are equal or the
    --  <Left> point in time is before the <Right> point in time, False
    --  otherwise.
 
-   function ">"  (Left, Right : Time) return Boolean;
+   function ">"  (Left, Right : Time) return Boolean with
+     Global => null,
+     Post   => ">"'Result = (Right < Left);
    --  RQ 2.7: This function shall return True if the <Left> point in time is
    --  after the <Right> point in time, False otherwise.
 
-   function ">=" (Left, Right : Time) return Boolean;
+   function ">=" (Left, Right : Time) return Boolean with
+     Global => null,
+     Post   => ">="'Result = (Right < Left or else Left = Right);
    --  RQ 2.8: This function shall return True if both times are equal or the
    --  <Left> point in time is after the <Right> point in time, False
    --  otherwise.

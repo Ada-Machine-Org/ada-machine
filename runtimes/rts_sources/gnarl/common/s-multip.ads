@@ -13,6 +13,8 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Changed from the original: Global has been added.
+
 with System.BB.Parameters;
 
 package System.Multiprocessors is
@@ -24,7 +26,8 @@ package System.Multiprocessors is
 
    Not_A_Specific_CPU : constant CPU_Range := 0;
 
-   function Number_Of_CPUs return CPU;
+   function Number_Of_CPUs return CPU with
+     Global => null;
    pragma Inline (Number_Of_CPUs);
    --  Number of available CPUs
 

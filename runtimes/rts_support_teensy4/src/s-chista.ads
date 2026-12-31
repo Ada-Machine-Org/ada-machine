@@ -16,6 +16,7 @@ package System.Chip_Start
        Initializes    => Hardware
 is
    pragma Preelaborate;
+   use all type System.Clock_Status.Status;
 
    procedure Initialize
      with Export, Convention => C, External_Name => "__gnat_clock_init",
@@ -23,5 +24,6 @@ is
                                 System.IMXRT_MPU.Hardware,
                                 System.IMXRT_Temperature.Hardware),
                      Output => System.Clock_Status.Current),
-          Always_Terminates;
+          Always_Terminates,
+          Post => System.Clock_Status.Current /= Not_Run;
 end System.Chip_Start;

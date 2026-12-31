@@ -33,10 +33,12 @@
 --  platforms it will return to the monitor or reset the board. For OS
 --  platforms the process will exit.
 
-package System.Machine_Reset is
+package System.Machine_Reset
+  with SPARK_Mode
+is
    pragma Preelaborate;
 
-   procedure Stop;
+   procedure Stop with Global => null, Always_Terminates => False;
    pragma No_Return (Stop);
    pragma Export (C, Stop, "__gnat_stop");
    --  Abruptly stop the program

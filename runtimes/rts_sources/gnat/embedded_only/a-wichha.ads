@@ -13,6 +13,14 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Changed from the original: the contracts
+
+--  The contracts of this unit are meant for analysis only, not for run-time
+--  checking. This is enforced by setting the assertion policy to Ignore. The
+--  exceptions of the standard are raised as before.
+
+pragma Assertion_Policy (Post => Ignore);
+
 package Ada.Wide_Characters.Handling is
    pragma Pure;
 
@@ -112,37 +120,88 @@ package Ada.Wide_Characters.Handling is
    --  Returns True if the Wide_Character designated by Item is categorized as
    --  graphic_character, otherwise returns False.
 
-   function To_Lower (Item : Wide_Character) return Wide_Character;
+   function To_Lower (Item : Wide_Character) return Wide_Character
+   with
+     Post =>
+
+       --  The characters of ASCII
+
+       (if Wide_Character'Pos (Item) <= 16#7F#
+        then
+          To_Lower'Result =
+            (if Item in 'A' .. 'Z'
+             then Wide_Character'Val (Wide_Character'Pos (Item) + 32)
+             else Item));
    pragma Inline (To_Lower);
    --  Returns the Simple Lowercase Mapping of the Wide_Character designated by
    --  Item. If the Simple Lowercase Mapping does not exist for the
    --  Wide_Character designated by Item, then the value of Item is returned.
 
-   function To_Lower (Item : Wide_String) return Wide_String;
+   function To_Lower (Item : Wide_String) return Wide_String
+   with
+     Post =>
+       To_Lower'Result'First = Item'First
+         and then To_Lower'Result'Last = Item'Last
+         and then
+           (for all J in Item'Range =>
+              To_Lower'Result (J) = To_Lower (Item (J)));
    --  Returns the result of applying the To_Lower Wide_Character to
    --  Wide_Character conversion to each element of the Wide_String designated
    --  by Item. The result is the null Wide_String if the value of the formal
    --  parameter is the null Wide_String.
 
-   function To_Upper (Item : Wide_Character) return Wide_Character;
+   function To_Upper (Item : Wide_Character) return Wide_Character
+   with
+     Post =>
+
+       --  The characters of ASCII
+
+       (if Wide_Character'Pos (Item) <= 16#7F#
+        then
+          To_Upper'Result =
+            (if Item in 'a' .. 'z'
+             then Wide_Character'Val (Wide_Character'Pos (Item) - 32)
+             else Item));
    pragma Inline (To_Upper);
    --  Returns the Simple Uppercase Mapping of the Wide_Character designated by
    --  Item. If the Simple Uppercase Mapping does not exist for the
    --  Wide_Character designated by Item, then the value of Item is returned.
 
-   function To_Upper (Item : Wide_String) return Wide_String;
+   function To_Upper (Item : Wide_String) return Wide_String
+   with
+     Post =>
+       To_Upper'Result'First = Item'First
+         and then To_Upper'Result'Last = Item'Last
+         and then
+           (for all J in Item'Range =>
+              To_Upper'Result (J) = To_Upper (Item (J)));
    --  Returns the result of applying the To_Upper Wide_Character to
    --  Wide_Character conversion to each element of the Wide_String designated
    --  by Item. The result is the null Wide_String if the value of the formal
    --  parameter is the null Wide_String.
 
-   function To_Basic (Item : Wide_Character) return Wide_Character;
+   function To_Basic (Item : Wide_Character) return Wide_Character
+   with
+     Post =>
+
+       --  The characters of ASCII
+
+       (if Wide_Character'Pos (Item) <= 16#7F#
+        then
+          To_Basic'Result = Item);
    pragma Inline (To_Basic);
    --  Returns the Wide_Character whose code point is given by the first value
    --  of its Decomposition Mapping in the code charts of ISO/IEC 10646:2017 if
    --  any, returns Item otherwise.
 
-   function To_Basic (Item : Wide_String) return Wide_String;
+   function To_Basic (Item : Wide_String) return Wide_String
+   with
+     Post =>
+       To_Basic'Result'First = Item'First
+         and then To_Basic'Result'Last = Item'Last
+         and then
+           (for all J in Item'Range =>
+              To_Basic'Result (J) = To_Basic (Item (J)));
    --  Returns the result of applying the To_Basic conversion to each
    --  Wide_Character element of the Wide_String designated by Item. The result
    --  is the null Wide_String if the value of the formal parameter is the null

@@ -33,7 +33,17 @@
 --  (supporting alternative byte ordering), and by the ``GNAT.Byte_Swapping``
 --  run-time package which provides user level routines for byte swapping.
 
+--  The contracts in this unit are meant for analysis only, not for run-time
+--  checking. They are written with Contract_Cases, as the compiler makes a
+--  function with code of an intrinsic function that has a postcondition, even
+--  of one that is ignored.
+
+pragma Assertion_Policy (Contract_Cases => Ignore);
+
 with Interfaces;
+use type Interfaces.Unsigned_16;
+use type Interfaces.Unsigned_32;
+use type Interfaces.Unsigned_64;
 
 package System.Byte_Swapping is
 
@@ -44,13 +54,39 @@ package System.Byte_Swapping is
    subtype U64  is Interfaces.Unsigned_64;
    subtype U128 is Interfaces.Unsigned_128;
 
-   function Bswap_16 (X : U16) return U16;
+   function Bswap_16 (X : U16) return U16 with
+     Global         => null,
+     Contract_Cases =>
+       (others =>
+          Bswap_16'Result =
+            (Interfaces.Shift_Left (X, 8)
+               or Interfaces.Shift_Right (X, 8)));
    pragma Import (Intrinsic, Bswap_16, "__builtin_bswap16");
 
-   function Bswap_32 (X : U32) return U32;
+   function Bswap_32 (X : U32) return U32 with
+     Global         => null,
+     Contract_Cases =>
+       (others =>
+          Bswap_32'Result =
+            (Interfaces.Shift_Left (X, 24)
+               or (Interfaces.Shift_Left (X, 8) and 16#00FF_0000#)
+               or (Interfaces.Shift_Right (X, 8) and 16#0000_FF00#)
+               or Interfaces.Shift_Right (X, 24)));
    pragma Import (Intrinsic, Bswap_32, "__builtin_bswap32");
 
-   function Bswap_64 (X : U64) return U64;
+   function Bswap_64 (X : U64) return U64 with
+     Global         => null,
+     Contract_Cases =>
+       (others =>
+          Bswap_64'Result =
+            (Interfaces.Shift_Left (X, 56)
+               or (Interfaces.Shift_Left (X, 40) and 16#00FF_0000_0000_0000#)
+               or (Interfaces.Shift_Left (X, 24) and 16#0000_FF00_0000_0000#)
+               or (Interfaces.Shift_Left (X, 8) and 16#0000_00FF_0000_0000#)
+               or (Interfaces.Shift_Right (X, 8) and 16#0000_0000_FF00_0000#)
+               or (Interfaces.Shift_Right (X, 24) and 16#0000_0000_00FF_0000#)
+               or (Interfaces.Shift_Right (X, 40) and 16#0000_0000_0000_FF00#)
+               or Interfaces.Shift_Right (X, 56)));
    pragma Import (Intrinsic, Bswap_64, "__builtin_bswap64");
 
    function Bswap_128 (X : U128) return U128;

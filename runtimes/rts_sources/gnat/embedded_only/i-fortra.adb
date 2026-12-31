@@ -29,6 +29,11 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Loop invariants in this unit are meant for analysis only, not for run-time
+--  checking
+
+pragma Assertion_Policy (Loop_Invariant => Ignore);
+
 package body Interfaces.Fortran is
 
    ------------
@@ -37,19 +42,29 @@ package body Interfaces.Fortran is
 
    --  Single character case
 
-   function To_Ada (Item : Character_Set) return Character is
+   function To_Ada (Item : Character_Set) return Character
+     with SPARK_Mode
+   is
    begin
       return Character (Item);
    end To_Ada;
 
    --  String case (function returning converted result)
 
-   function To_Ada (Item : Fortran_Character) return String is
-      T : String (1 .. Item'Length);
+   function To_Ada (Item : Fortran_Character) return String
+     with SPARK_Mode
+   is
+      T : String (1 .. Item'Length)
+        with Relaxed_Initialization;
 
    begin
       for J in T'Range loop
          T (J) := Character (Item (J - 1 + Item'First));
+
+         pragma Loop_Invariant
+           (for all K in 1 .. J =>
+              T (K)'Initialized
+                and then T (K) = To_Ada (Item (Item'First + (K - 1))));
       end loop;
 
       return T;
@@ -61,6 +76,7 @@ package body Interfaces.Fortran is
      (Item   : Fortran_Character;
       Target : out String;
       Last   : out Natural)
+     with SPARK_Mode
    is
    begin
       if Item'Length = 0 then
@@ -81,6 +97,14 @@ package body Interfaces.Fortran is
             else
                Target (Last) := Character (Item (J));
             end if;
+
+            pragma Loop_Invariant (Last = Target'First + (J - Item'First));
+            pragma Loop_Invariant
+              (for all K in Item'First .. J =>
+                 Target (Target'First + (K - Item'First))'Initialized
+                   and then
+                     Target (Target'First + (K - Item'First)) =
+                       To_Ada (Item (K)));
          end loop;
       end if;
    end To_Ada;
@@ -91,19 +115,29 @@ package body Interfaces.Fortran is
 
    --  Character case
 
-   function To_Fortran (Item : Character) return Character_Set is
+   function To_Fortran (Item : Character) return Character_Set
+     with SPARK_Mode
+   is
    begin
       return Character_Set (Item);
    end To_Fortran;
 
    --  String case (function returning converted result)
 
-   function To_Fortran (Item : String) return Fortran_Character is
-      T : Fortran_Character (1 .. Item'Length);
+   function To_Fortran (Item : String) return Fortran_Character
+     with SPARK_Mode
+   is
+      T : Fortran_Character (1 .. Item'Length)
+        with Relaxed_Initialization;
 
    begin
       for J in T'Range loop
          T (J) := Character_Set (Item (J - 1 + Item'First));
+
+         pragma Loop_Invariant
+           (for all K in 1 .. J =>
+              T (K)'Initialized
+                and then T (K) = To_Fortran (Item (Item'First + (K - 1))));
       end loop;
 
       return T;
@@ -115,6 +149,7 @@ package body Interfaces.Fortran is
      (Item   : String;
       Target : out Fortran_Character;
       Last   : out Natural)
+     with SPARK_Mode
    is
    begin
       if Item'Length = 0 then
@@ -135,6 +170,14 @@ package body Interfaces.Fortran is
             else
                Target (Last) := Character_Set (Item (J));
             end if;
+
+            pragma Loop_Invariant (Last = Target'First + (J - Item'First));
+            pragma Loop_Invariant
+              (for all K in Item'First .. J =>
+                 Target (Target'First + (K - Item'First))'Initialized
+                   and then
+                     Target (Target'First + (K - Item'First)) =
+                       To_Fortran (Item (K)));
          end loop;
       end if;
    end To_Fortran;

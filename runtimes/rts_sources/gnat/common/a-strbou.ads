@@ -113,7 +113,8 @@ is
            others  --  Drop = Right
            =>
              To_String (To_Bounded_String'Result) =
-               Source (Source'First .. Source'First - 1 + Max_Length));
+               Source (Source'First .. Source'First - 1 + Max_Length)),
+        Global         => null;
       --  If Source'Length <= Max_Length, then this function returns a
       --  Bounded_String that represents Source. Otherwise, the effect
       --  depends on the value of Drop:
@@ -155,7 +156,8 @@ is
            others  --  Drop = Right
            =>
              To_String (Target) =
-               Source (Source'First .. Source'First - 1 + Max_Length));
+               Source (Source'First .. Source'First - 1 + Max_Length)),
+        Global         => null;
       pragma Ada_05 (Set_Bounded_String);
       --  Equivalent to Target := To_Bounded_String (Source, Drop);
 
@@ -209,7 +211,8 @@ is
                and then
                  (if Length (Left) < Max_Length then
                     Slice (Append'Result, Length (Left) + 1, Max_Length) =
-                      Slice (Right, 1, Max_Length - Length (Left))));
+                      Slice (Right, 1, Max_Length - Length (Left)))),
+        Global         => null;
 
       function Append
         (Left  : Bounded_String;
@@ -263,7 +266,8 @@ is
                  (if Length (Left) < Max_Length then
                     Slice (Append'Result, Length (Left) + 1, Max_Length) =
                       Right (Right'First
-                        .. Max_Length - Length (Left) - 1 + Right'First)));
+                        .. Max_Length - Length (Left) - 1 + Right'First))),
+        Global         => null;
       function Append
         (Left  : String;
          Right : Bounded_String;
@@ -313,7 +317,8 @@ is
                     --  The result is the first Max_Length characters of Left
 
                     To_String (Append'Result) =
-                      Left (Left'First .. Max_Length - 1 + Left'First)));
+                      Left (Left'First .. Max_Length - 1 + Left'First))),
+        Global         => null;
 
       function Append
         (Left  : Bounded_String;
@@ -340,7 +345,8 @@ is
                and then
                  Slice (Append'Result, 1, Max_Length - 1) =
                    Slice (Left, 2, Max_Length)
-               and then Element (Append'Result, Max_Length) = Right);
+               and then Element (Append'Result, Max_Length) = Right),
+        Global         => null;
 
       function Append
         (Left  : Character;
@@ -368,7 +374,8 @@ is
                and then
                  Slice (Append'Result, 2, Max_Length) =
                    Slice (Right, 1, Max_Length - 1)
-               and then Element (Append'Result, 1) = Left);
+               and then Element (Append'Result, 1) = Left),
+        Global         => null;
 
       --  Each of the procedures Append(Source, New_Item, Drop) has the same
       --  effect as the corresponding assignment
@@ -418,7 +425,8 @@ is
                and then
                  (if Length (Source'Old) < Max_Length then
                     Slice (Source, Length (Source'Old) + 1, Max_Length) =
-                      Slice (New_Item, 1, Max_Length - Length (Source'Old))));
+                      Slice (New_Item, 1, Max_Length - Length (Source'Old)))),
+        Global         => null;
 
       procedure Append
         (Source   : in out Bounded_String;
@@ -475,7 +483,8 @@ is
                     Slice (Source, Length (Source'Old) + 1, Max_Length) =
                       New_Item (New_Item'First
                         .. Max_Length - Length (Source'Old) - 1
-                          + New_Item'First)));
+                          + New_Item'First))),
+        Global         => null;
 
       procedure Append
         (Source   : in out Bounded_String;
@@ -503,7 +512,8 @@ is
                and then
                  Slice (Source, 1, Max_Length - 1) =
                    Slice (Source'Old, 2, Max_Length)
-               and then Element (Source, Max_Length) = New_Item);
+               and then Element (Source, Max_Length) = New_Item),
+        Global         => null;
 
       --  Each of the "&" functions has the same effect as the corresponding
       --  Append function, with Error as the Drop parameter.
@@ -518,7 +528,8 @@ is
           and then
             (if Length (Right) > 0 then
                Slice ("&"'Result, Length (Left) + 1, Length ("&"'Result)) =
-                 To_String (Right));
+                 To_String (Right)),
+        Global => null;
 
       function "&"
         (Left  : Bounded_String;
@@ -530,7 +541,8 @@ is
           and then
             (if Right'Length > 0 then
                Slice ("&"'Result, Length (Left) + 1, Length ("&"'Result)) =
-                 Right);
+                 Right),
+        Global => null;
 
       function "&"
         (Left  : String;
@@ -542,7 +554,8 @@ is
           and then
             (if Length (Right) > 0 then
                Slice ("&"'Result, Left'Length + 1, Length ("&"'Result)) =
-                 To_String (Right));
+                 To_String (Right)),
+        Global => null;
 
       function "&"
         (Left  : Bounded_String;
@@ -551,7 +564,8 @@ is
         Pre  => Length (Left) < Max_Length,
         Post => Length ("&"'Result) = Length (Left) + 1
           and then Slice ("&"'Result, 1, Length (Left)) = To_String (Left)
-          and then Element ("&"'Result, Length (Left) + 1) = Right;
+          and then Element ("&"'Result, Length (Left) + 1) = Right,
+        Global => null;
 
       function "&"
         (Left  : Character;
@@ -561,13 +575,15 @@ is
         Post => Length ("&"'Result) = 1 + Length (Right)
           and then Element ("&"'Result, 1) = Left
           and then
-            Slice ("&"'Result, 2, Length ("&"'Result)) = To_String (Right);
+            Slice ("&"'Result, 2, Length ("&"'Result)) = To_String (Right),
+        Global => null;
 
       function Element
         (Source : Bounded_String;
          Index  : Positive) return Character
       with
         Pre    => Index <= Length (Source),
+        Post   => Element'Result = To_String (Source) (Index),
         Global => null;
       --  Returns the character at position Index in the string represented by
       --  Source; propagates Index_Error if Index > Length(Source).
@@ -593,6 +609,9 @@ is
          High   : Natural) return String
       with
         Pre    => Low - 1 <= Length (Source) and then High <= Length (Source),
+        Post   => Slice'Result'First = Low
+          and then Slice'Result'Last = High
+          and then Slice'Result = To_String (Source) (Low .. High),
         Global => null;
       --  Returns the slice at positions Low through High in the
       --  string represented by Source; propagates Index_Error if
@@ -1175,6 +1194,22 @@ is
          Mapping : Maps.Character_Mapping := Maps.Identity) return Natural
       with
         Pre    => Pattern'Length /= 0,
+        Post   =>
+
+          --  There is room for no more occurrences, as they do not overlap
+
+          Count'Result <= Length (Source) / Pattern'Length
+
+            --  The result is 0 only if no slice of Source matches Pattern
+
+            and then
+              (Count'Result = 0) =
+                (Length (Source) = 0
+                   or else
+                     (for all J in
+                        1 .. Length (Source) - (Pattern'Length - 1) =>
+                          not Search.Match
+                            (To_String (Source), Pattern, Mapping, J))),
         Global => null;
 
       function Count
@@ -1183,12 +1218,38 @@ is
          Mapping : Maps.Character_Mapping_Function) return Natural
       with
         Pre    => Pattern'Length /= 0 and then Mapping /= null,
+        Post   =>
+
+          --  There is room for no more occurrences, as they do not overlap
+
+          Count'Result <= Length (Source) / Pattern'Length
+
+            --  The result is 0 only if no slice of Source matches Pattern
+
+            and then
+              (Count'Result = 0) =
+                (Length (Source) = 0
+                   or else
+                     (for all J in
+                        1 .. Length (Source) - (Pattern'Length - 1) =>
+                          not Search.Match
+                            (To_String (Source), Pattern, Mapping, J))),
         Global => null;
 
       function Count
         (Source : Bounded_String;
          Set    : Maps.Character_Set) return Natural
       with
+        Post   =>
+          Count'Result <= Length (Source)
+            and then
+              (Count'Result = 0) =
+                (for all C of To_String (Source) =>
+                   not Maps.Is_In (C, Set))
+            and then
+              (Count'Result = Length (Source)) =
+                (for all C of To_String (Source) =>
+                   Maps.Is_In (C, Set)),
         Global => null;
 
       procedure Find_Token
@@ -1512,7 +1573,8 @@ is
                         Low + By'Length, Max_Length) =
                           Slice (Source, Integer'Max (High + 1, Low),
                             Integer'Max (High + 1, Low) +
-                              (Max_Length - Low - By'Length))));
+                              (Max_Length - Low - By'Length)))),
+        Global         => null;
 
       procedure Replace_Slice
         (Source   : in out Bounded_String;
@@ -1636,7 +1698,8 @@ is
                       and then Slice (Source, Low + By'Length, Max_Length) =
                         Slice (Source'Old, Integer'Max (High + 1, Low),
                           Integer'Max (High + 1, Low) +
-                            (Max_Length - Low - By'Length))));
+                            (Max_Length - Low - By'Length)))),
+        Global         => null;
 
       function Insert
         (Source   : Bounded_String;
@@ -1750,7 +1813,8 @@ is
                       and then Slice (Insert'Result,
                         Before + New_Item'Length, Max_Length) =
                           Slice (Source,
-                            Before, Max_Length - New_Item'Length)));
+                            Before, Max_Length - New_Item'Length))),
+        Global         => null;
 
       procedure Insert
         (Source   : in out Bounded_String;
@@ -1863,7 +1927,8 @@ is
                       and then
                         Slice (Source, Before + New_Item'Length, Max_Length) =
                           Slice (Source'Old,
-                            Before, Max_Length - New_Item'Length)));
+                            Before, Max_Length - New_Item'Length))),
+        Global         => null;
 
       function Overwrite
         (Source   : Bounded_String;
@@ -1949,7 +2014,8 @@ is
 
                and then Slice (Overwrite'Result, Position, Max_Length) =
                  New_Item
-                   (New_Item'First .. Max_Length - Position + New_Item'First));
+                   (New_Item'First .. Max_Length - Position + New_Item'First)),
+        Global         => null;
 
       procedure Overwrite
         (Source    : in out Bounded_String;
@@ -2034,7 +2100,8 @@ is
 
                and then Slice (Source, Position, Max_Length) =
                  New_Item
-                   (New_Item'First .. Max_Length - Position + New_Item'First));
+                   (New_Item'First .. Max_Length - Position + New_Item'First)),
+        Global         => null;
 
       function Delete
         (Source  : Bounded_String;
@@ -2246,7 +2313,8 @@ is
                and then
                  Slice (Head'Result,
                    Max_Length - Count + Length (Source) + 1, Max_Length) =
-                     [1 .. Count - Length (Source) => Pad]);
+                     [1 .. Count - Length (Source) => Pad]),
+        Global         => null;
 
       procedure Head
         (Source : in out Bounded_String;
@@ -2304,7 +2372,8 @@ is
                and then
                  Slice (Source,
                    Max_Length - Count + Length (Source'Old) + 1, Max_Length) =
-                     [1 .. Count - Length (Source'Old) => Pad]);
+                     [1 .. Count - Length (Source'Old) => Pad]),
+        Global         => null;
 
       function Tail
         (Source : Bounded_String;
@@ -2365,7 +2434,8 @@ is
                    [1 .. Count - Length (Source) => Pad]
                and then
                  Slice (Tail'Result, Count - Length (Source) + 1, Max_Length) =
-                   Slice (Source, 1, Max_Length - Count + Length (Source)));
+                   Slice (Source, 1, Max_Length - Count + Length (Source))),
+        Global         => null;
 
       procedure Tail
         (Source : in out Bounded_String;
@@ -2428,7 +2498,8 @@ is
                and then
                  Slice (Source, Count - Length (Source'Old) + 1, Max_Length) =
                    Slice (Source'Old,
-                     1, Max_Length - Count + Length (Source'Old)));
+                     1, Max_Length - Count + Length (Source'Old))),
+        Global         => null;
 
       ------------------------------------
       -- String Constructor Subprograms --
@@ -2439,7 +2510,8 @@ is
          Right : Character) return Bounded_String
       with
         Pre  => Left <= Max_Length,
-        Post => To_String ("*"'Result) = [1 .. Left => Right];
+        Post => To_String ("*"'Result) = [1 .. Left => Right],
+        Global => null;
 
       function "*"
         (Left  : Natural;
@@ -2452,7 +2524,8 @@ is
               (if Right'Length > 0 then
                  (for all K in 1 .. Left * Right'Length =>
                     Element ("*"'Result, K) =
-                      Right (Right'First + (K - 1) mod Right'Length)));
+                      Right (Right'First + (K - 1) mod Right'Length))),
+        Global => null;
 
       function "*"
         (Left  : Natural;
@@ -2465,7 +2538,8 @@ is
               (if Length (Right) > 0 then
                  (for all K in 1 .. Left * Length (Right) =>
                     Element ("*"'Result, K) =
-                      Element (Right, 1 + (K - 1) mod Length (Right))));
+                      Element (Right, 1 + (K - 1) mod Length (Right)))),
+        Global => null;
 
       function Replicate
         (Count : Natural;
@@ -2475,7 +2549,8 @@ is
         Pre  => (if Count > Max_Length then Drop /= Error),
         Post =>
           To_String (Replicate'Result) =
-            [1 .. Natural'Min (Max_Length, Count) => Item];
+            [1 .. Natural'Min (Max_Length, Count) => Item],
+        Global => null;
 
       function Replicate
         (Count : Natural;
@@ -2509,7 +2584,8 @@ is
                and then
                  (for all K in 1 .. Max_Length =>
                     Element (Replicate'Result, K) =
-                      Item (Item'Last - (Max_Length - K) mod Item'Length)));
+                      Item (Item'Last - (Max_Length - K) mod Item'Length))),
+        Global         => null;
 
       function Replicate
         (Count : Natural;
@@ -2544,7 +2620,8 @@ is
                  (for all K in 1 .. Max_Length =>
                     Element (Replicate'Result, K) =
                       Element (Item,
-                        Length (Item) - (Max_Length - K) mod Length (Item))));
+                        Length (Item) - (Max_Length - K) mod Length (Item)))),
+        Global         => null;
 
    private
       --  Most of the implementation is in the separate non generic package

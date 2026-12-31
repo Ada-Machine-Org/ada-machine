@@ -43,8 +43,9 @@ package Ada.Text_IO with
   Always_Terminates
 is
    procedure Get (C : out Character) with
-     Global => (In_Out => File_System);
-   --  Read from console
+     Global            => (In_Out => File_System),
+     Always_Terminates => False;
+   --  Read from console. Waits until there is a character.
 
    procedure Put (Item : Character) with
      Global => (In_Out => File_System);

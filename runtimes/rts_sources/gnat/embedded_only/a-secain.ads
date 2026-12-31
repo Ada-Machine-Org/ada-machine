@@ -27,8 +27,22 @@
 -- This unit was originally developed by Matthew J Heaney.                  --
 ------------------------------------------------------------------------------
 
+--  The contract of this unit is meant for analysis only, not for run-time
+--  checking. This is enforced by setting the assertion policy to Ignore.
+
+pragma Assertion_Policy (Post => Ignore);
+
+with Ada.Characters.Handling;
+
 function Ada.Strings.Equal_Case_Insensitive
-  (Left, Right : String) return Boolean;
+  (Left, Right : String) return Boolean
+with
+  SPARK_Mode,
+  Global => null,
+  Post   =>
+    Equal_Case_Insensitive'Result =
+      (Ada.Characters.Handling.To_Lower (Left)
+         = Ada.Characters.Handling.To_Lower (Right));
 pragma Pure (Ada.Strings.Equal_Case_Insensitive);
 --  Performs a case-insensitive equality test of Left and Right. This is
 --  useful as the generic actual equivalence operation (Equivalent_Keys)

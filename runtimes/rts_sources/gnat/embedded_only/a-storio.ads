@@ -13,6 +13,8 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Changed from the original: Buffer_Size
+
 with Ada.IO_Exceptions;
 with System.Storage_Elements;
 

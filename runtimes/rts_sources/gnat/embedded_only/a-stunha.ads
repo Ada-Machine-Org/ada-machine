@@ -13,9 +13,12 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Changed from the original: the contracts
+
 with Ada.Containers;
 
 function Ada.Strings.Unbounded.Hash
-  (Key : Unbounded_String) return Containers.Hash_Type;
+  (Key : Unbounded_String) return Containers.Hash_Type with
+  Global => null;
 
 pragma Preelaborate (Ada.Strings.Unbounded.Hash);

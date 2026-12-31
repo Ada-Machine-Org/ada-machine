@@ -48,6 +48,11 @@ package Ada.Numerics.Discrete_Random with
   Always_Terminates
 is
 
+   --  The contracts are for analysis only. They are not executed, and the
+   --  documented exceptions are raised as before.
+
+   pragma Assertion_Policy (Pre => Ignore, Post => Ignore);
+
    --  Basic facilities
 
    type Generator is limited private with Default_Initial_Condition;
@@ -62,6 +67,7 @@ is
       First : Result_Subtype;
       Last  : Result_Subtype) return Result_Subtype
      with
+       Pre  => First <= Last,
        Post => Random'Result in First .. Last,
        Global => null,
        Side_Effects;
@@ -90,7 +96,9 @@ is
    Max_Image_Width : constant := System.Random_Numbers.Max_Image_Width;
 
    function Image (Of_State    : State)  return String with
-     Global => null;
+     Global => null,
+     Post   => Image'Result'First = 1
+                 and then Image'Result'Last = Max_Image_Width;
    function Value (Coded_State : String) return State with
      Global => null;
 

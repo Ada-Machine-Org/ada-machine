@@ -29,7 +29,14 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
-package body Ada.Characters.Conversions is
+--  Loop invariants in this unit are meant for analysis only, not for run-time
+--  checking. This is enforced by setting the assertion policy to Ignore.
+
+pragma Assertion_Policy (Loop_Invariant => Ignore);
+
+package body Ada.Characters.Conversions with
+  SPARK_Mode
+is
 
    ------------------
    -- Is_Character --
@@ -55,6 +62,9 @@ package body Ada.Characters.Conversions is
          if Wide_Character'Pos (Item (J)) >= 256 then
             return False;
          end if;
+
+         pragma Loop_Invariant
+           (for all K in Item'First .. J => Is_Character (Item (K)));
       end loop;
 
       return True;
@@ -66,6 +76,9 @@ package body Ada.Characters.Conversions is
          if Wide_Wide_Character'Pos (Item (J)) >= 256 then
             return False;
          end if;
+
+         pragma Loop_Invariant
+           (for all K in Item'First .. J => Is_Character (Item (K)));
       end loop;
 
       return True;
@@ -90,6 +103,9 @@ package body Ada.Characters.Conversions is
          if Wide_Wide_Character'Pos (Item (J)) >= 2**16 then
             return False;
          end if;
+
+         pragma Loop_Invariant
+           (for all K in Item'First .. J => Is_Wide_Character (Item (K)));
       end loop;
 
       return True;
@@ -131,11 +147,18 @@ package body Ada.Characters.Conversions is
      (Item       : Wide_String;
       Substitute : Character := ' ') return String
    is
-      Result : String (1 .. Item'Length);
+      Result : String (1 .. Item'Length) with Relaxed_Initialization;
 
    begin
       for J in Item'Range loop
          Result (J - (Item'First - 1)) := To_Character (Item (J), Substitute);
+
+         pragma Loop_Invariant
+           (Result (1 .. J - (Item'First - 1))'Initialized);
+         pragma Loop_Invariant
+           (for all K in Item'First .. J =>
+              Result (K - (Item'First - 1)) =
+                To_Character (Item (K), Substitute));
       end loop;
 
       return Result;
@@ -145,11 +168,18 @@ package body Ada.Characters.Conversions is
      (Item       : Wide_Wide_String;
       Substitute : Character := ' ') return String
    is
-      Result : String (1 .. Item'Length);
+      Result : String (1 .. Item'Length) with Relaxed_Initialization;
 
    begin
       for J in Item'Range loop
          Result (J - (Item'First - 1)) := To_Character (Item (J), Substitute);
+
+         pragma Loop_Invariant
+           (Result (1 .. J - (Item'First - 1))'Initialized);
+         pragma Loop_Invariant
+           (for all K in Item'First .. J =>
+              Result (K - (Item'First - 1)) =
+                To_Character (Item (K), Substitute));
       end loop;
 
       return Result;
@@ -185,11 +215,18 @@ package body Ada.Characters.Conversions is
    function To_Wide_String
      (Item : String) return Wide_String
    is
-      Result : Wide_String (1 .. Item'Length);
+      Result : Wide_String (1 .. Item'Length) with Relaxed_Initialization;
 
    begin
       for J in Item'Range loop
          Result (J - (Item'First - 1)) := To_Wide_Character (Item (J));
+
+         pragma Loop_Invariant
+           (Result (1 .. J - (Item'First - 1))'Initialized);
+         pragma Loop_Invariant
+           (for all K in Item'First .. J =>
+              Result (K - (Item'First - 1)) =
+                To_Wide_Character (Item (K)));
       end loop;
 
       return Result;
@@ -199,12 +236,19 @@ package body Ada.Characters.Conversions is
      (Item       : Wide_Wide_String;
       Substitute : Wide_Character := ' ') return Wide_String
    is
-      Result : Wide_String (1 .. Item'Length);
+      Result : Wide_String (1 .. Item'Length) with Relaxed_Initialization;
 
    begin
       for J in Item'Range loop
          Result (J - (Item'First - 1)) :=
            To_Wide_Character (Item (J), Substitute);
+
+         pragma Loop_Invariant
+           (Result (1 .. J - (Item'First - 1))'Initialized);
+         pragma Loop_Invariant
+           (for all K in Item'First .. J =>
+              Result (K - (Item'First - 1)) =
+                To_Wide_Character (Item (K), Substitute));
       end loop;
 
       return Result;
@@ -235,11 +279,18 @@ package body Ada.Characters.Conversions is
    function To_Wide_Wide_String
      (Item : String) return Wide_Wide_String
    is
-      Result : Wide_Wide_String (1 .. Item'Length);
+      Result : Wide_Wide_String (1 .. Item'Length) with Relaxed_Initialization;
 
    begin
       for J in Item'Range loop
          Result (J - (Item'First - 1)) := To_Wide_Wide_Character (Item (J));
+
+         pragma Loop_Invariant
+           (Result (1 .. J - (Item'First - 1))'Initialized);
+         pragma Loop_Invariant
+           (for all K in Item'First .. J =>
+              Result (K - (Item'First - 1)) =
+                To_Wide_Wide_Character (Item (K)));
       end loop;
 
       return Result;
@@ -248,11 +299,18 @@ package body Ada.Characters.Conversions is
    function To_Wide_Wide_String
      (Item : Wide_String) return Wide_Wide_String
    is
-      Result : Wide_Wide_String (1 .. Item'Length);
+      Result : Wide_Wide_String (1 .. Item'Length) with Relaxed_Initialization;
 
    begin
       for J in Item'Range loop
          Result (J - (Item'First - 1)) := To_Wide_Wide_Character (Item (J));
+
+         pragma Loop_Invariant
+           (Result (1 .. J - (Item'First - 1))'Initialized);
+         pragma Loop_Invariant
+           (for all K in Item'First .. J =>
+              Result (K - (Item'First - 1)) =
+                To_Wide_Wide_Character (Item (K)));
       end loop;
 
       return Result;

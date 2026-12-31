@@ -31,8 +31,21 @@
 -- This unit was originally developed by Matthew J Heaney.                  --
 ------------------------------------------------------------------------------
 
+--  The contract of this unit is meant for analysis only, not for run-time
+--  checking. This is enforced by setting the assertion policy to Ignore.
+
+pragma Assertion_Policy (Post => Ignore);
+
+with Ada.Strings.Less_Case_Insensitive;
+
 function Ada.Strings.Unbounded.Less_Case_Insensitive
   (Left, Right : Unbounded.Unbounded_String)
-  return Boolean;
+  return Boolean
+with
+  Global => null,
+  Post   =>
+    Less_Case_Insensitive'Result =
+      Ada.Strings.Less_Case_Insensitive
+        (Unbounded.To_String (Left), Unbounded.To_String (Right));
 
 pragma Preelaborate (Ada.Strings.Unbounded.Less_Case_Insensitive);

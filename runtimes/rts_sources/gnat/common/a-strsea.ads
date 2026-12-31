@@ -506,6 +506,21 @@ is
       Mapping : Maps.Character_Mapping := Maps.Identity) return Natural
    with
      Pre    => Pattern'Length > 0,
+     Post   =>
+
+       --  There is room for no more occurrences, as they do not overlap
+
+       Count'Result <= Source'Length / Pattern'Length
+
+         --  The result is 0 only if no slice of Source matches Pattern
+
+         and then
+           (Count'Result = 0) =
+             (Source'Length = 0
+                or else
+                  (for all J in
+                     Source'First .. Source'Last - (Pattern'Length - 1) =>
+                       not Match (Source, Pattern, Mapping, J))),
      Global => null;
 
    function Count
@@ -514,12 +529,35 @@ is
       Mapping : Maps.Character_Mapping_Function) return Natural
    with
      Pre    => Pattern'Length > 0 and then Mapping /= null,
+     Post   =>
+
+       --  There is room for no more occurrences, as they do not overlap
+
+       Count'Result <= Source'Length / Pattern'Length
+
+         --  The result is 0 only if no slice of Source matches Pattern
+
+         and then
+           (Count'Result = 0) =
+             (Source'Length = 0
+                or else
+                  (for all J in
+                     Source'First .. Source'Last - (Pattern'Length - 1) =>
+                       not Match (Source, Pattern, Mapping, J))),
      Global => null;
 
    function Count
      (Source : String;
       Set    : Maps.Character_Set) return Natural
    with
+     Post   =>
+       Count'Result <= Source'Length
+         and then
+           (Count'Result = 0) =
+             (for all C of Source => not Ada.Strings.Maps.Is_In (C, Set))
+         and then
+           (Count'Result = Source'Length) =
+             (for all C of Source => Ada.Strings.Maps.Is_In (C, Set)),
      Global => null;
 
    procedure Find_Token

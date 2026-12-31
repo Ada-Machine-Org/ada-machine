@@ -35,11 +35,14 @@
 
 --  This package implements Ada task identification as defined by ARM C.7.1.
 
---  Preconditions in this unit are meant for analysis only, not for run-time
---  checking, so that the expected exceptions are raised.
---  This is enforced by setting the corresponding assertion policy to Ignore.
+--  Preconditions, postconditions and ghost code in this unit are meant for
+--  analysis only, not for run-time checking, so that the expected exceptions
+--  are raised. This is enforced by setting the corresponding assertion policy
+--  to Ignore.
 
-pragma Assertion_Policy (Pre => Ignore);
+pragma Assertion_Policy (Pre   => Ignore,
+                         Post  => Ignore,
+                         Ghost => Ignore);
 
 with System;
 with System.Tasking;
@@ -57,16 +60,27 @@ is
 
    Null_Task_Id : constant Task_Id;
 
-   function "=" (Left, Right : Task_Id) return Boolean with
+   use type System.Address;
+
+   function Id_Address (T : Task_Id) return System.Address with
+     Ghost,
      Global => null;
+   --  Where the control block of the task is, Null_Address for Null_Task_Id
+
+   function "=" (Left, Right : Task_Id) return Boolean with
+     Global => null,
+     Post   => "="'Result = (Id_Address (Left) = Id_Address (Right));
    pragma Inline ("=");
 
    function Image (T : Task_Id) return String with
-     Global => null;
+     Global => null,
+     Post   => Image'Result'First = 1 and then Image'Result'Last = 0;
+   --  Always the empty string
 
    function Current_Task return Task_Id with
      Volatile_Function,
-     Global => Tasking_State;
+     Global => Tasking_State,
+     Post   => Current_Task'Result /= Null_Task_Id;
    pragma Inline (Current_Task);
 
    function Environment_Task return Task_Id with
@@ -104,5 +118,10 @@ private
    type Task_Id is new System.Tasking.Task_Id;
 
    Null_Task_Id : constant Task_Id := null;
+
+   function Id_Address (T : Task_Id) return System.Address is
+     (if System.Tasking."=" (System.Tasking.Task_Id (T), null)
+      then System.Null_Address
+      else T.all'Address);
 
 end Ada.Task_Identification;

@@ -36,6 +36,12 @@
 --  UTF encoded strings. Note: this package is consistent with Ada 95, and may
 --  be used in Ada 95 or Ada 2005 mode.
 
+--  The contracts of this unit are meant for analysis only, not for run-time
+--  checking. This is enforced by setting the assertion policy to Ignore. The
+--  exceptions of the standard are raised as before.
+
+pragma Assertion_Policy (Post => Ignore);
+
 with Ada.Unchecked_Conversion;
 with Interfaces;
 
@@ -98,7 +104,20 @@ package Ada.Strings.UTF_Encoding is
 
    function Encoding
      (Item    : UTF_String;
-      Default : Encoding_Scheme := UTF_8) return Encoding_Scheme;
+      Default : Encoding_Scheme := UTF_8) return Encoding_Scheme
+   with
+     Post =>
+       Encoding'Result =
+         (if Item'Length >= 2
+            and then Item (Item'First .. Item'First + 1) = BOM_16BE
+          then UTF_16BE
+          elsif Item'Length >= 2
+            and then Item (Item'First .. Item'First + 1) = BOM_16LE
+          then UTF_16LE
+          elsif Item'Length >= 3
+            and then Item (Item'First .. Item'First + 2) = BOM_8
+          then UTF_8
+          else Default);
    --  This function inspects a UTF_String value to determine whether it
    --  starts with a BOM for UTF-8, UTF-16BE, or UTF_16LE. If so, the result
    --  is the scheme corresponding to the BOM. If no valid BOM is present

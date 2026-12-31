@@ -35,6 +35,15 @@
 --  case of identity mappings for Count and Index, and also Index_Non_Blank
 --  is specialized (rather than using the general Index routine).
 
+--  Ghost code, loop (in)variants and assertions in this unit are meant for
+--  analysis only, not for run-time checking, as it would be too costly
+--  otherwise. This is enforced by setting the assertion policy to Ignore.
+
+pragma Assertion_Policy (Ghost          => Ignore,
+                         Loop_Invariant => Ignore,
+                         Loop_Variant   => Ignore,
+                         Assert         => Ignore);
+
 with Ada.Strings.Maps; use Ada.Strings.Maps;
 with System;           use System;
 
@@ -52,6 +61,18 @@ package body Ada.Strings.Search with SPARK_Mode is
    --  Determines if the given element is in (Test = Inside) or not in
    --  (Test = Outside) the given character set.
 
+   function Product (Left, Right : Natural) return Long_Long_Integer
+   is
+     (Long_Long_Integer (Left) * Long_Long_Integer (Right))
+   with
+     Ghost;
+
+   procedure Lemma_Quotient (Num, Length, Divisor : Natural) with
+     Ghost,
+     Pre  => Divisor > 0
+       and then Product (Num, Divisor) <= Long_Long_Integer (Length),
+     Post => Num <= Length / Divisor;
+
    -------------
    -- Belongs --
    -------------
@@ -64,6 +85,24 @@ package body Ada.Strings.Search with SPARK_Mode is
       (if Test = Inside then
           Is_In (Element, Set)
       else not Is_In (Element, Set));
+
+   --------------------
+   -- Lemma_Quotient --
+   --------------------
+
+   procedure Lemma_Quotient (Num, Length, Divisor : Natural) is
+      Q : constant Natural := Length / Divisor;
+   begin
+      pragma Assert
+        (Long_Long_Integer (Length) < Product (Q, Divisor)
+           + Long_Long_Integer (Divisor));
+
+      if Num > Q then
+         pragma Assert
+           (Product (Num, Divisor) >= Product (Q, Divisor)
+              + Long_Long_Integer (Divisor));
+      end if;
+   end Lemma_Quotient;
 
    -----------
    -- Count --
@@ -97,8 +136,23 @@ package body Ada.Strings.Search with SPARK_Mode is
 
       if Is_Identity (Mapping) then
          while Ind < Source'Last - PL1 loop
+            pragma Loop_Invariant (Ind in Source'First - 1 .. Source'Last);
+            pragma Loop_Invariant
+              (Product (Num, Pattern'Length)
+                 <= Long_Long_Integer (Ind - (Source'First - 1)));
+            pragma Loop_Invariant
+              (if Num = 0 then
+                 (for all J in Source'First .. Ind =>
+                    not Match (Source, Pattern, Mapping, J)));
+            pragma Loop_Invariant
+              (if Num > 0 then
+                 (for some J in Source'First .. Source'Last - PL1 =>
+                    Match (Source, Pattern, Mapping, J)));
+            pragma Loop_Variant (Increases => Ind);
+
             Ind := Ind + 1;
             if Pattern = Source (Ind .. Ind + PL1) then
+               pragma Assert (Match (Source, Pattern, Mapping, Ind));
                Num := Num + 1;
                Ind := Ind + PL1;
             end if;
@@ -108,6 +162,20 @@ package body Ada.Strings.Search with SPARK_Mode is
 
       else
          while Ind < Source'Last - PL1 loop
+            pragma Loop_Invariant (Ind in Source'First - 1 .. Source'Last);
+            pragma Loop_Invariant
+              (Product (Num, Pattern'Length)
+                 <= Long_Long_Integer (Ind - (Source'First - 1)));
+            pragma Loop_Invariant
+              (if Num = 0 then
+                 (for all J in Source'First .. Ind =>
+                    not Match (Source, Pattern, Mapping, J)));
+            pragma Loop_Invariant
+              (if Num > 0 then
+                 (for some J in Source'First .. Source'Last - PL1 =>
+                    Match (Source, Pattern, Mapping, J)));
+            pragma Loop_Variant (Increases => Ind);
+
             Ind := Ind + 1;
             for K in Pattern'Range loop
                if Pattern (K) /= Value (Mapping,
@@ -115,8 +183,14 @@ package body Ada.Strings.Search with SPARK_Mode is
                then
                   goto Cont;
                end if;
+
+               pragma Loop_Invariant
+                 (for all J in Pattern'First .. K =>
+                    Pattern (J) =
+                      Value (Mapping, Source (Ind + (J - Pattern'First))));
             end loop;
 
+            pragma Assert (Match (Source, Pattern, Mapping, Ind));
             Num := Num + 1;
             Ind := Ind + PL1;
 
@@ -127,6 +201,7 @@ package body Ada.Strings.Search with SPARK_Mode is
 
       --  Return result
 
+      Lemma_Quotient (Num, Source'Length, Pattern'Length);
       return Num;
    end Count;
 
@@ -160,12 +235,33 @@ package body Ada.Strings.Search with SPARK_Mode is
       Num := 0;
       Ind := Source'First - 1;
       while Ind < Source'Last - PL1 loop
+         pragma Loop_Invariant (Ind in Source'First - 1 .. Source'Last);
+         pragma Loop_Invariant
+           (Product (Num, Pattern'Length)
+              <= Long_Long_Integer (Ind - (Source'First - 1)));
+         pragma Loop_Invariant
+           (if Num = 0 then
+              (for all J in Source'First .. Ind =>
+                 not Match (Source, Pattern, Mapping, J)));
+         pragma Loop_Invariant
+           (if Num > 0 then
+              (for some J in Source'First .. Source'Last - PL1 =>
+                 Match (Source, Pattern, Mapping, J)));
+         pragma Loop_Variant (Increases => Ind);
+
          Ind := Ind + 1;
          for K in Pattern'Range loop
             if Pattern (K) /= Mapping (Source (Ind + (K - Pattern'First))) then
                goto Cont;
             end if;
+
+            pragma Loop_Invariant
+              (for all J in Pattern'First .. K =>
+                 Pattern (J) =
+                   Mapping (Source (Ind + (J - Pattern'First))));
          end loop;
+
+         pragma Assert (Match (Source, Pattern, Mapping, Ind));
 
          Num := Num + 1;
          Ind := Ind + PL1;
@@ -174,6 +270,7 @@ package body Ada.Strings.Search with SPARK_Mode is
          null;
       end loop;
 
+      Lemma_Quotient (Num, Source'Length, Pattern'Length);
       return Num;
    end Count;
 
@@ -187,6 +284,15 @@ package body Ada.Strings.Search with SPARK_Mode is
          if Is_In (Source (J), Set) then
             N := N + 1;
          end if;
+
+         pragma Loop_Invariant (N <= J - Source'First + 1);
+         pragma Loop_Invariant
+           ((N = 0) =
+              (for all K in Source'First .. J =>
+                 not Is_In (Source (K), Set)));
+         pragma Loop_Invariant
+           ((N = J - Source'First + 1) =
+              (for all K in Source'First .. J => Is_In (Source (K), Set)));
       end loop;
 
       return N;
@@ -224,6 +330,9 @@ package body Ada.Strings.Search with SPARK_Mode is
                      Last := K - 1;
                      return;
                   end if;
+
+                  pragma Loop_Invariant
+                    (for all L in J .. K => Belongs (Source (L), Set, Test));
                end loop;
             end if;
 
@@ -233,6 +342,10 @@ package body Ada.Strings.Search with SPARK_Mode is
             Last := Source'Last;
             return;
          end if;
+
+         pragma Loop_Invariant
+           (for all K in Integer'Max (From, Source'First) .. J =>
+              not Belongs (Source (K), Set, Test));
       end loop;
 
       --  Here if no token found
@@ -258,6 +371,9 @@ package body Ada.Strings.Search with SPARK_Mode is
                      Last := K - 1;
                      return;
                   end if;
+
+                  pragma Loop_Invariant
+                    (for all L in J .. K => Belongs (Source (L), Set, Test));
                end loop;
             end if;
 
@@ -267,6 +383,10 @@ package body Ada.Strings.Search with SPARK_Mode is
             Last := Source'Last;
             return;
          end if;
+
+         pragma Loop_Invariant
+           (for all K in Source'First .. J =>
+              not Belongs (Source (K), Set, Test));
       end loop;
 
       --  Here if no token found
@@ -315,8 +435,13 @@ package body Ada.Strings.Search with SPARK_Mode is
          if Is_Identity (Mapping) then
             for Ind in Source'First .. Source'Last - PL1 loop
                if Pattern = Source (Ind .. Ind + PL1) then
+                  pragma Assert (Match (Source, Pattern, Mapping, Ind));
                   return Ind;
                end if;
+
+               pragma Loop_Invariant
+                 (for all J in Source'First .. Ind =>
+                    not Match (Source, Pattern, Mapping, J));
             end loop;
 
          --  Mapped forward case
@@ -329,12 +454,21 @@ package body Ada.Strings.Search with SPARK_Mode is
                   then
                      goto Cont1;
                   end if;
+
+                  pragma Loop_Invariant
+                    (for all J in Pattern'First .. K =>
+                       Pattern (J) =
+                         Value (Mapping, Source (Ind + (J - Pattern'First))));
                end loop;
 
+               pragma Assert (Match (Source, Pattern, Mapping, Ind));
                return Ind;
 
                <<Cont1>>
                null;
+               pragma Loop_Invariant
+                 (for all J in Source'First .. Ind =>
+                    not Match (Source, Pattern, Mapping, J));
             end loop;
          end if;
 
@@ -346,8 +480,13 @@ package body Ada.Strings.Search with SPARK_Mode is
          if Is_Identity (Mapping) then
             for Ind in reverse Source'First .. Source'Last - PL1 loop
                if Pattern = Source (Ind .. Ind + PL1) then
+                  pragma Assert (Match (Source, Pattern, Mapping, Ind));
                   return Ind;
                end if;
+
+               pragma Loop_Invariant
+                 (for all J in Ind .. Source'Last - PL1 =>
+                    not Match (Source, Pattern, Mapping, J));
             end loop;
 
          --  Mapped backward case
@@ -360,12 +499,21 @@ package body Ada.Strings.Search with SPARK_Mode is
                   then
                      goto Cont2;
                   end if;
+
+                  pragma Loop_Invariant
+                    (for all J in Pattern'First .. K =>
+                       Pattern (J) =
+                         Value (Mapping, Source (Ind + (J - Pattern'First))));
                end loop;
 
+               pragma Assert (Match (Source, Pattern, Mapping, Ind));
                return Ind;
 
                <<Cont2>>
                null;
+               pragma Loop_Invariant
+                 (for all J in Ind .. Source'Last - PL1 =>
+                    not Match (Source, Pattern, Mapping, J));
             end loop;
          end if;
       end if;
@@ -413,13 +561,18 @@ package body Ada.Strings.Search with SPARK_Mode is
 
                pragma Loop_Invariant
                  (for all J in Pattern'First .. K =>
-                   Pattern (J) = Mapping (Source (Ind + (J - Pattern'First))));
+                    Pattern (J) =
+                      Mapping (Source (Ind + (J - Pattern'First))));
             end loop;
 
+            pragma Assert (Match (Source, Pattern, Mapping, Ind));
             return Ind;
 
             <<Cont1>>
             null;
+            pragma Loop_Invariant
+              (for all J in Source'First .. Ind =>
+                 not Match (Source, Pattern, Mapping, J));
          end loop;
 
       --  Backwards case
@@ -432,12 +585,21 @@ package body Ada.Strings.Search with SPARK_Mode is
                then
                   goto Cont2;
                end if;
+
+               pragma Loop_Invariant
+                 (for all J in Pattern'First .. K =>
+                    Pattern (J) =
+                      Mapping (Source (Ind + (J - Pattern'First))));
             end loop;
 
+            pragma Assert (Match (Source, Pattern, Mapping, Ind));
             return Ind;
 
             <<Cont2>>
             null;
+            pragma Loop_Invariant
+              (for all J in Ind .. Source'Last - PL1 =>
+                 not Match (Source, Pattern, Mapping, J));
          end loop;
       end if;
 
@@ -460,6 +622,10 @@ package body Ada.Strings.Search with SPARK_Mode is
             if Belongs (Source (J), Set, Test) then
                return J;
             end if;
+
+            pragma Loop_Invariant
+              (for all K in Source'First .. J =>
+                 not Belongs (Source (K), Set, Test));
          end loop;
 
       --  Backwards case
@@ -469,6 +635,10 @@ package body Ada.Strings.Search with SPARK_Mode is
             if Belongs (Source (J), Set, Test) then
                return J;
             end if;
+
+            pragma Loop_Invariant
+              (for all K in J .. Source'Last =>
+                 not Belongs (Source (K), Set, Test));
          end loop;
       end if;
 
@@ -499,6 +669,10 @@ package body Ada.Strings.Search with SPARK_Mode is
 
          Result :=
            Index (Source (From .. Source'Last), Pattern, Forward, Mapping);
+         pragma Assert
+           (for all J in From .. Source'Last - (Pattern'Length - 1) =>
+              Match (Source (From .. Source'Last), Pattern, Mapping, J) =
+                Match (Source, Pattern, Mapping, J));
 
       else
          if From > Source'Last then
@@ -507,6 +681,10 @@ package body Ada.Strings.Search with SPARK_Mode is
 
          Result :=
            Index (Source (Source'First .. From), Pattern, Backward, Mapping);
+         pragma Assert
+           (for all J in Source'First .. From - (Pattern'Length - 1) =>
+              Match (Source (Source'First .. From), Pattern, Mapping, J) =
+                Match (Source, Pattern, Mapping, J));
       end if;
 
       return Result;
@@ -590,6 +768,9 @@ package body Ada.Strings.Search with SPARK_Mode is
             if Source (J) /= ' ' then
                return J;
             end if;
+
+            pragma Loop_Invariant
+              (for all K in Source'First .. J => Source (K) = ' ');
          end loop;
 
       else -- Going = Backward
@@ -597,6 +778,9 @@ package body Ada.Strings.Search with SPARK_Mode is
             if Source (J) /= ' ' then
                return J;
             end if;
+
+            pragma Loop_Invariant
+              (for all K in J .. Source'Last => Source (K) = ' ');
          end loop;
       end if;
 

@@ -3,7 +3,10 @@
 with System.Heap_Blocks;
 with System.Soft_Links;
 
-package body System.Heap is
+package body System.Heap
+  with SPARK_Mode    => Off,
+       Refined_State => (Memory => null)
+is
    use System.Heap_Blocks;
    use System.Soft_Links;
    use System.Storage_Elements;
@@ -113,20 +116,28 @@ package body System.Heap is
    --------------
 
    function Capacity (Item : Address) return Bytes is
-      Unit : constant Count := Header (Item);
+      Unit : Count;
+      Room : Bytes := 0;
    begin
+      --  The lock, because Item may be no memory in use any more, and another
+      --  task may be giving it out again
+
+      Lock_Task.all;
+      Unit := Header (Item);
+
       if Unit < Total then
          declare
             Mem : Blocks (0 .. Total - 1)
               with Import, Address => To_Address (First);
          begin
             if In_Use (Mem, Unit) then
-               return Bytes (Length (Mem, Unit) - 1) * Unit_Bytes;
+               Room := Bytes (Length (Mem, Unit) - 1) * Unit_Bytes;
             end if;
          end;
       end if;
 
-      return 0;
+      Unlock_Task.all;
+      return Room;
    end Capacity;
 
 end System.Heap;

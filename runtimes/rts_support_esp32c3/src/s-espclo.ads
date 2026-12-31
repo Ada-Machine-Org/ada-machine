@@ -15,11 +15,13 @@ package System.ESP32C3_Clocks
        Initializes    => Hardware
 is
    pragma Preelaborate;
+   use all type System.Clock_Status.Status;
 
    procedure Initialize
      with Export, Convention => C, External_Name => "__gnat_set_cpu_clock",
           Global => (In_Out => Hardware,
                      Output => System.Clock_Status.Current),
-          Always_Terminates;
+          Always_Terminates,
+          Post => System.Clock_Status.Current /= Not_Run;
 
 end System.ESP32C3_Clocks;

@@ -20,5 +20,7 @@ package System.Clock_Status with SPARK_Mode is
    --  is right even then, because the timers always count the crystal.
 
    Current : Status := Not_Run
-     with Volatile, Export, External_Name => "__clock_status";
+     with Volatile, Async_Readers, Export,
+          External_Name => "__clock_status";
+   --  Written once, by the start-up code before any elaboration
 end System.Clock_Status;

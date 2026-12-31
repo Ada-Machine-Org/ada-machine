@@ -28,9 +28,12 @@ is
 
    procedure Start (Wanted : Source)
      with Pre => Wanted /= Stopped, Always_Terminates,
-          Global => (In_Out => Hardware, Output => Current);
+          Global => (In_Out => Hardware, Output => Current),
+          Post => Current in Stopped | RC | Wanted
+                    or else (Wanted = Crystal and then Current = Synthesized);
    --  Restarts the clock from this source. A crystal takes up to half a
    --  second. If it does not start, the clock is synthesized, and if that
-   --  fails too, it comes from the internal oscillator.
+   --  fails too, it comes from the internal oscillator. Stopped afterwards:
+   --  none of them has started.
 
 end System.NRF52_Low_Clock;

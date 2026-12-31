@@ -15,14 +15,17 @@ package System.RP2_Clocks
        Initializes    => Hardware
 is
    pragma Preelaborate;
+   use all type System.Clock_Status.Status;
 
    procedure Setup (Result : out System.Clock_Status.Status)
      with Global => (In_Out => (Hardware, System.RP2_Chip.Hardware)),
-          Always_Terminates;
+          Always_Terminates,
+          Post => Result /= Not_Run;
 
    procedure Initialize
      with Export, Convention => C, External_Name => "__gnat_clock_init",
           Global => (In_Out => (Hardware, System.RP2_Chip.Hardware),
                      Output => System.Clock_Status.Current),
-          Always_Terminates;
+          Always_Terminates,
+          Post => System.Clock_Status.Current /= Not_Run;
 end System.RP2_Clocks;

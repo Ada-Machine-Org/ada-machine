@@ -5,6 +5,7 @@
 
 pragma Restrictions (No_Elaboration_Code);
 
+with System.BB.Board_Parameters;
 with System.Clock_Status;
 
 package System.Kinetis_Clocks
@@ -13,13 +14,20 @@ package System.Kinetis_Clocks
        Initializes    => Hardware
 is
    pragma Preelaborate;
+   use all type System.Clock_Status.Status;
 
    procedure Setup (Result : out System.Clock_Status.Status)
-     with Global => (In_Out => Hardware), Always_Terminates;
+     with Global => (In_Out => Hardware), Always_Terminates,
+          Post => Result /= Not_Run
+            and then (if Result = No_Power_Mode
+                      then System.BB.Board_Parameters.High_Speed);
 
    procedure Initialize
      with Export, Convention => C, External_Name => "__gnat_clock_init",
           Global => (In_Out => Hardware,
                      Output => System.Clock_Status.Current),
-          Always_Terminates;
+          Always_Terminates,
+          Post => System.Clock_Status.Current /= Not_Run
+            and then (if System.Clock_Status.Current = No_Power_Mode
+                      then System.BB.Board_Parameters.High_Speed);
 end System.Kinetis_Clocks;

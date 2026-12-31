@@ -13,6 +13,8 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Changed from the original: the contracts
+
 --  The language-defined package Strings.Fixed provides string-handling
 --  subprograms for fixed-length strings; that is, for values of type
 --  Standard.String. Several of these subprograms are procedures that modify
@@ -56,6 +58,64 @@ is
    -- Copy Procedure for Strings of Possibly Different Lengths --
    --------------------------------------------------------------
 
+   function SPARK_Proof_Fits
+     (Source  : String;
+      Length  : Natural;
+      Justify : Alignment;
+      Pad     : Character) return Boolean
+   is
+     (Source'Length <= Length
+        or else
+          (case Justify is
+             when Left   =>
+               (for all J in Source'Range =>
+                  (if J - Source'First >= Length then Source (J) = Pad)),
+             when Right  =>
+               (for all J in Source'Range =>
+                  (if Source'Last - J >= Length then Source (J) = Pad)),
+             when Center => False))
+   with
+     Ghost,
+     Global => null;
+   --  True if Move copies Source to a string of the given length without an
+   --  exception although Drop = Error: no character other than Pad is lost.
+
+   function SPARK_Proof_Is_Moved
+     (Source  : String;
+      Target  : String;
+      Drop    : Truncation;
+      Justify : Alignment;
+      Pad     : Character) return Boolean
+   is
+     (if Source'Length <= Target'Length then
+
+        --  Front characters are put before Source
+
+        (declare
+           Front : constant Natural :=
+             (case Justify is
+                when Left   => 0,
+                when Right  => Target'Length - Source'Length,
+                when Center => (Target'Length - Source'Length) / 2);
+         begin
+           (for all J in Target'Range =>
+              Target (J) =
+                (if J - Target'First - Front in 0 .. Source'Length - 1
+                 then Source (Source'First + (J - Target'First - Front))
+                 else Pad)))
+
+      elsif Drop = Left or else (Drop = Error and then Justify = Right) then
+        (for all J in Target'Range =>
+           Target (J) = Source (Source'Last - (Target'Last - J)))
+
+      else
+        (for all J in Target'Range =>
+           Target (J) = Source (Source'First + (J - Target'First))))
+   with
+     Ghost,
+     Global => null;
+   --  True if Target is what Move makes of it
+
    procedure Move
      (Source  : String;
       Target  : out String;
@@ -63,9 +123,18 @@ is
       Justify : Alignment  := Left;
       Pad     : Character  := Space)
    with
-     Global            => null,
-     Exceptional_Cases =>
-       (Length_Error => Target'Length'Old < Source'Length and Drop = Error);
+     Relaxed_Initialization => Target,
+     Post                   =>
+       Target'Initialized
+         and then SPARK_Proof_Is_Moved (Source, Target, Drop, Justify, Pad),
+     Global                 => null,
+     Exceptional_Cases      => (Length_Error => Drop = Error),
+     Exit_Cases             =>
+       (Drop = Error
+          and then
+            not SPARK_Proof_Fits (Source, Target'Length, Justify, Pad)
+        => (Exception_Raised => Length_Error),
+        others => Normal_Return);
    --  The Move procedure copies characters from Source to Target. If Source
    --  has the same length as Target, then the effect is to assign Source to
    --  Target. If Source is shorter than Target then:
@@ -573,6 +642,22 @@ is
       Mapping : Maps.Character_Mapping := Maps.Identity) return Natural
    with
      Pre    => Pattern'Length /= 0,
+     Post   =>
+
+       --  There is room for no more occurrences, as they do not overlap
+
+       Count'Result <= Source'Length / Pattern'Length
+
+         --  The result is 0 only if no slice of Source matches Pattern
+
+         and then
+           (Count'Result = 0) =
+             (Source'Length = 0
+                or else
+                  (for all J in
+                     Source'First .. Source'Last - (Pattern'Length - 1) =>
+                       not Ada.Strings.Search.Match
+                             (Source, Pattern, Mapping, J))),
      Global => null;
 
    function Count
@@ -581,6 +666,22 @@ is
       Mapping : Maps.Character_Mapping_Function) return Natural
    with
      Pre    => Pattern'Length /= 0 and then Mapping /= null,
+     Post   =>
+
+       --  There is room for no more occurrences, as they do not overlap
+
+       Count'Result <= Source'Length / Pattern'Length
+
+         --  The result is 0 only if no slice of Source matches Pattern
+
+         and then
+           (Count'Result = 0) =
+             (Source'Length = 0
+                or else
+                  (for all J in
+                     Source'First .. Source'Last - (Pattern'Length - 1) =>
+                       not Ada.Strings.Search.Match
+                             (Source, Pattern, Mapping, J))),
      Global => null;
 
    --  Returns the maximum number of nonoverlapping slices of Source that match
@@ -591,6 +692,14 @@ is
      (Source : String;
       Set    : Maps.Character_Set) return Natural
    with
+     Post   =>
+       Count'Result <= Source'Length
+         and then
+           (Count'Result = 0) =
+             (for all C of Source => not Ada.Strings.Maps.Is_In (C, Set))
+         and then
+           (Count'Result = Source'Length) =
+             (for all C of Source => Ada.Strings.Maps.Is_In (C, Set)),
      Global => null;
    --  Returns the number of occurrences in Source of characters that are in
    --  Set.
@@ -886,7 +995,7 @@ is
             --  are appended to the result.
 
             and then
-              (if Low < Source'Last
+              (if Low <= Source'Last
                then
                 Replace_Slice'Result
                   (Low - Source'First + By'Length + 1
@@ -921,8 +1030,20 @@ is
                            - By'Length
                            - Natural'Max (Source'Last - High, 0)
                    else Source'Length <= Natural'Last - By'Length),
+     Post              =>
+       SPARK_Proof_Is_Moved
+         (Replace_Slice (Source'Old, Low, High, By),
+          Source, Drop, Justify, Pad),
      Global            => null,
-     Exceptional_Cases => (Length_Error => Drop = Error);
+     Exceptional_Cases => (Length_Error => Drop = Error),
+     Exit_Cases        =>
+       (Drop = Error
+          and then
+            not SPARK_Proof_Fits
+                  (Replace_Slice (Source, Low, High, By),
+                   Source'Length, Justify, Pad)
+        => (Exception_Raised => Length_Error),
+        others => Normal_Return);
    --  Equivalent to:
    --
    --    Move (Replace_Slice (Source, Low, High, By),
@@ -983,8 +1104,20 @@ is
      Pre               =>
        Before - 1 in Source'First - 1 .. Source'Last
          and then Source'Length <= Natural'Last - New_Item'Length,
+     Post              =>
+       SPARK_Proof_Is_Moved
+         (Insert (Source'Old, Before, New_Item),
+          Source, Drop, Left, Space),
      Global            => null,
-     Exceptional_Cases => (Length_Error => Drop = Error);
+     Exceptional_Cases => (Length_Error => Drop = Error),
+     Exit_Cases        =>
+       (Drop = Error
+          and then
+            not SPARK_Proof_Fits
+                  (Insert (Source, Before, New_Item),
+                   Source'Length, Left, Space)
+        => (Exception_Raised => Length_Error),
+        others => Normal_Return);
    --  Equivalent to Move (Insert (Source, Before, New_Item), Source, Drop)
 
    function Overwrite
@@ -1052,8 +1185,20 @@ is
          and then
            (if Position - Source'First >= Source'Length - New_Item'Length
             then Position - Source'First <= Natural'Last - New_Item'Length),
+     Post              =>
+       SPARK_Proof_Is_Moved
+         (Overwrite (Source'Old, Position, New_Item),
+          Source, Drop, Left, Space),
      Global            => null,
-     Exceptional_Cases => (Length_Error => Drop = Error);
+     Exceptional_Cases => (Length_Error => Drop = Error),
+     Exit_Cases        =>
+       (Drop = Error
+          and then
+            not SPARK_Proof_Fits
+                  (Overwrite (Source, Position, New_Item),
+                   Source'Length, Left, Space)
+        => (Exception_Raised => Length_Error),
+        others => Normal_Return);
    --  Equivalent to Move(Overwrite(Source, Position, New_Item), Source, Drop)
 
    function Delete
@@ -1120,6 +1265,10 @@ is
      Pre    => (if From <= Through
                   then (From in Source'Range
                           and then Through <= Source'Last)),
+     Post   =>
+       SPARK_Proof_Is_Moved
+         (Delete (Source'Old, From, Through),
+          Source, Error, Justify, Pad),
      Global => null;
    --  Equivalent to:
    --
@@ -1171,6 +1320,10 @@ is
       Justify : Alignment := Left;
       Pad     : Character := Space)
    with
+     Post   =>
+       SPARK_Proof_Is_Moved
+         (Trim (Source'Old, Side),
+          Source, Error, Justify, Pad),
      Global => null;
    --  Equivalent to:
    --
@@ -1219,6 +1372,10 @@ is
       Justify : Alignment := Strings.Left;
       Pad     : Character := Space)
    with
+     Post   =>
+       SPARK_Proof_Is_Moved
+         (Trim (Source'Old, Left, Right),
+          Source, Error, Justify, Pad),
      Global => null;
    --  Equivalent to:
    --
@@ -1267,8 +1424,18 @@ is
       Justify : Alignment := Left;
       Pad     : Character := Space)
    with
+     Post              =>
+       SPARK_Proof_Is_Moved
+         (Head (Source'Old, Count, Pad),
+          Source, Error, Justify, Pad),
      Global            => null,
-     Exceptional_Cases => (Length_Error => Count > Source'Length'Old);
+     Exceptional_Cases => (Length_Error => Count > Source'Length'Old),
+     Exit_Cases        =>
+       (not SPARK_Proof_Fits
+                  (Head (Source, Count, Pad),
+                   Source'Length, Justify, Pad)
+        => (Exception_Raised => Length_Error),
+        others => Normal_Return);
    --  Equivalent to:
    --
    --     Move (Head (Source, Count, Pad),
@@ -1328,8 +1495,18 @@ is
       Justify : Alignment := Left;
       Pad     : Character := Space)
    with
+     Post              =>
+       SPARK_Proof_Is_Moved
+         (Tail (Source'Old, Count, Pad),
+          Source, Error, Justify, Pad),
      Global            => null,
-     Exceptional_Cases => (Length_Error => Count > Source'Length'Old);
+     Exceptional_Cases => (Length_Error => Count > Source'Length'Old),
+     Exit_Cases        =>
+       (not SPARK_Proof_Fits
+                  (Tail (Source, Count, Pad),
+                   Source'Length, Justify, Pad)
+        => (Exception_Raised => Length_Error),
+        others => Normal_Return);
    --  Equivalent to:
    --
    --     Move (Tail (Source, Count, Pad),

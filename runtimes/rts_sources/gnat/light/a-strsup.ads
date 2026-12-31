@@ -1242,6 +1242,22 @@ is
       Mapping : Maps.Character_Mapping := Maps.Identity) return Natural
    with
      Pre    => Pattern'Length /= 0,
+     Post   =>
+
+       --  There is room for no more occurrences, as they do not overlap
+
+       Super_Count'Result <= Super_Length (Source) / Pattern'Length
+
+         --  The result is 0 only if no slice of Source matches Pattern
+
+         and then
+           (Super_Count'Result = 0) =
+             (Super_Length (Source) = 0
+                or else
+                  (for all J in
+                     1 .. Super_Length (Source) - (Pattern'Length - 1) =>
+                       not Search.Match
+                         (Super_To_String (Source), Pattern, Mapping, J))),
      Global => null;
 
    function Super_Count
@@ -1250,12 +1266,38 @@ is
       Mapping : Maps.Character_Mapping_Function) return Natural
    with
      Pre    => Pattern'Length /= 0 and then Mapping /= null,
+     Post   =>
+
+       --  There is room for no more occurrences, as they do not overlap
+
+       Super_Count'Result <= Super_Length (Source) / Pattern'Length
+
+         --  The result is 0 only if no slice of Source matches Pattern
+
+         and then
+           (Super_Count'Result = 0) =
+             (Super_Length (Source) = 0
+                or else
+                  (for all J in
+                     1 .. Super_Length (Source) - (Pattern'Length - 1) =>
+                       not Search.Match
+                         (Super_To_String (Source), Pattern, Mapping, J))),
      Global => null;
 
    function Super_Count
      (Source : Super_String;
       Set    : Maps.Character_Set) return Natural
    with
+     Post   =>
+       Super_Count'Result <= Super_Length (Source)
+         and then
+           (Super_Count'Result = 0) =
+             (for all C of Super_To_String (Source) =>
+                not Maps.Is_In (C, Set))
+         and then
+           (Super_Count'Result = Super_Length (Source)) =
+             (for all C of Super_To_String (Source) =>
+                Maps.Is_In (C, Set)),
      Global => null;
 
    procedure Super_Find_Token

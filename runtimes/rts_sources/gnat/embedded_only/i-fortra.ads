@@ -13,6 +13,14 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Changed from the original: the contracts
+
+--  Preconditions in this unit are meant for analysis only, not for run-time
+--  checking, so that the expected exceptions are raised. Postconditions are
+--  not executed either.
+
+pragma Assertion_Policy (Pre => Ignore, Post => Ignore);
+
 with Ada.Numerics.Generic_Complex_Types;
 pragma Elaborate_All (Ada.Numerics.Generic_Complex_Types);
 
@@ -88,20 +96,74 @@ package Interfaces.Fortran is
 
    type Character_Kind_n is new Fortran_Character;
 
-   function To_Fortran (Item : Character)     return Character_Set;
-   function To_Ada     (Item : Character_Set) return Character;
+   function To_Fortran (Item : Character) return Character_Set with
+     SPARK_Mode,
+     Global => null,
+     Post   => To_Fortran'Result = Character_Set (Item);
 
-   function To_Fortran (Item : String)            return Fortran_Character;
-   function To_Ada     (Item : Fortran_Character) return String;
+   function To_Ada (Item : Character_Set) return Character with
+     SPARK_Mode,
+     Global => null,
+     Post   => To_Ada'Result = Character (Item);
+
+   function To_Fortran (Item : String) return Fortran_Character with
+     SPARK_Mode,
+     Global => null,
+     Post   => To_Fortran'Result'First = 1
+       and then To_Fortran'Result'Last = Item'Length
+       and then
+         (for all J in To_Fortran'Result'Range =>
+            To_Fortran'Result (J) = To_Fortran (Item (Item'First + (J - 1))));
+
+   function To_Ada (Item : Fortran_Character) return String with
+     SPARK_Mode,
+     Global => null,
+     Post   => To_Ada'Result'First = 1
+       and then To_Ada'Result'Last = Item'Length
+       and then
+         (for all J in To_Ada'Result'Range =>
+            To_Ada'Result (J) = To_Ada (Item (Item'First + (J - 1))));
 
    procedure To_Fortran
      (Item   : String;
       Target : out Fortran_Character;
-      Last   : out Natural);
+      Last   : out Natural)
+   with
+     SPARK_Mode,
+     Always_Terminates,
+     Relaxed_Initialization => Target,
+     Global => null,
+     Pre    => Item'Length <= Target'Length,
+     Post   =>
+       Last =
+         (if Item'Length = 0 then 0
+          else Target'First + (Item'Length - 1))
+         and then
+           (for all J in Item'Range =>
+              Target (Target'First + (J - Item'First))'Initialized
+                and then
+                  Target (Target'First + (J - Item'First)) =
+                    To_Fortran (Item (J)));
 
    procedure To_Ada
      (Item   : Fortran_Character;
       Target : out String;
-      Last   : out Natural);
+      Last   : out Natural)
+   with
+     SPARK_Mode,
+     Always_Terminates,
+     Relaxed_Initialization => Target,
+     Global => null,
+     Pre    => Item'Length <= Target'Length,
+     Post   =>
+       Last =
+         (if Item'Length = 0 then 0
+          else Target'First + (Item'Length - 1))
+         and then
+           (for all J in Item'Range =>
+              Target (Target'First + (J - Item'First))'Initialized
+                and then
+                  Target (Target'First + (J - Item'First)) =
+                    To_Ada (Item (J)));
 
 end Interfaces.Fortran;

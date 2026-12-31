@@ -35,6 +35,7 @@ with Ada.Containers;
 
 function Ada.Strings.Unbounded.Hash_Case_Insensitive
   (Key : Unbounded.Unbounded_String)
-  return Containers.Hash_Type;
+  return Containers.Hash_Type with
+  Global => null;
 
 pragma Preelaborate (Ada.Strings.Unbounded.Hash_Case_Insensitive);

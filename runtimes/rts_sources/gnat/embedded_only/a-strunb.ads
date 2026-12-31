@@ -822,6 +822,22 @@ is
       Mapping : Maps.Character_Mapping := Maps.Identity) return Natural
    with
      Pre    => Pattern'Length /= 0,
+     Post   =>
+
+       --  There is room for no more occurrences, as they do not overlap
+
+       Count'Result <= Length (Source) / Pattern'Length
+
+         --  The result is 0 only if no slice of Source matches Pattern
+
+         and then
+           (Count'Result = 0) =
+             (Length (Source) = 0
+                or else
+                  (for all J in
+                     1 .. Length (Source) - (Pattern'Length - 1) =>
+                       not Search.Match
+                         (To_String (Source), Pattern, Mapping, J))),
      Global => null;
 
    function Count
@@ -830,12 +846,38 @@ is
       Mapping : Maps.Character_Mapping_Function) return Natural
    with
      Pre    => Pattern'Length /= 0 and then Mapping /= null,
+     Post   =>
+
+       --  There is room for no more occurrences, as they do not overlap
+
+       Count'Result <= Length (Source) / Pattern'Length
+
+         --  The result is 0 only if no slice of Source matches Pattern
+
+         and then
+           (Count'Result = 0) =
+             (Length (Source) = 0
+                or else
+                  (for all J in
+                     1 .. Length (Source) - (Pattern'Length - 1) =>
+                       not Search.Match
+                         (To_String (Source), Pattern, Mapping, J))),
      Global => null;
 
    function Count
      (Source : Unbounded_String;
       Set    : Maps.Character_Set) return Natural
    with
+     Post   =>
+       Count'Result <= Length (Source)
+         and then
+           (Count'Result = 0) =
+             (for all C of To_String (Source) =>
+                not Maps.Is_In (C, Set))
+         and then
+           (Count'Result = Length (Source)) =
+             (for all C of To_String (Source) =>
+                Maps.Is_In (C, Set)),
      Global => null;
 
    procedure Find_Token
@@ -1076,7 +1118,7 @@ is
             --  are appended to the result.
 
             and then
-              (if Low < Length (Source)
+              (if Low <= Length (Source)
                then
                 Slice (Replace_Slice'Result,
                   Low + By'Length, Length (Replace_Slice'Result)) =
@@ -1158,7 +1200,7 @@ is
             --  are appended to the result.
 
             and then
-              (if Low < Length (Source)'Old
+              (if Low <= Length (Source)'Old
                then Slice (Source, Low + By'Length, Length (Source)) =
                  Slice (Source, Low, Length (Source))'Old)),
      Global         => null;

@@ -13,6 +13,8 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Changed from the original: the contracts
+
 --  Preconditions in this unit are meant for analysis only, not for run-time
 --  checking, so that the expected exceptions are raised. This is enforced by
 --  setting the corresponding assertion policy to Ignore. Postconditions and
@@ -23,6 +25,10 @@ pragma Assertion_Policy (Pre            => Ignore,
                          Post           => Ignore,
                          Contract_Cases => Ignore,
                          Ghost          => Ignore);
+
+--  The postconditions of To_C relate the elements twice, by an index of the
+--  argument and by an index of the result, as provers need the one or the
+--  other.
 
 --  Pre/postconditions use a fully qualified name for the standard "+" operator
 --  in order to work around an internal limitation of the compiler.
@@ -133,7 +139,6 @@ is
    function C_Length_Ghost (Item : char_array) return size_t
    with
      Ghost,
-     Import,
      Pre  => Is_Nul_Terminated (Item),
      Post => C_Length_Ghost'Result <= Item'Last - Item'First
        and then Item (Item'First + C_Length_Ghost'Result) = nul
@@ -153,6 +158,10 @@ is
          (if Append_Nul then Standard."+" (Item'Length, 1) else Item'Length)
        and then (for all J in Item'Range =>
                    To_C'Result (size_t (J - Item'First)) = To_C (Item (J)))
+       and then (for all J in To_C'Result'Range =>
+                   (if J < Item'Length then
+                      To_C'Result (J) =
+                        To_C (Item (Item'First + Integer (J)))))
        and then (if Append_Nul then To_C'Result (To_C'Result'Last) = nul);
    --  The result of To_C is a char_array value of length Item'Length (if
    --  Append_Nul is False) or Item'Length+1 (if Append_Nul is True). The lower
@@ -169,7 +178,8 @@ is
                 Is_Nul_Terminated (Item)
                   and then C_Length_Ghost (Item) <= size_t (Natural'Last)
               else
-                Item'Last - Item'First < size_t (Natural'Last)),
+                Item'First > Item'Last
+                  or else Item'Last - Item'First < size_t (Natural'Last)),
      Post => To_Ada'Result'First = 1
        and then To_Ada'Result'Length =
          (if Trim_Nul then C_Length_Ghost (Item) else Item'Length)
@@ -203,6 +213,11 @@ is
          (for all J in Item'Range =>
            Target (Target'First + size_t (J - Item'First)) = To_C (Item (J)))
        and then
+         (for all J in Target'Range =>
+           (if J - Target'First < Item'Length then
+              Target (J) =
+                To_C (Item (Item'First + Integer (J - Target'First)))))
+       and then
          (if Append_Nul then Target (Target'First + (Count - 1)) = nul);
    --  For procedure To_C, each element of Item is converted (via the To_C
    --  function) to a char, which is assigned to the corresponding element of
@@ -221,7 +236,8 @@ is
                 Is_Nul_Terminated (Item)
                   and then C_Length_Ghost (Item) <= size_t (Target'Length)
               else
-                Item'Last - Item'First < size_t (Target'Length)),
+                Item'First > Item'Last
+                  or else Item'Last - Item'First < size_t (Target'Length)),
      Post => Count =
          (if Trim_Nul then Natural (C_Length_Ghost (Item)) else Item'Length)
        and then
@@ -275,7 +291,6 @@ is
    function C_Length_Ghost (Item : wchar_array) return size_t
    with
      Ghost,
-     Import,
      Pre  => Is_Nul_Terminated (Item),
      Post => C_Length_Ghost'Result <= Item'Last - Item'First
        and then Item (Item'First + C_Length_Ghost'Result) = wide_nul
@@ -295,6 +310,10 @@ is
          (if Append_Nul then Standard."+" (Item'Length, 1) else Item'Length)
        and then (for all J in Item'Range =>
                    To_C'Result (size_t (J - Item'First)) = To_C (Item (J)))
+       and then (for all J in To_C'Result'Range =>
+                   (if J < Item'Length then
+                      To_C'Result (J) =
+                        To_C (Item (Item'First + Integer (J)))))
        and then (if Append_Nul then To_C'Result (To_C'Result'Last) = wide_nul);
 
    function To_Ada
@@ -305,7 +324,8 @@ is
                 Is_Nul_Terminated (Item)
                   and then C_Length_Ghost (Item) <= size_t (Natural'Last)
               else
-                Item'Last - Item'First < size_t (Natural'Last)),
+                Item'First > Item'Last
+                  or else Item'Last - Item'First < size_t (Natural'Last)),
      Post => To_Ada'Result'First = 1
        and then To_Ada'Result'Length =
          (if Trim_Nul then C_Length_Ghost (Item) else Item'Length)
@@ -330,6 +350,11 @@ is
          (for all J in Item'Range =>
            Target (Target'First + size_t (J - Item'First)) = To_C (Item (J)))
        and then
+         (for all J in Target'Range =>
+           (if J - Target'First < Item'Length then
+              Target (J) =
+                To_C (Item (Item'First + Integer (J - Target'First)))))
+       and then
          (if Append_Nul then Target (Target'First + (Count - 1)) = wide_nul);
 
    procedure To_Ada
@@ -343,7 +368,8 @@ is
                 Is_Nul_Terminated (Item)
                   and then C_Length_Ghost (Item) <= size_t (Target'Length)
               else
-                Item'Last - Item'First < size_t (Target'Length)),
+                Item'First > Item'Last
+                  or else Item'Last - Item'First < size_t (Target'Length)),
      Post => Count =
          (if Trim_Nul then Natural (C_Length_Ghost (Item)) else Item'Length)
        and then
@@ -397,7 +423,6 @@ is
    function C_Length_Ghost (Item : char16_array) return size_t
    with
      Ghost,
-     Import,
      Pre  => Is_Nul_Terminated (Item),
      Post => C_Length_Ghost'Result <= Item'Last - Item'First
        and then Item (Item'First + C_Length_Ghost'Result) = char16_nul
@@ -417,6 +442,10 @@ is
          (if Append_Nul then Standard."+" (Item'Length, 1) else Item'Length)
        and then (for all J in Item'Range =>
                    To_C'Result (size_t (J - Item'First)) = To_C (Item (J)))
+       and then (for all J in To_C'Result'Range =>
+                   (if J < Item'Length then
+                      To_C'Result (J) =
+                        To_C (Item (Item'First + Integer (J)))))
        and then
          (if Append_Nul then To_C'Result (To_C'Result'Last) = char16_nul);
    pragma Ada_05 (To_C);
@@ -429,7 +458,8 @@ is
                 Is_Nul_Terminated (Item)
                   and then C_Length_Ghost (Item) <= size_t (Natural'Last)
               else
-                Item'Last - Item'First < size_t (Natural'Last)),
+                Item'First > Item'Last
+                  or else Item'Last - Item'First < size_t (Natural'Last)),
      Post => To_Ada'Result'First = 1
        and then To_Ada'Result'Length =
          (if Trim_Nul then C_Length_Ghost (Item) else Item'Length)
@@ -455,6 +485,11 @@ is
          (for all J in Item'Range =>
            Target (Target'First + size_t (J - Item'First)) = To_C (Item (J)))
        and then
+         (for all J in Target'Range =>
+           (if J - Target'First < Item'Length then
+              Target (J) =
+                To_C (Item (Item'First + Integer (J - Target'First)))))
+       and then
          (if Append_Nul then Target (Target'First + (Count - 1)) = char16_nul);
    pragma Ada_05 (To_C);
 
@@ -469,7 +504,8 @@ is
                 Is_Nul_Terminated (Item)
                   and then C_Length_Ghost (Item) <= size_t (Target'Length)
               else
-                Item'Last - Item'First < size_t (Target'Length)),
+                Item'First > Item'Last
+                  or else Item'Last - Item'First < size_t (Target'Length)),
      Post => Count =
          (if Trim_Nul then Natural (C_Length_Ghost (Item)) else Item'Length)
        and then
@@ -513,7 +549,6 @@ is
    function C_Length_Ghost (Item : char32_array) return size_t
    with
      Ghost,
-     Import,
      Pre  => Is_Nul_Terminated (Item),
      Post => C_Length_Ghost'Result <= Item'Last - Item'First
        and then Item (Item'First + C_Length_Ghost'Result) = char32_nul
@@ -538,6 +573,10 @@ is
          (if Append_Nul then Standard."+" (Item'Length, 1) else Item'Length)
        and then (for all J in Item'Range =>
                    To_C'Result (size_t (J - Item'First)) = To_C (Item (J)))
+       and then (for all J in To_C'Result'Range =>
+                   (if J < Item'Length then
+                      To_C'Result (J) =
+                        To_C (Item (Item'First + Integer (J)))))
        and then
          (if Append_Nul then To_C'Result (To_C'Result'Last) = char32_nul);
    pragma Ada_05 (To_C);
@@ -550,7 +589,8 @@ is
                 Is_Nul_Terminated (Item)
                   and then C_Length_Ghost (Item) <= size_t (Natural'Last)
               else
-                Item'Last - Item'First < size_t (Natural'Last)),
+                Item'First > Item'Last
+                  or else Item'Last - Item'First < size_t (Natural'Last)),
      Post => To_Ada'Result'First = 1
        and then To_Ada'Result'Length =
          (if Trim_Nul then C_Length_Ghost (Item) else Item'Length)
@@ -576,6 +616,11 @@ is
          (for all J in Item'Range =>
            Target (Target'First + size_t (J - Item'First)) = To_C (Item (J)))
        and then
+         (for all J in Target'Range =>
+           (if J - Target'First < Item'Length then
+              Target (J) =
+                To_C (Item (Item'First + Integer (J - Target'First)))))
+       and then
          (if Append_Nul then Target (Target'First + (Count - 1)) = char32_nul);
    pragma Ada_05 (To_C);
 
@@ -590,7 +635,8 @@ is
                 Is_Nul_Terminated (Item)
                   and then C_Length_Ghost (Item) <= size_t (Target'Length)
               else
-                Item'Last - Item'First < size_t (Target'Length)),
+                Item'First > Item'Last
+                  or else Item'Last - Item'First < size_t (Target'Length)),
      Post => Count =
          (if Trim_Nul then Natural (C_Length_Ghost (Item)) else Item'Length)
        and then

@@ -27,13 +27,56 @@
 -- This unit was originally developed by Matthew J Heaney.                  --
 ------------------------------------------------------------------------------
 
+--  Ghost code, loop invariants and assertions in this unit are meant for
+--  analysis only, not for run-time checking. This is enforced by setting the
+--  assertion policy to Ignore.
+
+pragma Assertion_Policy (Ghost          => Ignore,
+                         Assert         => Ignore,
+                         Loop_Invariant => Ignore,
+                         Loop_Variant   => Ignore);
+
 with Ada.Characters.Handling;  use Ada.Characters.Handling;
 
 function Ada.Strings.Equal_Case_Insensitive
   (Left, Right : String) return Boolean
+with SPARK_Mode
 is
    LI : Integer := Left'First;
    RI : Integer := Right'First;
+
+   procedure Lemma_Different (K : Natural) with
+     Ghost,
+     Pre  =>
+       Left'Length = Right'Length
+         and then K < Left'Length
+         and then To_Lower (Left (Left'First + K))
+                    /= To_Lower (Right (Right'First + K)),
+     Post => To_Lower (Left) /= To_Lower (Right);
+   --  One character that differs is enough
+
+   procedure Lemma_Same with
+     Ghost,
+     Pre  =>
+       Left'Length = Right'Length
+         and then
+           (for all K in 0 .. Left'Length - 1 =>
+              To_Lower (Left (Left'First + K)) =
+                To_Lower (Right (Right'First + K))),
+     Post => To_Lower (Left) = To_Lower (Right);
+   --  The strings have the same characters
+
+   procedure Lemma_Different (K : Natural) is
+   begin
+      pragma Assert (To_Lower (Left) (K + 1) /= To_Lower (Right) (K + 1));
+   end Lemma_Different;
+
+   procedure Lemma_Same is
+   begin
+      pragma Assert
+        (for all K in 1 .. Left'Length =>
+           To_Lower (Left) (K) = To_Lower (Right) (K));
+   end Lemma_Same;
 
 begin
    if Left'Length /= Right'Length then
@@ -45,11 +88,23 @@ begin
    end if;
 
    loop
+      pragma Loop_Invariant
+        (LI in Left'Range
+           and then RI in Right'Range
+           and then LI - Left'First = RI - Right'First);
+      pragma Loop_Invariant
+        (for all K in 0 .. LI - Left'First - 1 =>
+           To_Lower (Left (Left'First + K)) =
+             To_Lower (Right (Right'First + K)));
+      pragma Loop_Variant (Increases => LI);
+
       if To_Lower (Left (LI)) /= To_Lower (Right (RI)) then
+         Lemma_Different (LI - Left'First);
          return False;
       end if;
 
       if LI = Left'Last then
+         Lemma_Same;
          return True;
       end if;
 

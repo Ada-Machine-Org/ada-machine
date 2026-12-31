@@ -12,11 +12,13 @@ with Rts_Config;
 
 package System.Console
   with SPARK_Mode, Preelaborate,
-       Abstract_State => 
+       Abstract_State =>
          (State with External =>
             (Async_Readers, Async_Writers, Effective_Writes)),
        Initializes    => State
 is
+   use type Interfaces.Unsigned_32;
+
    subtype Byte is Interfaces.Unsigned_8;
    type Byte_Array is array (Natural range <>) of Byte;
 
@@ -24,7 +26,9 @@ is
    Has_Input  : constant Boolean := Rts_Config.Console_Input_Size > 0;
 
    function Capacity return Natural is
-     (if Has_Output then Rts_Config.Console_Size - 1 else 0);
+     (if Has_Output then Integer'Max (Rts_Config.Console_Size, 2) - 1 else 0)
+     with Global => null;
+   --  One byte of the ring stays free. The smallest ring has two.
 
    --  Used by the runtime
 
@@ -33,10 +37,12 @@ is
    --  Stores Item, or counts it as dropped. Never waits.
 
    function Input_Ready return Boolean
-     with Volatile_Function, Global => (Input => State);
+     with Volatile_Function, Global => (Input => State),
+          Post => (if Input_Ready'Result then Has_Input);
 
    procedure Try_Get (Item : out Character; Found : out Boolean)
-     with Global => (In_Out => State), Always_Terminates;
+     with Global => (In_Out => State), Always_Terminates,
+          Post => (if Found then Has_Input else Item = ASCII.NUL);
 
    --  Used by the application, through Console_FIFO
 
@@ -55,9 +61,12 @@ is
             and then (for all I in Into'First .. Last => Into (I)'Initialized);
 
    function Dropped return Interfaces.Unsigned_32
-     with Volatile_Function, Global => (Input => State);
+     with Volatile_Function, Global => (Input => State),
+          Post => Dropped'Result
+                    <= (if Has_Output then 2 ** Integer'Size - 1 else 0);
 
    procedure Feed (Data : Byte; Accepted : out Boolean)
-     with Global => (In_Out => State), Always_Terminates;
+     with Global => (In_Out => State), Always_Terminates,
+          Post => (if Accepted then Has_Input);
 
 end System.Console;

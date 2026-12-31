@@ -55,12 +55,16 @@ package GNAT.Semaphores is
    is
       pragma Priority (Ceiling);
 
-      entry Seize;
+      entry Seize with
+        Global => null,
+        Always_Terminates => False;
       --  Blocks caller until/unless the semaphore's internal counter is
       --  greater than zero. Decrements the semaphore's internal counter when
       --  executed.
 
-      procedure Release;
+      procedure Release with
+        Global => null,
+        Always_Terminates;
       --  Increments the semaphore's internal counter
 
    private
@@ -83,11 +87,15 @@ package GNAT.Semaphores is
    is
       pragma Priority (Ceiling);
 
-      entry Seize;
+      entry Seize with
+        Global => null,
+        Always_Terminates => False;
       --  Blocks the caller unless/until semaphore is available. After
       --  execution the semaphore is no longer available.
 
-      procedure Release;
+      procedure Release with
+        Global => null,
+        Always_Terminates;
       --  Makes the semaphore available
 
    private

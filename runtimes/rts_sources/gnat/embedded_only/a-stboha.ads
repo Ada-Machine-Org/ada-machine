@@ -13,6 +13,8 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
+--  Changed from the original: the contracts
+
 with Ada.Containers;
 
 generic
@@ -20,6 +22,7 @@ generic
      new Ada.Strings.Bounded.Generic_Bounded_Length (<>);
 
 function Ada.Strings.Bounded.Hash (Key : Bounded.Bounded_String)
-    return Containers.Hash_Type;
+    return Containers.Hash_Type with
+  Global => null;
 
 pragma Preelaborate (Ada.Strings.Bounded.Hash);

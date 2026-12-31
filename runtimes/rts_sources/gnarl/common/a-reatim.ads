@@ -47,12 +47,18 @@
 --  This software layer provides the Ada abstraction for time handling and
 --  delays, using the services provided by lower layers.
 
+--  Postconditions in this unit are meant for analysis only, not for run-time
+--  checking, in order not to slow down the reading of the clock.
+
+pragma Assertion_Policy (Post => Ignore);
+
 with System.OS_Interface;
 
 package Ada.Real_Time with
   SPARK_Mode,
   Abstract_State => (Clock_Time with Synchronous),
-  Initializes    => Clock_Time
+  Initializes    => Clock_Time,
+  Always_Terminates
 is
    pragma Assert
      (System.OS_Interface.Ticks_Per_Second >= 50_000,
@@ -78,7 +84,14 @@ is
    Tick : constant Time_Span;
    function Clock return Time with
      Volatile_Function,
-     Global => Clock_Time;
+     Global => Clock_Time,
+     Post   =>
+       Clock'Result >= Time_Of (0, Time_Span_Zero)
+         and then Clock'Result <= Time_Of (9_000_000_000, Time_Span_Zero);
+   --  The clock starts near 0, at the reset or later, and 9_000_000_000
+   --  seconds are 285 years. So the sum of a time of the clock and any
+   --  interval of a real program is a Time, the difference of two times of the
+   --  clock is a Time_Span, and To_Duration has a value for it.
 
    function "+"  (Left : Time; Right : Time_Span) return Time with
      Global => null;

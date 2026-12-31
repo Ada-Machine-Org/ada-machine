@@ -41,9 +41,17 @@
 --  checking, so that the expected exceptions are raised. This is enforced by
 --  setting the corresponding assertion policy to Ignore. These preconditions
 --  protect from Constraint_Error, Dereference_Error and Update_Error, but not
---  from Storage_Error.
+--  from Storage_Error. Postconditions and ghost code are not executed either.
 
-pragma Assertion_Policy (Pre => Ignore);
+--  C_Memory stands for the memory of all strings. Two strings can overlap, so
+--  an update of one of them says nothing about the others. A new string has
+--  memory that no other string has, and New_String and New_Char_Array have
+--  C_Memory as an input only. A subprogram that frees strings must name
+--  C_Memory as an output.
+
+pragma Assertion_Policy (Pre   => Ignore,
+                         Post  => Ignore,
+                         Ghost => Ignore);
 
 package Interfaces.C.Strings with
   SPARK_Mode     => On,
@@ -52,6 +60,7 @@ package Interfaces.C.Strings with
   Always_Terminates
 is
    pragma Preelaborate;
+   pragma Unevaluated_Use_Of_Old (Allow);
 
    --  Definitions for C character arrays
    type char_array_access is access all char_array;
@@ -80,15 +89,39 @@ is
 
    function New_Char_Array (Chars : char_array) return chars_ptr with
      Volatile_Function,
-     Post   => New_Char_Array'Result /= Null_Ptr,
+     Post   => New_Char_Array'Result /= Null_Ptr
+       and then
+         (if Is_Nul_Terminated (Chars) then
+            Strlen (New_Char_Array'Result) = C_Length_Ghost (Chars)
+          elsif Chars'First > Chars'Last
+            or else Chars'Last - Chars'First < size_t'Last - 1
+          then
+            Strlen (New_Char_Array'Result) = Chars'Length)
+       and then
+         (for all J in Chars'Range =>
+            (if J - Chars'First < Strlen (New_Char_Array'Result) then
+               char_array'(Value (New_Char_Array'Result))
+                 (J - Chars'First) = Chars (J))),
      Global => (Input => C_Memory);
-   --  Copy the contents of Chars into a newly allocated chars_ptr
+   --  Copy the contents of Chars into a newly allocated chars_ptr, up to the
+   --  first nul. Without a nul in Chars, all of it is copied and a nul added.
 
    function New_String (Str : String) return chars_ptr with
      Volatile_Function,
-     Post   => New_String'Result /= Null_Ptr,
+     Post   => New_String'Result /= Null_Ptr
+       and then Strlen (New_String'Result) <= Str'Length
+       and then
+         (for all J in 0 .. Strlen (New_String'Result) =>
+            (if J < Strlen (New_String'Result) then
+               char_array'(Value (New_String'Result)) (J) =
+                 To_C (Str (Str'First + Natural (J)))))
+       and then
+         (if Strlen (New_String'Result) < Str'Length then
+            Str (Str'First + Natural (Strlen (New_String'Result))) =
+              ASCII.NUL),
      Global => (Input => C_Memory);
-   --  Copy the contents of Str into a newly allocated chars_ptr
+   --  Copy the contents of Str into a newly allocated chars_ptr, up to the
+   --  first NUL
 
    procedure Free (Item : in out chars_ptr) with
      SPARK_Mode => Off;
@@ -114,6 +147,12 @@ is
    --
    function Value (Item : chars_ptr) return char_array with
      Pre    => Item /= Null_Ptr,
+     Post   => Value'Result'First = 0
+       and then Value'Result'Last = Strlen (Item)
+       and then Value'Result (Strlen (Item)) = nul
+       and then
+         (for all J in Value'Result'Range =>
+            (if J < Strlen (Item) then Value'Result (J) /= nul)),
      Global => (Input => C_Memory);
 
    function Value
@@ -121,23 +160,47 @@ is
       Length : size_t) return char_array
    with
      Pre    => Item /= Null_Ptr and then Length /= 0,
+     Post   => Value'Result'First = 0
+       and then Value'Result'Last = size_t'Min (Length - 1, Strlen (Item))
+       and then
+         (for all J in Value'Result'Range =>
+            Value'Result (J) = char_array'(Value (Item)) (J)),
      Global => (Input => C_Memory);
 
    function Value (Item : chars_ptr) return String with
-     Pre    => Item /= Null_Ptr,
+     Pre    => Item /= Null_Ptr
+       and then Strlen (Item) <= size_t (Natural'Last),
+     Post   => Value'Result'First = 1
+       and then Value'Result'Last = Natural (Strlen (Item))
+       and then
+         (for all J in Value'Result'Range =>
+            Value'Result (J) =
+              To_Ada (char_array'(Value (Item)) (size_t (J - 1)))
+                and then Value'Result (J) /= ASCII.NUL),
      Global => (Input => C_Memory);
 
    function Value
      (Item   : chars_ptr;
       Length : size_t) return String
    with
-     Pre    => Item /= Null_Ptr and then Length /= 0,
+     Pre    => Item /= Null_Ptr
+       and then Length in 1 .. size_t (Natural'Last),
+     Post   => Value'Result'First = 1
+       and then
+         Value'Result'Last = Natural (size_t'Min (Length, Strlen (Item)))
+       and then
+         (for all J in Value'Result'Range =>
+            Value'Result (J) =
+              To_Ada (char_array'(Value (Item)) (size_t (J - 1)))
+                and then Value'Result (J) /= ASCII.NUL),
      Global => (Input => C_Memory);
 
    function Strlen (Item : chars_ptr) return size_t with
      Pre    => Item /= Null_Ptr,
+     Post   => Strlen'Result < size_t'Last,
      Global => (Input => C_Memory);
-   --  Return the length of a string contained in a chars_ptr
+   --  Return the length of a string contained in a chars_ptr. A string is an
+   --  object together with its nul, so the length plus 1 is a size_t as well.
 
    --  Update the contents of a chars_ptr with a char_array/String. If the
    --  update exceeds the original length of the chars_ptr the Update_Error
@@ -153,6 +216,16 @@ is
          and then (Chars'First /= 0 or else Chars'Last /= size_t'Last)
          and then Chars'Length <= size_t'Last - Offset
          and then Chars'Length + Offset <= Strlen (Item),
+     Post   =>
+       Strlen (Item) =
+         (if Is_Nul_Terminated (Chars) then Offset + C_Length_Ghost (Chars)
+          else Strlen (Item)'Old)
+         and then
+           (for all J in 0 .. Strlen (Item) =>
+              char_array'(Value (Item)) (J) =
+                (if J >= Offset and then J - Offset < Chars'Length then
+                   Chars (Chars'First + (J - Offset))
+                 else char_array'(Value (Item))'Old (J))),
      Global => (In_Out => C_Memory);
 
    procedure Update
@@ -163,9 +236,23 @@ is
    with
      Pre    =>
        Item /= Null_Ptr
+         and then Str'Length /= 0
          and then Str'Length <= size_t'Last - Offset
          and then Str'Length + Offset <= Strlen (Item),
+     Post   =>
+       Strlen (Item) <= Strlen (Item)'Old
+         and then
+           (if (for all C of Str => C /= ASCII.NUL) then
+              Strlen (Item) = Strlen (Item)'Old)
+         and then
+           (for all J in 0 .. Strlen (Item) =>
+              char_array'(Value (Item)) (J) =
+                (if J >= Offset and then J - Offset < Str'Length then
+                   To_C (Str (Str'First + Natural (J - Offset)))
+                 else char_array'(Value (Item))'Old (J))),
      Global => (In_Out => C_Memory);
+   --  Constraint_Error is raised for an empty Str, as this is Update with
+   --  To_C (Str, Append_Nul => False)
 
    Update_Error : exception;
 

@@ -22,5 +22,7 @@ package System.Clock_Status with SPARK_Mode is
    --  Ada.Real_Time counts the clock of the buses, so all times are too long.
 
    Current : Status := Not_Run
-     with Volatile, Export, External_Name => "__clock_status";
+     with Volatile, Async_Readers, Export,
+          External_Name => "__clock_status";
+   --  Written once, by the start-up code before any elaboration
 end System.Clock_Status;

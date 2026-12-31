@@ -36,6 +36,13 @@
 --  Provides the means to convert addresses to access types as defined by ARM
 --  13.7.2.
 
+--  The contract in this unit is meant for analysis only, not for run-time
+--  checking. It is written with Contract_Cases, as the compiler makes a
+--  function with code of an intrinsic function that has a postcondition, even
+--  of one that is ignored.
+
+pragma Assertion_Policy (Contract_Cases => Ignore);
+
 generic
    type Object (<>) is limited private;
 
@@ -59,7 +66,10 @@ package System.Address_To_Access_Conversions is
    --  of no strict aliasing.
 
    function To_Pointer (Value : Address)        return Object_Pointer with
-     Global => null;
+     Global         => null,
+     Contract_Cases =>
+       (Value = Null_Address => To_Pointer'Result = null,
+        others               => To_Pointer'Result /= null);
    --  Return ``Value`` as an access to *Object*.
    --
    --  This function is an intrinsic so implemented by the compiler.

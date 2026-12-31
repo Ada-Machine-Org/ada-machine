@@ -32,14 +32,15 @@ is
 
    function Is_Valid (C : Calibration) return Boolean is
      (C.Hot_Temperature in 60 .. 150 and then C.Hot_Count > 0
-      and then C.Room_Count > C.Hot_Count);
+      and then C.Room_Count > C.Hot_Count)
+     with Global => null;
 
    function Count_At (T : Degrees; C : Calibration) return Integer is
      (Integer (C.Hot_Count)
       + (Integer (C.Hot_Temperature) - Integer (T))
         * (Integer (C.Room_Count) - Integer (C.Hot_Count))
         / (Integer (C.Hot_Temperature) - Room))
-     with Pre => Is_Valid (C);
+     with Pre => Is_Valid (C), Global => null;
    --  What the sensor shows at the temperature T
 
    procedure Watch (Limit : Degrees; OK : out Boolean)

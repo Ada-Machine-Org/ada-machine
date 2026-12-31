@@ -125,6 +125,10 @@ package GNAT.Secure_Hashes is
 
    package H is
 
+      --  The contracts are for analysis only and not executed
+
+      pragma Assertion_Policy (Pre => Ignore, Post => Ignore);
+
       --  The visible part of H is the interface to secure hashing functions
       --  that is exposed to user applications, and is intended to remain
       --  a stable interface.
@@ -144,14 +148,19 @@ package GNAT.Secure_Hashes is
       --  Initial value of a Context object. May be used to reinitialize
       --  a Context value by simple assignment of this value to the object.
 
-      function HMAC_Initial_Context (Key : String) return Context;
+      function HMAC_Initial_Context (Key : String) return Context
+        with Global => null,
+             Pre    => Key'Length > 0;
       --  Initial Context for HMAC computation with the given Key
 
-      procedure Update      (C : in out Context; Input : String);
-      procedure Wide_Update (C : in out Context; Input : Wide_String);
+      procedure Update      (C : in out Context; Input : String)
+        with Global => null, Always_Terminates;
+      procedure Wide_Update (C : in out Context; Input : Wide_String)
+        with Global => null, Always_Terminates;
       procedure Update
         (C     : in out Context;
-         Input : Stream_Element_Array);
+         Input : Stream_Element_Array)
+        with Global => null, Always_Terminates;
       --  Update C to process the given input. Successive calls to Update are
       --  equivalent to a single call with the concatenation of the inputs. For
       --  the Wide_String version, each Wide_Character is processed low order
@@ -164,13 +173,17 @@ package GNAT.Secure_Hashes is
       --  The fixed-length byte array returned by Digest, providing
       --  the hash in binary representation.
 
-      function Digest (C : Context) return Binary_Message_Digest;
+      function Digest (C : Context) return Binary_Message_Digest
+        with Global => null;
       --  Return hash or HMAC for the data accumulated with C
 
-      function Digest      (S : String)      return Binary_Message_Digest;
-      function Wide_Digest (W : Wide_String) return Binary_Message_Digest;
+      function Digest      (S : String)      return Binary_Message_Digest
+        with Global => null;
+      function Wide_Digest (W : Wide_String) return Binary_Message_Digest
+        with Global => null;
       function Digest
-        (A : Stream_Element_Array)           return Binary_Message_Digest;
+        (A : Stream_Element_Array)           return Binary_Message_Digest
+        with Global => null;
       --  These functions are equivalent to the corresponding Update (or
       --  Wide_Update) on a default initialized Context, followed by Digest
       --  on the resulting Context.
@@ -179,13 +192,25 @@ package GNAT.Secure_Hashes is
       --  The fixed-length string returned by Digest, providing the hash in
       --  hexadecimal representation.
 
-      function Digest (C : Context) return Message_Digest;
+      function Digest (C : Context) return Message_Digest
+        with Global => null,
+             Post   => (for all X of Digest'Result =>
+                          X in '0' .. '9' | 'a' .. 'f');
       --  Return hash or HMAC for the data accumulated with C in hexadecimal
       --  representation.
 
-      function Digest      (S : String)               return Message_Digest;
-      function Wide_Digest (W : Wide_String)          return Message_Digest;
-      function Digest      (A : Stream_Element_Array) return Message_Digest;
+      function Digest      (S : String)               return Message_Digest
+        with Global => null,
+             Post   => (for all X of Digest'Result =>
+                          X in '0' .. '9' | 'a' .. 'f');
+      function Wide_Digest (W : Wide_String)          return Message_Digest
+        with Global => null,
+             Post   => (for all X of Wide_Digest'Result =>
+                          X in '0' .. '9' | 'a' .. 'f');
+      function Digest      (A : Stream_Element_Array) return Message_Digest
+        with Global => null,
+             Post   => (for all X of Digest'Result =>
+                          X in '0' .. '9' | 'a' .. 'f');
       --  These functions are equivalent to the corresponding Update (or
       --  Wide_Update) on a default initialized Context, followed by Digest
       --  on the resulting Context.

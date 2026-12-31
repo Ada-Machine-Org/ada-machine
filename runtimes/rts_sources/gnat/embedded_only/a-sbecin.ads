@@ -31,12 +31,25 @@
 -- This unit was originally developed by Matthew J Heaney.                  --
 ------------------------------------------------------------------------------
 
+--  The contract of this unit is meant for analysis only, not for run-time
+--  checking. This is enforced by setting the assertion policy to Ignore.
+
+pragma Assertion_Policy (Post => Ignore);
+
+with Ada.Strings.Equal_Case_Insensitive;
+
 generic
    with package Bounded is
      new Ada.Strings.Bounded.Generic_Bounded_Length (<>);
 
 function Ada.Strings.Bounded.Equal_Case_Insensitive
   (Left, Right : Bounded.Bounded_String)
-  return Boolean;
+  return Boolean
+with
+  Global => null,
+  Post   =>
+    Equal_Case_Insensitive'Result =
+      Ada.Strings.Equal_Case_Insensitive
+        (Bounded.To_String (Left), Bounded.To_String (Right));
 
 pragma Preelaborate (Ada.Strings.Bounded.Equal_Case_Insensitive);

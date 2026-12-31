@@ -33,54 +33,144 @@
 --                                                                          --
 ------------------------------------------------------------------------------
 
-package Ada.Characters.Conversions is
+--  The contracts of this unit are meant for analysis only, not for run-time
+--  checking. This is enforced by setting the assertion policy to Ignore.
+
+pragma Assertion_Policy (Post => Ignore);
+
+package Ada.Characters.Conversions with
+  SPARK_Mode
+is
    pragma Pure;
 
-   function Is_Character (Item : Wide_Character)      return Boolean;
-   function Is_String    (Item : Wide_String)         return Boolean;
-   function Is_Character (Item : Wide_Wide_Character) return Boolean;
-   function Is_String    (Item : Wide_Wide_String)    return Boolean;
+   function Is_Character (Item : Wide_Character) return Boolean with
+     Post => Is_Character'Result = (Wide_Character'Pos (Item) <= 16#FF#);
 
-   function Is_Wide_Character (Item : Wide_Wide_Character) return Boolean;
-   function Is_Wide_String    (Item : Wide_Wide_String)    return Boolean;
+   function Is_String (Item : Wide_String) return Boolean with
+     Post => Is_String'Result =
+       (for all J in Item'Range => Is_Character (Item (J)));
 
-   function To_Wide_Character (Item : Character) return Wide_Character;
-   function To_Wide_String    (Item : String)    return Wide_String;
+   function Is_Character (Item : Wide_Wide_Character) return Boolean with
+     Post => Is_Character'Result = (Wide_Wide_Character'Pos (Item) <= 16#FF#);
+
+   function Is_String (Item : Wide_Wide_String) return Boolean with
+     Post => Is_String'Result =
+       (for all J in Item'Range => Is_Character (Item (J)));
+
+   function Is_Wide_Character (Item : Wide_Wide_Character) return Boolean with
+     Post => Is_Wide_Character'Result =
+       (Wide_Wide_Character'Pos (Item) <= 16#FFFF#);
+
+   function Is_Wide_String (Item : Wide_Wide_String) return Boolean with
+     Post => Is_Wide_String'Result =
+       (for all J in Item'Range => Is_Wide_Character (Item (J)));
+
+   function To_Wide_Character (Item : Character) return Wide_Character with
+     Post => To_Wide_Character'Result =
+       Wide_Character'Val (Character'Pos (Item));
+
+   function To_Wide_String (Item : String) return Wide_String with
+     Post => To_Wide_String'Result'First = 1
+       and then To_Wide_String'Result'Last = Item'Length
+       and then
+         (for all J in To_Wide_String'Result'Range =>
+            To_Wide_String'Result (J) =
+              To_Wide_Character (Item (Item'First + (J - 1))));
 
    function To_Wide_Wide_Character
-     (Item : Character) return Wide_Wide_Character;
+     (Item : Character) return Wide_Wide_Character
+   with
+     Post => To_Wide_Wide_Character'Result =
+       Wide_Wide_Character'Val (Character'Pos (Item));
 
-   function To_Wide_Wide_String
-     (Item : String) return Wide_Wide_String;
+   function To_Wide_Wide_String (Item : String) return Wide_Wide_String with
+     Post => To_Wide_Wide_String'Result'First = 1
+       and then To_Wide_Wide_String'Result'Last = Item'Length
+       and then
+         (for all J in To_Wide_Wide_String'Result'Range =>
+            To_Wide_Wide_String'Result (J) =
+              To_Wide_Wide_Character (Item (Item'First + (J - 1))));
 
    function To_Wide_Wide_Character
-     (Item : Wide_Character) return Wide_Wide_Character;
+     (Item : Wide_Character) return Wide_Wide_Character
+   with
+     Post => To_Wide_Wide_Character'Result =
+       Wide_Wide_Character'Val (Wide_Character'Pos (Item));
 
    function To_Wide_Wide_String
-     (Item : Wide_String) return Wide_Wide_String;
+     (Item : Wide_String) return Wide_Wide_String
+   with
+     Post => To_Wide_Wide_String'Result'First = 1
+       and then To_Wide_Wide_String'Result'Last = Item'Length
+       and then
+         (for all J in To_Wide_Wide_String'Result'Range =>
+            To_Wide_Wide_String'Result (J) =
+              To_Wide_Wide_Character (Item (Item'First + (J - 1))));
 
    function To_Character
      (Item       : Wide_Character;
-      Substitute : Character := ' ') return Character;
+      Substitute : Character := ' ') return Character
+   with
+     Post => To_Character'Result =
+       (if Is_Character (Item) then
+          Character'Val (Wide_Character'Pos (Item))
+        else
+          Substitute);
 
    function To_String
      (Item       : Wide_String;
-      Substitute : Character := ' ') return String;
+      Substitute : Character := ' ') return String
+   with
+     Post => To_String'Result'First = 1
+       and then To_String'Result'Last = Item'Length
+       and then
+         (for all J in To_String'Result'Range =>
+            To_String'Result (J) =
+              To_Character
+                (Item (Item'First + (J - 1)), Substitute));
 
    function To_Character
      (Item       : Wide_Wide_Character;
-      Substitute : Character := ' ') return Character;
+      Substitute : Character := ' ') return Character
+   with
+     Post => To_Character'Result =
+       (if Is_Character (Item) then
+          Character'Val (Wide_Wide_Character'Pos (Item))
+        else
+          Substitute);
 
    function To_String
      (Item       : Wide_Wide_String;
-      Substitute : Character := ' ') return String;
+      Substitute : Character := ' ') return String
+   with
+     Post => To_String'Result'First = 1
+       and then To_String'Result'Last = Item'Length
+       and then
+         (for all J in To_String'Result'Range =>
+            To_String'Result (J) =
+              To_Character
+                (Item (Item'First + (J - 1)), Substitute));
 
    function To_Wide_Character
      (Item       : Wide_Wide_Character;
-      Substitute : Wide_Character := ' ') return Wide_Character;
+      Substitute : Wide_Character := ' ') return Wide_Character
+   with
+     Post => To_Wide_Character'Result =
+       (if Is_Wide_Character (Item) then
+          Wide_Character'Val (Wide_Wide_Character'Pos (Item))
+        else
+          Substitute);
 
    function To_Wide_String
      (Item       : Wide_Wide_String;
-      Substitute : Wide_Character := ' ') return Wide_String;
+      Substitute : Wide_Character := ' ') return Wide_String
+   with
+     Post => To_Wide_String'Result'First = 1
+       and then To_Wide_String'Result'Last = Item'Length
+       and then
+         (for all J in To_Wide_String'Result'Range =>
+            To_Wide_String'Result (J) =
+              To_Wide_Character
+                (Item (Item'First + (J - 1)), Substitute));
 
 end Ada.Characters.Conversions;
