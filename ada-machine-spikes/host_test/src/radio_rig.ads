@@ -4,6 +4,7 @@
 with Machine; use Machine;
 with Machine.Blocking.Bitbang_SPI, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_In, Machine.GPIO.Generic_Digital_Out;
+with Machine.NVM.Generic_Byte_Memory;
 with Machine.SPI.Generic_Chip_Select;
 with CC2500;
 with Mock_CC2500;
@@ -36,6 +37,7 @@ is
    function Is_Ready return Boolean;
    procedure Read (From : EEPROM_Address; Data : out Byte);
    procedure Start_Write (To : EEPROM_Address; Data : Byte);
-   package Store is new Report_Store
+   package Memory is new Machine.NVM.Generic_Byte_Memory
      (EEPROM_Address, Is_Ready, Read, Start_Write);
+   package Store is new Report_Store (Memory);
 end Radio_Rig;

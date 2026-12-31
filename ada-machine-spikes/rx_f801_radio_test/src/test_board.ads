@@ -7,6 +7,7 @@ with ATmega328P.Generic_Pin, ATmega328P.Timer1;
 with CC2500;
 with Machine.Blocking.Bitbang_SPI, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_In, Machine.GPIO.Generic_Digital_Out;
+with Machine.NVM.Generic_Byte_Memory;
 with Machine.SPI.Generic_Chip_Select;
 with Radio_Checks, Report_Store;
 with Rx_Wiring; use Rx_Wiring;
@@ -47,12 +48,12 @@ is
       Ticks_Per_Ms => ATmega328P.Timer1.Ticks_Per_Ms,
       Now          => ATmega328P.Timer1.Now);
 
-   procedure Start_Write (To : ATmega328P.EEPROM.Address; Data : Machine.Byte);
-   package Store is new Report_Store
+   package Memory is new Machine.NVM.Generic_Byte_Memory
      (Address     => ATmega328P.EEPROM.Address,
       Is_Ready    => ATmega328P.EEPROM.Is_Ready,
       Read        => ATmega328P.EEPROM.Read,
-      Start_Write => Start_Write);
+      Start_Write => ATmega328P.EEPROM.Start_Write);
+   package Store is new Report_Store (Memory);
 
    --  Pins, clock and interrupts; the LED is on.
    procedure Setup;

@@ -6,10 +6,10 @@ is
    use type Machine.Byte;
 
    procedure Wait_Until_Ready is
-      Ready : Boolean := Is_Ready;
+      Ready : Boolean := Memory.Is_Ready;
    begin
       while not Ready loop
-         Ready := Is_Ready;
+         Ready := Memory.Is_Ready;
       end loop;
    end Wait_Until_Ready;
 
@@ -20,7 +20,7 @@ is
    begin
       Wait_Until_Ready;
       for N in I'Range loop
-         Read (Address (N - 1), I (N));
+         Memory.Read (Memory.Address (N - 1), I (N));
       end loop;
       if Is_Valid (I) then
          Run := Run_Of (I);
@@ -31,9 +31,9 @@ is
       I := Encode (R, Run);
       for N in I'Range loop
          Wait_Until_Ready;
-         Read (Address (N - 1), Old);
+         Memory.Read (Memory.Address (N - 1), Old);
          if Old /= I (N) then
-            Start_Write (Address (N - 1), I (N));
+            Memory.Start_Write (Memory.Address (N - 1), I (N));
          end if;
       end loop;
       Wait_Until_Ready;

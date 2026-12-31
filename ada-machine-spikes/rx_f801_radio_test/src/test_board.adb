@@ -30,11 +30,6 @@ is
       Critical_Section.Leave (Before);
    end Allow_Interrupts;
 
-   procedure Start_Write (To : EEPROM.Address; Data : Machine.Byte) is
-   begin
-      EEPROM.Start_Write (To, Data);
-   end Start_Write;
-
    procedure Timer1_Overflow is
    begin
       Timer1.On_Overflow;

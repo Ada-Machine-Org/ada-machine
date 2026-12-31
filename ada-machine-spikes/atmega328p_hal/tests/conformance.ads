@@ -5,10 +5,11 @@ with Machine.SPI.Generic_Master;
 with Machine.I2C.Generic_Master;
 with Machine.I2C.Generic_Target;
 with Machine.UART.Generic_Port;
+with Machine.NVM.Generic_Byte_Memory;
 with Machine.Generic_Clock;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with ATmega328P.SPI, ATmega328P.GPIO, ATmega328P.I2C, ATmega328P.I2C_Target,
-     ATmega328P.Clock,
+     ATmega328P.Clock, ATmega328P.EEPROM,
      ATmega328P.USART0, ATmega328P.USART0.UART, ATmega328P.USART0.MSPIM,
      ATmega328P.Generic_Pin;
 with ATmega328P_PAC.Port_B, ATmega328P_PAC.Port_C, ATmega328P_PAC.Port_D;
@@ -50,6 +51,12 @@ is
      (Ticks            => ATmega328P.Clock.Ticks,
       Ticks_Per_Second => ATmega328P.Clock.Ticks_Per_Second,
       Now              => ATmega328P.Clock.Now);
+
+   package EEPROM_Check is new Machine.NVM.Generic_Byte_Memory
+     (Address     => ATmega328P.EEPROM.Address,
+      Is_Ready    => ATmega328P.EEPROM.Is_Ready,
+      Read        => ATmega328P.EEPROM.Read,
+      Start_Write => ATmega328P.EEPROM.Start_Write);
 
    --  USART0, one peripheral with two interfaces (README §8.6): each
    --  interface child conforms to its own class's signature.
@@ -101,5 +108,4 @@ is
 
    --  ATmega328P.Timer1 cannot be checked against Machine.Generic_Clock:
    --  its rate per second does not fit a 16-bit Integer (TODO.md #16).
-   --  ATmega328P.EEPROM has no signature to conform to yet.
 end Conformance;
