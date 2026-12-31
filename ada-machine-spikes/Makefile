@@ -9,7 +9,7 @@
 # Crates that target real hardware (rp2040_pac, rp2040_hal,
 # atmega328p_pac, atmega328p_hal, esp32c3_pac, esp32c3_hal, stm32g474_pac,
 # stm32g474_hal, esp8266_pac, esp8266_hal, spike1_pico, spike3_esp,
-# spike4_g474, spike6_az_envy) have no cross
+# spike4_g474, spike6_az_envy, spike7_avr_isp) have no cross
 # toolchain in most environments -- see each crate's own alire.toml for
 # that note. Building them here compiles/checks their sources against
 # the *native host* GNAT as a stand-in (real target code generation is
@@ -39,9 +39,11 @@
 #
 # ESP8266: `make cross-esp8266` builds both images of spike6_az_envy, the
 # normal and the test-mode one (spike6_az_envy_board/bin/ and bin/test/, as ELF
-# and as .bin for the flash). Not part of `cross`: the GNAT-LLVM above has no
-# Xtensa back end, so this takes the native one, gnat_llvm 16.1.8-dev, through
-# Alire. The runtime comes from the branch rts of this repository, into
+# and as .bin for the flash), and that of spike7_avr_isp
+# (spike7_avr_isp_board/bin/). `cross-esp8266-spike6` and `-spike7` build one
+# of the two. Not part of `cross`: the GNAT-LLVM above has no Xtensa back end,
+# so this takes the native one, gnat_llvm 16.1.8-dev, through Alire. The
+# runtime comes from the branch rts of this repository, into
 # esp8266_support/crates/. See spike6_az_envy/README.md.
 #
 # spike2_avr also has a BME280_BUS Alire config switch (alire.toml),
@@ -142,7 +144,7 @@
 #   make sim-rp2040  run spike1_pico's test-mode ELF in Wokwi (2 cases, token)
 #   make cross-esp32c3       build spike3_esp's ESP-IDF image (needs IDF 6.x)
 #   make cross-test-esp32c3  the test-mode image
-#   make cross-esp8266       build spike6_az_envy's images for the ESP8266
+#   make cross-esp8266       build the images of spikes 6 and 7 for the ESP8266
 #   make sim-esp32c3 run spike3_esp's test-mode image in Wokwi (2 cases, token)
 #   make <crate>     build just that one crate, e.g. `make bme280`
 #   make gnatprove   run GNATprove on every crate, report a summary
@@ -192,7 +194,8 @@ HOST_CRATES := \
 	spike1_pico \
 	spike3_esp \
 	spike4_g474 \
-	spike6_az_envy
+	spike6_az_envy \
+	spike7_avr_isp
 
 # AVR only.
 AVR_CRATES := \
@@ -223,7 +226,7 @@ GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 WRITE_CONFIG = $(ALR) build --stop-after=generation
 
 .PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
-        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 test-decoder test-avr-isp list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
+        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 cross-esp8266-spike7 test-decoder test-avr-isp list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
 
@@ -327,11 +330,11 @@ cross-test-esp32c3: esp32c3-prepare
 sim-esp32c3: check-wokwi-token cross-test-esp32c3
 	$(MAKE) -C sim/esp32c3 run
 
-# ESP8266 images of spike6_az_envy (see the header).
+# ESP8266 images of spikes 6 and 7 (see the header).
 ESP8266_BUILD = $(ALR) build
 ESP8266_IMAGE = $(PYTHON) ../esp8266_support/crates/runtimes/tools/esp_image.py --chip esp8266
 
-cross-esp8266: cross-esp8266-spike6
+cross-esp8266: cross-esp8266-spike6 cross-esp8266-spike7
 
 esp8266-prepare:
 	ALR="$(ALR)" esp8266_support/fetch-runtime.sh $(RTS)
@@ -341,6 +344,10 @@ cross-esp8266-spike6: esp8266-prepare
 		&& $(ESP8266_IMAGE) bin/spike6_az_envy.elf bin/spike6_az_envy.bin
 	cd spike6_az_envy_board && $(ESP8266_BUILD) -- -XADA_MACHINE_TEST_MODE=on \
 		&& $(ESP8266_IMAGE) bin/test/spike6_az_envy.elf bin/test/spike6_az_envy.bin
+
+cross-esp8266-spike7: esp8266-prepare
+	cd spike7_avr_isp_board && $(ESP8266_BUILD) \
+		&& $(ESP8266_IMAGE) bin/spike7_avr_isp.elf bin/spike7_avr_isp.bin
 
 list:
 	@for c in $(CRATES); do echo "$$c"; done

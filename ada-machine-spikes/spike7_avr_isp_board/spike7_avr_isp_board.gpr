@@ -1,0 +1,32 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with "runtime_build.gpr";
+with "target_options.gpr";
+with "../machine/machine.gpr";
+with "../machine_blocking/machine_blocking.gpr";
+with "../avr_isp/avr_isp.gpr";
+with "../esp8266_hal/esp8266_hal.gpr";
+with "config/spike7_avr_isp_board_config.gpr";
+
+--  Board crate: the real ESP8266 build of spike7_avr_isp, made like
+--  spike6_az_envy_board.
+project Spike7_AVR_ISP_Board is
+   for Target use Runtime_Build'Target;
+   for Runtime ("Ada") use Runtime_Build'Runtime ("Ada");
+
+   for Source_Dirs use ("src", "../esp8266_support/src",
+                        "../spike7_avr_isp/src", "config");
+   for Object_Dir use "obj";
+   for Main use ("board_main.adb");
+   for Exec_Dir use "bin";
+
+   package Builder extends Target_Options.Builder is
+      for Executable ("board_main.adb") use "spike7_avr_isp.elf";
+   end Builder;
+
+   package Compiler extends Target_Options.Compiler is
+      for Default_Switches ("Ada") use
+        Spike7_Avr_Isp_Board_Config.Ada_Compiler_Switches;
+   end Compiler;
+
+   package Linker renames Target_Options.Linker;
+end Spike7_AVR_ISP_Board;

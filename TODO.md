@@ -1345,7 +1345,7 @@ Proved, tested against simulated sensors; both images have run on an AZ-Envy and
 - [x] **An image**: `spike6_az_envy_board` on `light_esp8266`, `make cross-esp8266`.
 - [ ] **CI does not build it.** It would need the native GNAT-LLVM with the Xtensa back end, which
       the workflow of the branch `rts` builds and caches. Once `rts` is merged or its crates are
-      in an index, `fetch-runtime.sh` can go.
+      in an index, `fetch-runtime.sh` can go. The same holds for spike 7.
 - [x] **First run**, step by step in the
       [spike's README](ada-machine-spikes/spike6_az_envy/README.md#first-run): serial port, bus at
       80 MHz, FRC2 at 5 MHz, LED, button, SHT30 with and without clock stretching. The ADC
@@ -1382,6 +1382,26 @@ Proved, tested against simulated sensors; both images have run on an AZ-Envy and
       temperature and humidity, although the SHT30 beside it would supply both.
 - [ ] A calibration of the MQ-2 is lost at power-off. Storing it needs the signature for
       non-volatile storage (#16).
+
+### 21. AVR programmer on an ESP8266 devkit (spike 7, Appendix G)
+Proved, and tested against simulated chips; has not run on hardware.
+- [ ] **First run**, step by step in the
+      [spike's README](ada-machine-spikes/spike7_avr_isp/README.md#first-run): bare devkit, RESET
+      connected to GND, then `identify` and `read` on a receiver. An erase only after that.
+- [ ] **What only a real chip can answer:**
+  1. Does it send back the first byte of every instruction, and not only of the first? If not, a
+     lost chip is still noticed, but a disturbed clock only after a page and not at once.
+  2. Is the pull-up in the ATmega328P, together with the ESP8266's, enough at the receiver's RESET
+     pad? The driver waits up to 20 ms for the line to rise.
+  3. What voltage arrives at the MCU from the devkit's 3V3?
+- [ ] **`ESP8266.GPIO.Configure` drives an open-drain pin high for a moment** when it turns it into an
+      input: it switches off open drain first, then the output. For `Input` the order has to be the
+      other way round. Spike 7 avoids it. Not corrected yet, because it changes spike 6's images,
+      which have run on boards.
+- [ ] Writing the EEPROM, if somebody needs it. The firmware has no instruction for it.
+- [ ] The `programmer` of [ada-web-ide](https://github.com/Ada-Machine-Org/ada-web-ide) cannot use
+      this firmware through its entry `uno`: it asks for the signature before it enters programming
+      mode, never erases, and writes page 0 twice.
 
 ---
 

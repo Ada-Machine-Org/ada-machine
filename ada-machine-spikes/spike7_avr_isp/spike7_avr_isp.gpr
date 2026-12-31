@@ -1,0 +1,22 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with "../machine/machine.gpr";
+with "../machine_blocking/machine_blocking.gpr";
+with "../avr_isp/avr_isp.gpr";
+with "../esp8266_hal/esp8266_hal.gpr";
+with "config/spike7_avr_isp_config.gpr";
+
+project Spike7_AVR_ISP is
+   for Source_Dirs use ("src", "config");
+   for Object_Dir use "obj";
+   for Main use ("main.adb");
+   for Exec_Dir use "bin";
+
+   package Builder is
+      for Executable ("main.adb") use "spike7_avr_isp";
+   end Builder;
+
+   package Compiler is
+      for Default_Switches ("Ada") use
+        Spike7_Avr_Isp_Config.Ada_Compiler_Switches;
+   end Compiler;
+end Spike7_AVR_ISP;

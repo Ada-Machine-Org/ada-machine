@@ -1,0 +1,30 @@
+name = "spike7_avr_isp"
+version = "0.1.0-dev"
+description = "Ada Machine spike 7: an ESP8266 devkit as AVR programmer"
+long-description = "Ada Machine spike 7: turns an ESP8266 devkit into an in-system programmer for the ATmega328P with 3.3 V, for the receiver of spike 5 (Appendix G)"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "spike", "esp8266", "avr", "isp"]
+
+executables = ["spike7_avr_isp"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+[[depends-on]]
+machine = "*"
+machine_blocking = "*"
+avr_isp = "*"
+esp8266_hal = "*"
+
+[[pins]]
+machine          = { path = "../machine" }
+machine_blocking = { path = "../machine_blocking" }
+avr_isp          = { path = "../avr_isp" }
+esp8266_hal      = { path = "../esp8266_hal" }
+
+# The host stand-in, like spike6_az_envy: it is compiled and proved, not run
+# (the registers are not there). spike7_avr_isp_board builds the image.

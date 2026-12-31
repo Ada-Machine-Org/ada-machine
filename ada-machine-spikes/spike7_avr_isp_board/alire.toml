@@ -1,0 +1,42 @@
+name = "spike7_avr_isp_board"
+version = "0.1.0-dev"
+description = "Ada Machine spike 7, real ESP8266 image (board crate)"
+long-description = "Board crate for spike7_avr_isp: reuses its sources, links them against light_esp8266 with GNAT-LLVM into an ELF, from which tools/esp_image.py of the runtime makes a flash image (Appendix G)"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "spike", "esp8266", "avr", "isp", "cross-build"]
+
+executables = ["spike7_avr_isp"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+#  Build with `make -C .. cross-esp8266`: it fetches the runtime into
+#  ../esp8266_support/ first, and makes the flash image from the ELF file
+#  afterwards.
+[[depends-on]]
+machine          = "*"
+machine_blocking = "*"
+avr_isp          = "*"
+esp8266_hal      = "*"
+light_esp8266    = "*"
+
+[[pins]]
+machine          = { path = "../machine" }
+machine_blocking = { path = "../machine_blocking" }
+avr_isp          = { path = "../avr_isp" }
+esp8266_hal      = { path = "../esp8266_hal" }
+light_esp8266    = { path = "../esp8266_support/crates/runtimes/leaves/light_esp8266" }
+
+[configuration.values]
+#  The HAL needs the bus at 80 MHz, which this runtime sets up in any case.
+#  The processor's clock is its default, given here so that it stays: with it
+#  the runtime has run on a board. 4 MB is the flash of an ESP-12F.
+light_esp8266.CPU_MHz      = 160
+light_esp8266.Flash_MB     = 4
+#  The runtime's text buffer: nobody could read it on this chip. See
+#  Crash_Report.
+light_esp8266.Console_Size = 0

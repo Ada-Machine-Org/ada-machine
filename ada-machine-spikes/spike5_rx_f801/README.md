@@ -28,7 +28,7 @@ In the code: [`src/rx_wiring.ads`](src/rx_wiring.ads). The simulator has the sam
 ## Before you flash
 
 1. Take propellers off, and disconnect servos and motor controllers from channels 5 to 7: they are the programming lines.
-2. Use a programmer with 3.3 V. The radio chip takes 3.6 V at most and may share the MCU's supply.
+2. Use a programmer with 3.3 V. The radio chip takes 3.6 V at most and may share the MCU's supply. [Spike 7](../spike7_avr_isp/README.md) makes one out of an ESP8266 devkit, and describes the wiring.
 
 Flashing replaces the original firmware, and we know of no way to read that out first if its lock bits are set.
 

@@ -64,6 +64,7 @@ The concept document is split into parts. Section numbers are those of the singl
 | Appendix D | Spike 4: I²C target on STM32G474, exposing time + RNG | [SPIKES.md](SPIKES.md#appendix-d--spike-4-ic-target-on-stm32g474-exposing-time--rng) |
 | Appendix E | Spike 5: receiver firmware for the RX-F801 | [SPIKES.md](SPIKES.md#appendix-e--spike-5-receiver-firmware-for-the-rx-f801) |
 | Appendix F | Spike 6: two sensors on the AZ-Envy | [SPIKES.md](SPIKES.md#appendix-f--spike-6-two-sensors-on-the-az-envy) |
+| Appendix G | Spike 7: an ESP8266 devkit as AVR programmer | [SPIKES.md](SPIKES.md#appendix-g--spike-7-an-esp8266-devkit-as-avr-programmer) |
 
 ---
 
