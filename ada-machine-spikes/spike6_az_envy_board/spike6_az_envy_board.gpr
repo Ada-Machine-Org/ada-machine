@@ -10,7 +10,8 @@ with "config/spike6_az_envy_board_config.gpr";
 with "../test_support/test_mode.gpr";
 
 --  Board crate: the real ESP8266 build of spike6_az_envy. The sources are the
---  host crate's own (nothing is copied); src/ adds only the report of a crash.
+--  host crate's own (nothing is copied); esp8266_support adds the report of a
+--  crash.
 --  Target_Options belongs to the runtime: every object of the image needs its
 --  switches.
 project Spike6_AZ_Envy_Board is
@@ -21,10 +22,12 @@ project Spike6_AZ_Envy_Board is
    --  without the shared runner, as in the host crate.
    case Test_Mode.Mode is
       when "off" =>
-         for Source_Dirs use ("src", "../spike6_az_envy/src", "config",
+         for Source_Dirs use ("src", "../esp8266_support/src",
+                              "../spike6_az_envy/src", "config",
                               "../spike6_az_envy/test_off");
       when "on" =>
-         for Source_Dirs use ("src", "../spike6_az_envy/src", "config",
+         for Source_Dirs use ("src", "../esp8266_support/src",
+                              "../spike6_az_envy/src", "config",
                               "../spike6_az_envy/test_on",
                               "../test_support/common",
                               "../test_support/halt_xtensa");

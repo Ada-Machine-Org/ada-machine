@@ -20,8 +20,8 @@ The stream mixes two things, both written by firmware:
        ADA-MACHINE-TEST: PASS\\r\\n
        ADA-MACHINE-TEST: FAIL <reason-code>\\r\\n
 
-3. If the program crashed, and its board crate reports that (so far
-   spike6_az_envy_board), a line in place of the verdict:
+3. If the program crashed, and its board crate reports that (so far those
+   with esp8266_support/), a line in place of the verdict:
 
        ADA-MACHINE-CRASH: <what and where>\\r\\n
 

@@ -8,7 +8,9 @@
 --
 --  Both procedures take the place of the runtime's own, by their external
 --  names (runtimes/docs/PROFILES.md there). They wait for the port alone, use
---  no variables, and stop the program: the LED keeps its state.
+--  no variables, and stop the program: the LED keeps its state. Before that
+--  they call Crash_Hook.Make_Safe, which every board crate has to supply, for
+--  outputs that must not stay as they are.
 with Fault_Reports;
 with Interfaces.C;
 with System;

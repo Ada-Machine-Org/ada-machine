@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-# Puts the runtime light_esp8266 into crates/, where alire.toml pins it. It is
-# developed on the branch rts of this repository; this takes it out of the
+# Puts the runtime light_esp8266 into crates/, where the board crates for the
+# ESP8266 pin it. It is developed on the branch rts of this repository; this takes it out of the
 # commit below, so that nobody has to switch branches or keep a second
 # checkout. crates/ is gitignored. Needs no network if the commit is there.
 #
@@ -9,7 +9,7 @@
 set -eu
 cd "$(dirname "$0")"
 want=${1:-a9efa0113097f9ea3c0a16a5b03c89e0369ce9c5}
-fail () { echo "spike6_az_envy_board: $1" >&2; exit 1; }
+fail () { echo "fetch-runtime.sh: $1" >&2; exit 1; }
 
 top=$(git rev-parse --show-toplevel)
 commit=$(git rev-parse -q --verify "$want^{commit}") ||

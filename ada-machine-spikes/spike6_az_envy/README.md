@@ -86,7 +86,7 @@ The second tests the drivers against simulated sensors.
 ### The images
 
 ```bash
-make cross-esp8266
+make cross-esp8266-spike6
 ```
 
 This builds the crate [`spike6_az_envy_board`](../spike6_az_envy_board/), which has the runtime's settings and a crash report, and takes the program from here:
@@ -99,7 +99,7 @@ This builds the crate [`spike6_az_envy_board`](../spike6_az_envy_board/), which 
 The files with the ending `.elf` beside them are for `llvm-objdump`. `make all`, `make cross` and `make test` do not need any of this. It takes:
 
 - **Compiler**: GNAT-LLVM 16.1.8-dev with LLVM's Xtensa back end, as the crate `gnat_llvm` in an index that Alire knows (`alr show gnat_llvm`). The community index does not have it, and the compiler that [`tools/gnat_llvm.py`](../tools/gnat_llvm.py) downloads lacks this back end. The branch `rts` says in `runtimes/families/compiler.toml` from which source it is built.
-- **Runtime**: `light_esp8266`, from the branch `rts` of this repository. [`fetch-runtime.sh`](../spike6_az_envy_board/fetch-runtime.sh) takes it out of a fixed commit and puts it into the ignored directory `crates/`. That commit has to be there: `git fetch REMOTE rts`. Another one: `make cross-esp8266 RTS=<commit or branch>`.
+- **Runtime**: `light_esp8266`, from the branch `rts` of this repository. [`fetch-runtime.sh`](../esp8266_support/fetch-runtime.sh) takes it out of a fixed commit and puts it into the ignored directory `esp8266_support/crates/`. That commit has to be there: `git fetch REMOTE rts`. Another one: `make cross-esp8266-spike6 RTS=<commit or branch>`.
 
 **Test mode** tries both ways of reading the SHT30 three times, switches its heater on and off, reads the ADC three times, writes `ADA-MACHINE-TEST: PASS` or `ADA-MACHINE-TEST: FAIL <code>`, and stops; the LED is on after a pass. The codes are in [`test_on/test_run.ads`](test_on/test_run.ads). All of it takes less than 0.2 seconds, and every wait has a limit, so it ends without sensors too.
 

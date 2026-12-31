@@ -41,8 +41,8 @@
 # normal and the test-mode one (spike6_az_envy_board/bin/ and bin/test/, as ELF
 # and as .bin for the flash). Not part of `cross`: the GNAT-LLVM above has no
 # Xtensa back end, so this takes the native one, gnat_llvm 16.1.8-dev, through
-# Alire. The runtime comes from the branch rts of this repository. See
-# spike6_az_envy/README.md.
+# Alire. The runtime comes from the branch rts of this repository, into
+# esp8266_support/crates/. See spike6_az_envy/README.md.
 #
 # spike2_avr also has a BME280_BUS Alire config switch (alire.toml),
 # defaulting to SPI; `make spike2_avr-i2c` builds the I2C variant
@@ -222,7 +222,7 @@ GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 WRITE_CONFIG = $(ALR) build --stop-after=generation
 
 .PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
-        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
+        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
 
@@ -327,14 +327,18 @@ sim-esp32c3: check-wokwi-token cross-test-esp32c3
 	$(MAKE) -C sim/esp32c3 run
 
 # ESP8266 images of spike6_az_envy (see the header).
-ESP8266_BUILD = $(ALR) build -- -XADA_MACHINE_TEST_MODE
-ESP8266_IMAGE = $(PYTHON) crates/runtimes/tools/esp_image.py --chip esp8266
+ESP8266_BUILD = $(ALR) build
+ESP8266_IMAGE = $(PYTHON) ../esp8266_support/crates/runtimes/tools/esp_image.py --chip esp8266
 
-cross-esp8266:
-	ALR="$(ALR)" spike6_az_envy_board/fetch-runtime.sh $(RTS)
-	cd spike6_az_envy_board && $(ESP8266_BUILD)=off \
+cross-esp8266: cross-esp8266-spike6
+
+esp8266-prepare:
+	ALR="$(ALR)" esp8266_support/fetch-runtime.sh $(RTS)
+
+cross-esp8266-spike6: esp8266-prepare
+	cd spike6_az_envy_board && $(ESP8266_BUILD) -- -XADA_MACHINE_TEST_MODE=off \
 		&& $(ESP8266_IMAGE) bin/spike6_az_envy.elf bin/spike6_az_envy.bin
-	cd spike6_az_envy_board && $(ESP8266_BUILD)=on \
+	cd spike6_az_envy_board && $(ESP8266_BUILD) -- -XADA_MACHINE_TEST_MODE=on \
 		&& $(ESP8266_IMAGE) bin/test/spike6_az_envy.elf bin/test/spike6_az_envy.bin
 
 list:

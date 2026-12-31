@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 with ESP8266.UART0;
+with Crash_Hook;
 pragma Warnings (Off, "*internal GNAT unit*");
 pragma Warnings (Off, "*non-portable*");
 with System.Machine_Reset;              --  how the runtime itself stops
@@ -62,6 +63,7 @@ package body Crash_Report is
    procedure On_Exception (File : System.Address; Line : Interfaces.C.int) is
       Next : System.Address := File;
    begin
+      Crash_Hook.Make_Safe;
       Start_Line;
       Put ("exception ");
       loop
@@ -81,6 +83,7 @@ package body Crash_Report is
 
    procedure On_Fault (Report : Fault_Reports.Report) is
    begin
+      Crash_Hook.Make_Safe;
       Start_Line;
       Put ("fault ");
       Put_Hex (Report.Number);

@@ -14,8 +14,9 @@ executables = ["spike6_az_envy"]
 [configuration]
 generate_c = false
 
-#  Build with `make -C .. cross-esp8266`: it fetches the runtime into crates/
-#  first, and makes the flash image from the ELF file afterwards.
+#  Build with `make -C .. cross-esp8266`: it fetches the runtime into
+#  ../esp8266_support/ first, and makes the flash image from the ELF file
+#  afterwards.
 [[depends-on]]
 machine          = "*"
 machine_blocking = "*"
@@ -30,7 +31,7 @@ machine_blocking = { path = "../machine_blocking" }
 sht3x            = { path = "../sht3x" }
 mq2              = { path = "../mq2" }
 esp8266_hal      = { path = "../esp8266_hal" }
-light_esp8266    = { path = "crates/runtimes/leaves/light_esp8266" }
+light_esp8266    = { path = "../esp8266_support/crates/runtimes/leaves/light_esp8266" }
 
 [configuration.values]
 #  The HAL needs the bus at 80 MHz, which this runtime sets up in any case.
