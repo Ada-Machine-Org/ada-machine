@@ -1293,6 +1293,22 @@ Builds, and passes in simavr (`make sim-rx`). D16 has run on the board with an X
       interrupt. Its handler delays a servo edge by as long as it runs, a few us: keep it
       short. The line is inverted, which the USART cannot do.
 - [ ] D16: S.Port data in both directions; storing the transmitter's failsafe values.
+- [ ] LR12, FrSky's long-range mode for 12 channels: `FrSky.LR12`, a child package beside D8 and
+      D16, and one more find of `FrSky.Auto`. It was made for the L9R receiver, which has no
+      telemetry. The CC2500 can do it: DIY-Multiprotocol lists it as FrSkyL for that chip, with
+      12 or 6 channels. Only after D16 is finished (servo, range, S-Bus), and only if D16's range
+      is not enough.
+  - First step: look what the X-Lite (EU) sends, while binding and in operation. Its menu
+    offers LR12, but whether it sends what DIY-Multiprotocol sends, or an LBT variant, is
+    not known. This takes a packet log like the one for D16, but with other radio settings.
+  - What DIY-Multiprotocol sends: a packet every 18 ms with six values, so 12 channels take
+    36 ms. Each bit goes out as 11, and a packet is 256 bytes long, four times what the
+    chip's FIFO holds. The receiver has to read it while it arrives, and decode it.
+  - Price: no telemetry, so the transmitter shows neither signal strength nor the
+    receiver's voltage. Gain: range. How much of it comes from the protocol, and how much
+    from the L9R's hardware, is not known: measure it against D16 on the same receiver.
+  - Flash is no obstacle (about 13 of 30 KB are used). Binding has one more signal to try,
+    so it takes longer. The sources are under the GPL: take facts from them, no code.
 - [x] A watchdog, served by the main loop only while `Vital_Signs` finds that it does its
       work ([what it catches](ada-machine-spikes/spike5_rx_f801/README.md#watchdog)).
 - [x] Seen on the board with `make spike5_rx_f801-hang_test`: pulses away for 0.35 to 0.41 s,
