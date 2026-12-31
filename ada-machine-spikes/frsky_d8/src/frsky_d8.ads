@@ -1,8 +1,8 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  FrSky_D8 -- the packets of FrSky's D8 (V8/D) radio-control protocol, as
 --  a receiver sees them. Pure computation: no radio, no clock, no state, so
---  it is proved and tested on the host. FrSky_D8.Receiver is the state
---  machine that uses it.
+--  it is proved and tested on the host. FrSky.Receiver is the state machine
+--  that uses it, through FrSky_D8.Protocol.
 --
 --  Protocol, as published by the open transmitter and receiver projects
 --  (sources in spike5_rx_f801/README.md); this is an implementation of its
@@ -15,6 +15,7 @@
 --      learns once, while binding: ten packets with five entries each, on
 --      radio channel 0.
 with Machine; use Machine;
+with FrSky; use FrSky;
 package FrSky_D8
   with Pure, SPARK_Mode
 is
@@ -56,67 +57,39 @@ is
    --  RSSI    signal strength, as the chip encodes it
    --  CRC     bit 7: the checksum was right; bits 6 .. 0: link quality
    Packet_Length : constant := 20;
-   subtype Packet is Byte_Array (1 .. Packet_Length);
+   subtype Packet_Index is Positive range 1 .. Packet_Length;
+   subtype Packet is Byte_Array (Packet_Index);
+   function Last_Byte (Length : Byte) return Packet_Index is
+     (if Length = Packet_Length - 3 then Packet_Length else 1);
 
    function Is_Intact (P : Packet) return Boolean is
      (P (1) = Packet_Length - 3 and then P (20) >= 16#80#);
 
-   --  The chip's code for the signal strength: only its driver can read it.
-   subtype Raw_Signal_Strength is Byte;
    function Raw_Signal (P : Packet) return Raw_Signal_Strength is (P (19));
-
-   --  The types for single bytes of a packet state their size: left to
-   --  itself, the compiler takes two bytes each on AVR.
-
-   --  A is element 2 of every packet: the CC2500 can compare that by itself
-   --  and drop what is meant for others.
-   type Address is range 0 .. 255 with Size => 8;
-   type Transmitter_Id is record
-      A, B : Address := 0;
-   end record;
-
-   Hop_Count : constant := 47;
-   type Hop_Index is mod Hop_Count;
-   type Radio_Channel is range 0 .. 255 with Size => 8;
-                                               --  the CC2500's CHANNR
-   type Hop_Table is array (Hop_Index) of Radio_Channel
-     with Component_Size => 8;
-
-   --  Correction for the crystals of both sides, about 1.6 kHz a step: the
-   --  value of the CC2500's FSCTRL0.
-   type Frequency_Offset is range -128 .. 127;
-
-   --  What binding yields, and all a receiver has to remember.
-   type Binding is record
-      Id     : Transmitter_Id;
-      Offset : Frequency_Offset := 0;
-      Hops   : Hop_Table := (others => 0);
-   end record;
 
    --  ---- While binding ----
 
-   Bind_Address : constant Address := 3;
-   Bind_Channel : constant Radio_Channel := 0;
+   type Bind_Attempt is range 1 .. 1;  --  one setting of the radio hears all
+   function Is_Bind_Packet (P : Packet; A : Bind_Attempt) return Boolean is
+     (Is_Intact (P) and then Is_Bind_Start (P (Bind_Start'Range)));
 
-   type Fragment_Number is range 0 .. 9;
-   function Is_Bind_Packet (P : Packet) return Boolean is
-     (Is_Intact (P) and then Address (P (2)) = Bind_Address
-      and then P (3) = 1
-      and then P (6) <= 45 and then P (6) mod 5 = 0);
-   function Bind_Id (P : Packet) return Transmitter_Id is
-     ((A => Address (P (4)), B => Address (P (5))));
-   function Fragment (P : Packet) return Fragment_Number is
-     (Fragment_Number (P (6) / 5))
-     with Pre => Is_Bind_Packet (P);
+   --  Beyond FrSky.Binding there is nothing to learn.
+   type Details is null record;
+   function To_Image (D : Details) return Details_Image is (0, 0);
+   function To_Details (I : Details_Image) return Details is (null record);
 
-   --  Copy the packet's five entries to their place in Hops.
-   procedure Store_Fragment (P : Packet; Hops : in out Hop_Table)
-     with Pre => Is_Bind_Packet (P);
+   procedure Learn (P    : Packet;
+                    A    : Bind_Attempt;
+                    B    : in out Binding;
+                    D    : in out Details;
+                    Have : in out Fragment_Set)
+     with Pre => Is_Bind_Packet (P, A);
 
    --  ---- In operation ----
 
    type Slot_Counter is mod 188;
-   function Is_From (P : Packet; Id : Transmitter_Id) return Boolean is
+   function Is_Own (P : Packet; Id : Transmitter_Id; D : Details)
+     return Boolean is
      (Is_Intact (P) and then Address (P (2)) = Id.A
       and then Address (P (3)) = Id.B);
    function Slot (P : Packet) return Slot_Counter is
@@ -128,15 +101,17 @@ is
    function Echo (P : Packet) return Telemetry_Counter is
      (Telemetry_Counter (P (5)));
 
-   --  Channel values are pulse widths in units of 2/3 us.
-   type Channel is range 1 .. 8;
-   type Pulse is range 0 .. 4_095;
-   Shortest : constant Pulse := 1_200;         --  800 us
-   Longest  : constant Pulse := 3_300;         --  2200 us
-   subtype Servo_Pulse is Pulse range Shortest .. Longest;
+   type Link is record
+      Counter : Slot_Counter      := 0;        --  the current slot's number
+      To_Echo : Telemetry_Counter := 0;
+   end record;
+   procedure Follow (P : Packet; L : in out Link);
+   procedure Next_Slot (L : in out Link);
+   function Step (L : Link) return Hop_Index is (1);
+   function Is_Reply_Slot (L : Link) return Boolean is
+     (Is_Telemetry_Slot (L.Counter));
+
    type Raw_Channels is array (Channel) of Pulse;
-   type Channels is array (Channel) of Servo_Pulse;
-   Centred : constant Channels := (others => 2_250);           --  1500 us
 
    function Raw_Values (P : Packet) return Raw_Channels;
 
@@ -145,12 +120,15 @@ is
    procedure Decode (P : Packet; Values : out Channels; Valid : out Boolean)
      with Post => (if not Valid then Values = Centred);
 
+   procedure Take_Channels (P      : Packet;
+                            D      : Details;
+                            Values : in out Channels;
+                            Fresh  : out Boolean);
+
    --  ---- Telemetry ----
 
-   subtype Telemetry_Frame is Byte_Array (1 .. 18);
-
-   type RSSI_dBm is range -128 .. 127 with Size => 8;
-   type Analogue_Value is range 0 .. 255 with Size => 8;
+   subtype Frame_Index is Positive range 1 .. 18;
+   subtype Telemetry_Frame is Byte_Array (Frame_Index);
 
    --  The reply in a telemetry slot. A1 and A2 are the two analogue inputs,
    --  RSSI is the receiver's signal strength, Echo comes from the packet
@@ -159,5 +137,32 @@ is
                        A1, A2 : Analogue_Value;
                        RSSI   : RSSI_dBm;
                        Echo   : Telemetry_Counter) return Telemetry_Frame;
+
+   procedure Make_Reply (Id     : Transmitter_Id;
+                         L      : in out Link;
+                         RSSI   : RSSI_dBm;
+                         A1, A2 : Analogue_Value;
+                         Reply  : out Telemetry_Frame);
+
+   --  A packet is on air for 7.2 ms of its slot, so 1.8 ms pass between the
+   --  end of one and the start of the next. A slot without a packet, and one
+   --  with a reply, is over this long after a packet would have ended.
+   Grace : constant Microseconds := 1_000;
+   function Wants_Reply (D : Details) return Boolean is (True);
+   function Reply_After (D : Details) return Microseconds is (1_380);
+   function Listen_After (D : Details) return Microseconds is (Grace);
+
+   --  ---- Radio ----
+
+   Settings : constant Modem_Settings :=
+     (PKTLEN   => 16#19#,
+      PKTCTRL1 => 16#0D#,        --  drop bad CRC, append status, check ADDR
+      PKTCTRL0 => 16#05#,
+      FSCTRL1  => 16#08#, FREQ1   => 16#76#, FREQ0   => 16#27#,
+      MDMCFG4  => 16#AA#, MDMCFG3 => 16#39#, MDMCFG2 => 16#11#,
+      DEVIATN  => 16#42#);
+   function Modem_To_Bind (A : Bind_Attempt) return Modem_Settings is
+     (Settings);
+   function Modem (D : Details) return Modem_Settings is (Settings);
 
 end FrSky_D8;

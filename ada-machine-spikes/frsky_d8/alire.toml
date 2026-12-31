@@ -1,7 +1,7 @@
 name = "frsky_d8"
 version = "0.1.0-dev"
 description = "FrSky D8 radio-control protocol, receiver side"
-long-description = "FrSky D8 (V8/D) radio-control protocol: packets (SPARK) and a receiver state machine over the cc2500 driver"
+long-description = "FrSky D8 (V8/D) radio-control protocol: its packets in SPARK, for the receiver state machine in the frsky crate"
 authors = ["Manuel Stahl"]
 maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
 maintainers-logins = ["thymythos"]
@@ -14,8 +14,8 @@ generate_c = false
 
 [[depends-on]]
 machine = "*"
-cc2500 = "*"
+frsky = "*"
 
 [[pins]]
 machine = { path = "../machine" }
-cc2500 = { path = "../cc2500" }
+frsky = { path = "../frsky" }

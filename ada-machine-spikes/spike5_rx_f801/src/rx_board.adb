@@ -19,7 +19,7 @@ is
    package Servo_7 is new Generic_Pin (Servo_7_Pin);
    package Servo_8 is new Generic_Pin (Servo_8_Pin);
 
-   procedure Drive (C : FrSky_D8.Channel; High : Boolean) is
+   procedure Drive (C : FrSky.Channel; High : Boolean) is
       To : constant Machine.GPIO.Level :=
         (if High then Machine.GPIO.High else Machine.GPIO.Low);
    begin
@@ -36,17 +36,17 @@ is
    end Drive;
 
    Frame_Ms      : constant := 20;
-   --  FrSky_D8.Pulse counts units of 2/3 us.
+   --  FrSky.Pulse counts units of 2/3 us.
    Longest_Ticks : constant :=
-     FrSky_D8.Pulse'Pos (FrSky_D8.Longest) * (2 * Timer1.Ticks_Per_Ms) / 3_000;
+     FrSky.Pulse'Pos (FrSky.Longest) * (2 * Timer1.Ticks_Per_Ms) / 3_000;
 
    type Product is range 0 .. 2 ** 31 - 1;
-   function To_Ticks (P : FrSky_D8.Servo_Pulse) return Unsigned_16 is
+   function To_Ticks (P : FrSky.Servo_Pulse) return Unsigned_16 is
      (Unsigned_16 (Product (P) * (2 * Timer1.Ticks_Per_Ms) / 3_000))
      with Post => To_Ticks'Result <= Longest_Ticks;
 
    package Pulses is new Pulse_Train
-     (Channel => FrSky_D8.Channel,
+     (Channel => FrSky.Channel,
       Ticks   => Unsigned_16,
       Frame   => Frame_Ms * Timer1.Ticks_Per_Ms,
       Longest => Longest_Ticks,
@@ -108,7 +108,7 @@ is
       Answers := Status = Radio.Ok;
    end Check_Radio;
 
-   procedure Drive_Servos (Values : FrSky_D8.Channels) is
+   procedure Drive_Servos (Values : FrSky.Channels) is
       W    : Pulses.Widths;
       Mask : Critical_Section.Mask_State;
    begin

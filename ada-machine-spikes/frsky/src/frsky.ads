@@ -1,0 +1,115 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+--  FrSky -- what FrSky's radio-control protocols for the CC2500 have in
+--  common, seen from a receiver:
+--
+--    * The transmitter hops over 47 channels, one slot of 9 ms each.
+--    * Which channels, and the transmitter's identity, the receiver learns
+--      once, while binding, on radio channel 0.
+--    * The receiver answers with telemetry, among it its signal strength.
+--
+--  FrSky.Generic_Protocol is the signature of what differs; FrSky_D8 and
+--  FrSky_D16 conform to it. FrSky.Receiver is the state machine for both.
+with Machine; use Machine;
+package FrSky
+  with Pure, SPARK_Mode
+is
+   --  The types for single bytes of a packet state their size: left to
+   --  itself, the compiler takes two bytes each on AVR.
+
+   --  The transmitter's identity. A is the first byte after the length in
+   --  every packet: the CC2500 can compare that by itself and drop what is
+   --  meant for others.
+   type Address is range 0 .. 255 with Size => 8;
+   type Transmitter_Id is record
+      A, B : Address := 0;
+   end record;
+
+   Hop_Count : constant := 47;
+   type Hop_Index is mod Hop_Count;
+   type Radio_Channel is range 0 .. 255 with Size => 8;
+                                               --  the CC2500's CHANNR
+   type Hop_Table is array (Hop_Index) of Radio_Channel
+     with Component_Size => 8;
+
+   --  Correction for the crystals of both sides, about 1.6 kHz a step: the
+   --  value of the CC2500's FSCTRL0.
+   type Frequency_Offset is range -128 .. 127;
+
+   --  What binding yields in every protocol. A protocol can add details.
+   type Binding is record
+      Id     : Transmitter_Id;
+      Offset : Frequency_Offset := 0;
+      Hops   : Hop_Table := (others => 0);
+   end record;
+
+   --  ---- While binding ----
+
+   Bind_Address : constant Address := 3;
+   Bind_Channel : constant Radio_Channel := 0;
+
+   --  Ten fragments with five entries of the hop table each.
+   type Fragment_Number is range 0 .. 9;
+   type Fragment_Set is array (Fragment_Number) of Boolean;
+
+   --  The start of a packet that carries one; the numbers are those of the
+   --  array elements, protocol descriptions count from 0:
+   --
+   --     1    2    3    4    5    6    7    8    9   10   11
+   --  +----+----+----+----+----+----+----+----+----+----+----+
+   --  |len |  3 |  1 | A  | B  | N  |h(N)|N+1 |N+2 |N+3 |N+4 | ...
+   --  +----+----+----+----+----+----+----+----+----+----+----+
+   --
+   --  A, B    the transmitter's identity
+   --  N       0, 5 .. 45: index of the first of five hop table entries h;
+   --          what would lie beyond the table is 0
+   subtype Bind_Start is Byte_Array (1 .. 11);
+
+   function Is_Bind_Start (S : Bind_Start) return Boolean is
+     (Address (S (2)) = Bind_Address and then S (3) = 1
+      and then S (6) <= 45 and then S (6) mod 5 = 0);
+   function Bind_Id (S : Bind_Start) return Transmitter_Id is
+     ((A => Address (S (4)), B => Address (S (5))));
+   function Fragment (S : Bind_Start) return Fragment_Number is
+     (Fragment_Number (S (6) / 5))
+     with Pre => Is_Bind_Start (S);
+   --  Copy the packet's five entries to their place in Hops.
+   procedure Store_Fragment (S : Bind_Start; Hops : in out Hop_Table)
+     with Pre => Is_Bind_Start (S);
+
+   --  ---- Output ----
+
+   --  Channel values are pulse widths in units of 2/3 us.
+   type Channel is range 1 .. 8;
+   type Pulse is range 0 .. 4_095;
+   Shortest : constant Pulse := 1_200;         --  800 us
+   Longest  : constant Pulse := 3_300;         --  2200 us
+   subtype Servo_Pulse is Pulse range Shortest .. Longest;
+   type Channels is array (Channel) of Servo_Pulse;
+   Centred : constant Channels := (others => 2_250);           --  1500 us
+
+   --  ---- Telemetry ----
+
+   type RSSI_dBm is range -128 .. 127 with Size => 8;
+   type Analogue_Value is range 0 .. 255 with Size => 8;
+
+   --  The chip's code for the signal strength: only its driver can read it.
+   subtype Raw_Signal_Strength is Byte;
+
+   --  ---- Storage ----
+
+   --  A protocol can keep up to two bytes beyond Binding in a stored one.
+   subtype Details_Image is Byte_Array (1 .. 2);
+   type Details_Count is range 0 .. 2;
+
+   --  ---- Radio ----
+
+   --  Registers of the CC2500, by their names in its data sheet, that
+   --  differ from protocol to protocol. The rest is in FrSky.Receiver.
+   type Register_Value is new Byte;
+   type Modem_Settings is record
+      PKTLEN, PKTCTRL1, PKTCTRL0                      : Register_Value;
+      FSCTRL1, FREQ1, FREQ0                           : Register_Value;
+      MDMCFG4, MDMCFG3, MDMCFG2, DEVIATN              : Register_Value;
+   end record;
+
+end FrSky;

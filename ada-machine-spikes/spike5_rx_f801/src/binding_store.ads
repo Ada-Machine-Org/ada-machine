@@ -1,10 +1,13 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
---  Binding_Store -- the binding, kept in the EEPROM with a checksum.
+--  Binding_Store -- the binding, kept in the EEPROM with a checksum and the
+--  protocol's tag: a binding that another protocol stored is not valid.
 --  Both procedures wait for the EEPROM; Save takes up to 0.2 s.
-with FrSky_D8;
+with FrSky.Generic_Protocol;
+generic
+   with package Protocol is new FrSky.Generic_Protocol (<>);
 package Binding_Store
   with SPARK_Mode
 is
-   procedure Load (B : out FrSky_D8.Binding; Valid : out Boolean);
-   procedure Save (B : FrSky_D8.Binding);
+   procedure Load (B : out Protocol.Full_Binding; Valid : out Boolean);
+   procedure Save (B : Protocol.Full_Binding);
 end Binding_Store;

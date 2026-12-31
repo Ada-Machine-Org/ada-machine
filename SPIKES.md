@@ -218,12 +218,13 @@ The first spike that is a whole product's firmware and not a demonstration: an R
 
 **Status: runs in a simulator, not verified on hardware.** Pins, crystal, and what to do before you flash it: see the [spike's README](ada-machine-spikes/spike5_rx_f801/README.md).
 
-**Stack.** `spike5_rx_f801` → `atmega328p_hal`, `frsky_d8` → `cc2500` → `machine`, and `machine_blocking`.
+**Stack.** `spike5_rx_f801` → `atmega328p_hal`, `frsky_d8` → `frsky` → `cc2500` → `machine`, and `machine_blocking`.
 
 | Unit | What it is |
 |---|---|
 | [`cc2500`](ada-machine-spikes/cc2500/) | The component: a portable driver for TI's CC2500 over `Generic_SPI_Master`, `Generic_Chip_Select` and `Generic_Delays`. Registers, strobes, FIFOs, calibration; no radio protocol. SPARK. |
-| [`frsky_d8`](ada-machine-spikes/frsky_d8/) | The protocol. `FrSky_D8`: packets, hop table, telemetry frame, as pure SPARK functions. `FrSky_D8.Receiver`: the state machine (bind with frequency search, find, hop, reply, signal loss), polled, never waiting for the radio. |
+| [`frsky`](ada-machine-spikes/frsky/) | What FrSky's protocols share. `FrSky.Generic_Protocol`: the signature of a protocol. `FrSky.Receiver`: the state machine over any protocol that conforms (bind with frequency search, find, hop, reply, signal loss), polled, never waiting for the radio. |
+| [`frsky_d8`](ada-machine-spikes/frsky_d8/) | The D8 protocol: packets, hop table, telemetry frame, as pure SPARK functions, and their instance of the signature. |
 | `Machine.Blocking.Bitbang_SPI` | An SPI master on three GPIO pins. The ATmega328P's SPI pins are servo outputs 5 to 7 on this board, and the radio's data lines (PD5, PD6) are not those of USART0 either. |
 | `ATmega328P.Generic_Pin`, `.Timer1`, `.EEPROM` | New in the HAL: a pin of any port that can be set while an interrupt changes its neighbours; a 0.5 µs clock with a compare interrupt; the EEPROM. |
 | `Pulse_Train` | Eight servo pulses, one after the other, from one compare interrupt. Portable. |

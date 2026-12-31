@@ -12,10 +12,9 @@
 --  A receiver that cannot work outputs nothing and blinks: two short flashes
 --  a second if nothing is bound, ten if the radio chip does not answer.
 with ATmega328P.Delays;
-with Binding_Store;
-with FrSky_D8;
 with Machine.GPIO; use Machine.GPIO;
 with Rx_Board; use Rx_Board;
+with Rx_Protocol;
 
 procedure Main
   with SPARK_Mode, No_Return
@@ -44,7 +43,7 @@ is
 
    Bind_Jumper : Boolean;
    Answers     : Boolean;
-   Binding     : FrSky_D8.Binding;
+   Binding     : Rx_Protocol.Full_Binding;
    Valid       : Boolean;
    What        : Receiver.Event;
 begin
@@ -53,7 +52,7 @@ begin
       LED.Set (High);
       Receiver.Start_Binding;
    else
-      Binding_Store.Load (Binding, Valid);
+      Store.Load (Binding, Valid);
       if not Valid then
          --  A dead radio is the worse news, and binding would not cure it.
          Check_Radio (Answers);
@@ -74,7 +73,7 @@ begin
             Stop_Servos;
             LED.Set (Low);
          when Receiver.Bound =>
-            Binding_Store.Save (Receiver.Current_Binding);
+            Store.Save (Receiver.Current_Binding);
             LED.Set (Low);
          when Receiver.Radio_Fault =>
             Blink_Forever (No_Radio);

@@ -2,6 +2,7 @@
 with "../machine/machine.gpr";
 with "../machine_blocking/machine_blocking.gpr";
 with "../cc2500/cc2500.gpr";
+with "../frsky/frsky.gpr";
 with "../frsky_d8/frsky_d8.gpr";
 with "../atmega328p_hal/atmega328p_hal.gpr";
 with "../avrada_rts/avrada_rts.gpr";
@@ -15,7 +16,7 @@ project Spike5_Rx_F801 is
    for Runtime ("Ada") use "../avrada_rts";
 
    --  portable/ is also compiled, and tested, by host_test.
-   for Source_Dirs use ("src", "portable", "config");
+   for Source_Dirs use ("src", "src/d8", "portable", "config");
    for Object_Dir use "obj";
    for Exec_Dir use "bin";
    for Main use ("main.adb");

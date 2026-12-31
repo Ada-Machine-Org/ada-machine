@@ -499,6 +499,10 @@ int main(int argc, char **argv)
 	int table = bound[1] == ID[0] && bound[2] == ID[1];
 	for (int i = 0; i < 47; i++) table = table && bound[4 + i] == hop(i);
 	check(table, "EEPROM: the transmitter's id and hop table");
+	uint8_t sum = 0x55;
+	for (int i = 0; i < 51; i++) sum = (uint8_t)(sum + bound[i]);
+	check(bound[0] == 0xD8 && bound[51] == sum && bound[52] == 0xFF,
+	      "EEPROM: the protocol's tag and the checksum");
 	check((int8_t)bound[3] >= 37 && (int8_t)bound[3] <= 43,
 	      "EEPROM: frequency offset %d, the middle is 40", (int8_t)bound[3]);
 

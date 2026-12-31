@@ -3,7 +3,7 @@
 --  receiver chip of the RX-F801 (spike 5). It knows the chip: header bytes,
 --  registers, strobes, FIFOs, calibration. It knows no radio protocol:
 --  which values go into the registers is the protocol's business
---  (FrSky_D8.Receiver).
+--  (FrSky.Receiver).
 --
 --  Not over Machine.Regmap.Generic_Device, unlike the BME280: strobes are
 --  one-byte transactions, addresses 16#30# .. 16#3D# mean a strobe or a

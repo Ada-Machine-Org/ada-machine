@@ -1,0 +1,12 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+with "../machine/machine.gpr";
+with "../cc2500/cc2500.gpr";
+with "config/frsky_config.gpr";
+project FrSky is
+   for Source_Dirs use ("src", "config");
+   for Object_Dir use "obj";
+
+   package Compiler is
+      for Default_Switches ("Ada") use FrSky_Config.Ada_Compiler_Switches;
+   end Compiler;
+end FrSky;

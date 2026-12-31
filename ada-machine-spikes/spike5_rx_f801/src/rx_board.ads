@@ -5,7 +5,9 @@ with ATmega328P.Generic_Pin, ATmega328P.Timer1, ATmega328P.Delays;
 with Machine.Blocking.Bitbang_SPI, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with Machine.SPI.Generic_Chip_Select;
-with CC2500, FrSky_D8.Receiver;
+with Binding_Store;
+with CC2500, FrSky.Receiver;
+with Rx_Protocol;
 with Rx_Wiring; use Rx_Wiring;
 
 package Rx_Board
@@ -33,12 +35,15 @@ is
       Delay_Ms => ATmega328P.Delays.Delay_Ms);
    package Radio is new CC2500 (SPI.As_Blocking, CS, Wait);
 
-   package Receiver is new FrSky_D8.Receiver
-     (Radio        => Radio,
+   package Receiver is new FrSky.Receiver
+     (Protocol     => Rx_Protocol,
+      Radio        => Radio,
       GDO0         => GDO0,
       Ticks        => ATmega328P.Timer1.Ticks,
       Ticks_Per_Ms => ATmega328P.Timer1.Ticks_Per_Ms,
       Now          => ATmega328P.Timer1.Now);
+
+   package Store is new Binding_Store (Rx_Protocol);
 
    package LED is new ATmega328P.Generic_Pin (LED_Pin);
 
@@ -53,7 +58,7 @@ is
 
    --  Output these values, one pulse per channel every 20 ms, until told
    --  otherwise; and: no pulses.
-   procedure Drive_Servos (Values : FrSky_D8.Channels);
+   procedure Drive_Servos (Values : FrSky.Channels);
    procedure Stop_Servos;
 
 private

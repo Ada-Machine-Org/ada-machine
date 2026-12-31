@@ -1,0 +1,21 @@
+name = "frsky"
+version = "0.1.0-dev"
+description = "What FrSky's radio-control protocols share: a receiver over the CC2500"
+long-description = "What FrSky's radio-control protocols share: types, a signature for a protocol, and a receiver state machine over the cc2500 driver"
+authors = ["Manuel Stahl"]
+maintainers = ["Manuel Stahl <thymythos@googlemail.com>"]
+maintainers-logins = ["thymythos"]
+licenses = "Apache-2.0 WITH LLVM-exception"
+tags = ["embedded", "machine", "radio", "rc", "frsky"]
+
+#  Ada-only project; skip Alire's C-header generation for the config unit.
+[configuration]
+generate_c = false
+
+[[depends-on]]
+machine = "*"
+cc2500 = "*"
+
+[[pins]]
+machine = { path = "../machine" }
+cc2500 = { path = "../cc2500" }

@@ -22,6 +22,7 @@ atmega328p_hal.F_CPU = 16000000
 machine          = "*"
 machine_blocking = "*"
 cc2500           = "*"
+frsky            = "*"
 frsky_d8         = "*"
 atmega328p_hal   = "*"
 avrada_rts       = "*"
@@ -30,6 +31,7 @@ avrada_rts       = "*"
 machine          = { path = "../machine" }
 machine_blocking = { path = "../machine_blocking" }
 cc2500           = { path = "../cc2500" }
+frsky            = { path = "../frsky" }
 frsky_d8         = { path = "../frsky_d8" }
 atmega328p_hal   = { path = "../atmega328p_hal" }
 avrada_rts       = { path = "../avrada_rts" }

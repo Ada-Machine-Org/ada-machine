@@ -176,6 +176,7 @@ HOST_CRATES := \
 	machine_tasking \
 	bme280 \
 	cc2500 \
+	frsky \
 	frsky_d8 \
 	sht3x \
 	mq2 \

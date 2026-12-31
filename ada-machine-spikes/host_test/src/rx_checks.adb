@@ -6,7 +6,7 @@ with Machine.Blocking.Bitbang_SPI;
 with Machine.Blocking.Generic_SPI_Master, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with Machine.SPI.Generic_Chip_Select;
-with CC2500, FrSky_D8.Receiver;
+with CC2500, FrSky.Receiver, FrSky_D8.Protocol;
 with Mock_D8_Link;
 with Pulse_Train;
 
@@ -15,7 +15,7 @@ package body Rx_Checks
 is
    package Link renames Mock_D8_Link;
    use type Link.Microseconds;
-   use type FrSky_D8.Transmitter_Id, FrSky_D8.RSSI_dBm;
+   use type FrSky.Transmitter_Id, FrSky.RSSI_dBm;
 
    package Bus is new Machine.Blocking.Generic_SPI_Master (Link.Exchange);
    package CS_Pin is new Machine.GPIO.Generic_Digital_Out (Link.Set_CS);
@@ -25,8 +25,8 @@ is
      (Link.Delay_Us, Link.Delay_Ms);
    package Radio is new CC2500 (Bus, CS, Wait);
    package GDO0 is new Machine.GPIO.Generic_Digital_In (Link.GDO0);
-   package Receiver is new FrSky_D8.Receiver
-     (Radio, GDO0, Link.Ticks, 1_000, Link.Now);
+   package Receiver is new FrSky.Receiver
+     (FrSky_D8.Protocol, Radio, GDO0, Link.Ticks, 1_000, Link.Now);
    use type Receiver.Event, Radio.Device_Status;
 
    Ok_So_Far : Boolean := True;
@@ -57,7 +57,7 @@ is
 
    procedure Check_Radio_Link is
       Count  : Tally;
-      B      : FrSky_D8.Binding;
+      B      : FrSky_D8.Protocol.Full_Binding;
       Start  : Link.Microseconds;
       Before : Natural;
       Reply  : Byte_Array (1 .. 18);
@@ -84,12 +84,12 @@ is
       Run_For (6_000, Count, Receiver.Bound);
       B := Receiver.Current_Binding;
       Check ("binds", Count (Receiver.Bound) = 1);
-      Check ("learns the transmitter's id", B.Id = (16#D7#, 16#2D#));
+      Check ("learns the transmitter's id", B.Common.Id = (16#D7#, 16#2D#));
       Check ("learns the hop table",
-             (for all I in B.Hops'Range =>
-                Byte (B.Hops (I)) = Link.Hop (Natural (I))));
+             (for all I in B.Common.Hops'Range =>
+                Byte (B.Common.Hops (I)) = Link.Hop (Natural (I))));
       Check ("finds the middle of the audible offsets (40)",
-             Integer (B.Offset) in 37 .. 43, B.Offset'Image);
+             Integer (B.Common.Offset) in 37 .. 43, B.Common.Offset'Image);
 
       --  Normal operation.
       Link.Set_Widths (Moved);
@@ -98,7 +98,7 @@ is
       Run_For (2_000, Count, Receiver.New_Channels);
       Check ("finds the transmitter within 2 s", Receiver.Is_Locked);
       Check ("decodes all channels",
-             (for all C in FrSky_D8.Channel =>
+             (for all C in FrSky.Channel =>
                 Natural (Receiver.Current_Channels (C))
                 = Moved (Integer (C))));
       Check ("reports the signal strength (-88 dBm)",

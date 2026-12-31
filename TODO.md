@@ -1258,12 +1258,12 @@ Builds, and passes in simavr (`make sim-rx`). Open, in this order:
 - [x] `Machine.Generic_Clock.Ticks_Per_Second : Positive` cannot express a rate above
       32 767 Hz where `Integer` has 16 bits. Gates 1.0: change the type, or the unit.
       Now `Machine.Hertz` (#19).
-- [ ] `FrSky_D8.Receiver` could take a `Machine.Generic_Clock` now instead of its three
+- [ ] `FrSky.Receiver` could take a `Machine.Generic_Clock` now instead of its three
       formals (`Ticks`, `Ticks_Per_Ms`, `Now`).
 - [ ] A signature for non-volatile storage; `ATmega328P.EEPROM` conforms to nothing.
 - [ ] Outputs of the original firmware: CPPM on channel 4 (PB2), S-Bus (PD1), RSSI; hub
       telemetry (PD0, a serial input to pass on in the telemetry frame); A1/A2 telemetry
-      through the ADC (`FrSky_D8.Receiver.Set_Analogue` is there, nothing calls it).
+      through the ADC (`FrSky.Receiver.Set_Analogue` is there, nothing calls it).
 - [ ] A watchdog. If the main loop hung, the pulse interrupt would go on repeating the
       last values for ever, which is the opposite of a failsafe.
 - [ ] Prove more than the absence of run-time errors, for example that no pulse is output
@@ -1336,7 +1336,7 @@ range check among ~40 accepted Bosch-arithmetic residuals.
       in the other.
 - [ ] Remaining uses in portable crates: buffer lengths and indices (`Byte_Array`'s
       `Positive` index, `Last : Natural`) are bounded by memory and harmless, but still
-      platform types; `cc2500`/`frsky_d8` convert through `Integer`; the spikes' mains log
+      platform types; `cc2500`/`frsky`/`frsky_d8` convert through `Integer`; the spikes' mains log
       `Integer (M.Temperature / Celsius'(0.01))`.
 
 ### 20. AZ-Envy: ESP8266, SHT30, MQ-2 (spike 6, Appendix F)

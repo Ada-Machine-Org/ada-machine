@@ -1,5 +1,5 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
---  Mock_D8_Link -- the world around FrSky_D8.Receiver on the host: a CC2500
+--  Mock_D8_Link -- the world around FrSky.Receiver on the host: a CC2500
 --  behind an SPI bus, a D8 transmitter, and the time in which both live.
 --  Time passes only when the driver does something: reading the clock,
 --  moving a byte (as long as on the ATmega328P's software SPI) or waiting.

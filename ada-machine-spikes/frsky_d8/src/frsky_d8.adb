@@ -3,16 +3,31 @@ package body FrSky_D8
   with SPARK_Mode
 is
 
-   procedure Store_Fragment (P : Packet; Hops : in out Hop_Table) is
-      First : constant Natural := Natural (P (6));
+   procedure Learn (P    : Packet;
+                    A    : Bind_Attempt;
+                    B    : in out Binding;
+                    D    : in out Details;
+                    Have : in out Fragment_Set)
+   is
+      Start : constant Bind_Start := P (Bind_Start'Range);
    begin
-      for I in 0 .. 4 loop
-         --  The last fragment has three entries more than the table.
-         if First + I < Hop_Count then
-            Hops (Hop_Index (First + I)) := Radio_Channel (P (7 + I));
-         end if;
-      end loop;
-   end Store_Fragment;
+      if Bind_Id (Start) /= B.Id then         --  the first one, or another
+         B.Id := Bind_Id (Start);              --  transmitter: start over
+         Have := (others => False);
+      end if;
+      Store_Fragment (Start, B.Hops);
+      Have (Fragment (Start)) := True;
+   end Learn;
+
+   procedure Follow (P : Packet; L : in out Link) is
+   begin
+      L := (Counter => Slot (P), To_Echo => Echo (P));
+   end Follow;
+
+   procedure Next_Slot (L : in out Link) is
+   begin
+      L.Counter := L.Counter + 1;
+   end Next_Slot;
 
    function Raw_Values (P : Packet) return Raw_Channels is
       --  Two groups of four channels: four low bytes, then two bytes with
@@ -46,6 +61,19 @@ is
       end if;
    end Decode;
 
+   procedure Take_Channels (P      : Packet;
+                            D      : Details;
+                            Values : in out Channels;
+                            Fresh  : out Boolean)
+   is
+      New_Values : Channels;
+   begin
+      Decode (P, New_Values, Fresh);
+      if Fresh then
+         Values := New_Values;
+      end if;
+   end Take_Channels;
+
    function Telemetry (Id     : Transmitter_Id;
                        A1, A2 : Analogue_Value;
                        RSSI   : RSSI_dBm;
@@ -59,5 +87,14 @@ is
       7      => 0,                             --  bytes of hub data
       8      => Byte (Echo),
       others => 0);
+
+   procedure Make_Reply (Id     : Transmitter_Id;
+                         L      : in out Link;
+                         RSSI   : RSSI_dBm;
+                         A1, A2 : Analogue_Value;
+                         Reply  : out Telemetry_Frame) is
+   begin
+      Reply := Telemetry (Id, A1, A2, RSSI, L.To_Echo);
+   end Make_Reply;
 
 end FrSky_D8;

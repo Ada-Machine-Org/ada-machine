@@ -1,0 +1,36 @@
+--  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+--  FrSky_D8.Protocol -- D8 for FrSky.Receiver.
+pragma SPARK_Mode;
+with FrSky.Generic_Protocol;
+package FrSky_D8.Protocol is new FrSky.Generic_Protocol
+  (Packet_Index   => Packet_Index,
+   Packet         => Packet,
+   One_Length     => True,
+   Last_Byte      => Last_Byte,
+   Is_Intact      => Is_Intact,
+   Raw_Signal     => Raw_Signal,
+   Details        => Details,
+   Tag            => 16#D8#,
+   Stored_Details => 0,
+   To_Image       => To_Image,
+   To_Details     => To_Details,
+   Bind_Attempt   => Bind_Attempt,
+   Modem_To_Bind  => Modem_To_Bind,
+   Is_Bind_Packet => Is_Bind_Packet,
+   Learn          => Learn,
+   Modem          => Modem,
+   Is_Own         => Is_Own,
+   Link           => Link,
+   Follow         => Follow,
+   Next_Slot      => Next_Slot,
+   Step           => Step,
+   Take_Channels  => Take_Channels,
+   Own_Slots      => True,
+   Is_Reply_Slot  => Is_Reply_Slot,
+   Wants_Reply    => Wants_Reply,
+   Reply_After    => Reply_After,
+   Listen_After   => Listen_After,
+   Frame_Index    => Frame_Index,
+   Frame          => Telemetry_Frame,
+   Make_Reply     => Make_Reply,
+   Grace          => Grace);
