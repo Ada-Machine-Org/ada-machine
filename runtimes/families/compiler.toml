@@ -7,6 +7,6 @@ runtime_version = "16.1.0-dev"
 
 [source]
 repository = "https://github.com/Ada-Machine-Org/gnat-llvm"
-commit = "ecbc4462953853509b3b4ed9976221f23595c87c"
+commit = "df281e1994e90da31b07ad785835838d4a47ffab"
 gnat = "16.1.0"
 llvm = "21.1.8"
