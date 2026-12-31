@@ -121,6 +121,30 @@ is
      (dBm ((if Code >= 128 then Integer (Code) - 256
             else Integer (Code)) / 2 - 72));
 
+   --  For tests of the chip itself.
+
+   --  Status registers (datasheet, "Status Register Details").
+   type Status_Register is
+     (PARTNUM, VERSION, FREQEST, LQI, RSSI, MARCSTATE, WORTIME1, WORTIME0,
+      PKTSTATUS, VCO_VC_DAC, TXBYTES, RXBYTES, RCCTRL1_STATUS,
+      RCCTRL0_STATUS);
+   --  Registers that the radio changes meanwhile can come out wrong, though
+   --  rarely: read them again until two values agree.
+   procedure Read (Reg : Status_Register; Value : out Register_Value;
+                   Status : in out Device_Status);
+
+   --  A command, and the status byte that the chip sends back meanwhile.
+   type Status_Byte is new Byte;
+   procedure Command (S : Strobe; Answer : out Status_Byte;
+                      Status : in out Device_Status);
+
+   --  The whole PATABLE.
+   type Power_Table is array (Address range 0 .. 7) of Power_Code;
+   procedure Write_Power_Table (Data : Power_Table;
+                                Status : in out Device_Status);
+   procedure Read_Power_Table (Data : out Power_Table;
+                               Status : in out Device_Status);
+
 private
    type Calibration is record
       F3, F2, F1 : Register_Value := 0;

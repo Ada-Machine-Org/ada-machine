@@ -8,7 +8,6 @@ is
    Burst_Flag : constant Byte := 16#40#;
    PATABLE    : constant Byte := 16#3E#;
    FIFO       : constant Byte := 16#3F#;
-   PARTNUM    : constant Byte := 16#30#;       --  read with the burst bit set
    CC2500_Id  : constant Byte := 16#80#;       --  its value
    Timeout_Ms : constant := 2;
 
@@ -61,12 +60,38 @@ is
       Value := Register_Value (V);
    end Read;
 
+   --  Read with the burst bit set: without it, the address is a strobe.
+   function Header_Of (Reg : Status_Register) return Byte is
+     ((16#30# + Status_Register'Pos (Reg)) or Read_Flag or Burst_Flag);
+
+   procedure Read (Reg : Status_Register; Value : out Register_Value;
+                   Status : in out Device_Status)
+   is
+      V : Byte := 0;
+   begin
+      Access_One (Header_Of (Reg), V, Status);
+      Value := Register_Value (V);
+   end Read;
+
    procedure Configure (List : Settings; Status : in out Device_Status) is
    begin
       for S of List loop
          Write (S.Reg, S.Value, Status);
       end loop;
    end Configure;
+
+   procedure Command (S : Strobe; Answer : out Status_Byte;
+                      Status : in out Device_Status)
+   is
+      H : Byte := Strobe'Enum_Rep (S);
+   begin
+      if Status = Ok then
+         CS.Assert;
+         Exchange (H, Status);
+         CS.Deassert;
+      end if;
+      Answer := Status_Byte (H);
+   end Command;
 
    procedure Command (S : Strobe; Status : in out Device_Status) is
       H : Byte := Strobe'Enum_Rep (S);
@@ -94,6 +119,42 @@ is
    begin
       Access_One (PATABLE, V, Status);
    end Set_Power;
+
+   procedure Write_Power_Table (Data : Power_Table;
+                                Status : in out Device_Status)
+   is
+      H : Byte := PATABLE or Burst_Flag;
+      V : Byte;
+   begin
+      if Status = Ok then
+         CS.Assert;
+         Exchange (H, Status);
+         for Code of Data loop
+            V := Byte (Code);
+            Exchange (V, Status);
+         end loop;
+         CS.Deassert;
+      end if;
+   end Write_Power_Table;
+
+   procedure Read_Power_Table (Data : out Power_Table;
+                               Status : in out Device_Status)
+   is
+      H : Byte := PATABLE or Read_Flag or Burst_Flag;
+      V : Byte;
+   begin
+      Data := (others => 0);
+      if Status = Ok then
+         CS.Assert;
+         Exchange (H, Status);
+         for Code of Data loop
+            V := 0;
+            Exchange (V, Status);
+            Code := Power_Code (V);
+         end loop;
+         CS.Deassert;
+      end if;
+   end Read_Power_Table;
 
    procedure Read_FIFO (Data : out Byte_Array;
                         Status : in out Device_Status)
@@ -147,7 +208,7 @@ is
       Command (SRES, Status);
       Wait.Delay_Us (1_000);
 
-      Access_One (PARTNUM or Read_Flag or Burst_Flag, Part, Status);
+      Access_One (Header_Of (PARTNUM), Part, Status);
       if Status = Ok and then Part /= CC2500_Id then
          Status := Not_Found;
       end if;
