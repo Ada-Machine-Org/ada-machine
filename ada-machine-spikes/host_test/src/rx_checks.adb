@@ -140,6 +140,14 @@ is
       Check ("an impossible pulse width is not passed on",
              Count (Receiver.New_Channels) = 0
              and then Natural (Receiver.Current_Channels (1)) = Moved (1));
+      Run_For (2_000, Count);
+      Check ("... nor kept up for more than 1 s by such packets",
+             Count (Receiver.Signal_Lost) = 1 and then Receiver.Is_Locked,
+             Count (Receiver.Signal_Lost)'Image);
+      Link.Set_Widths (Moved);
+      Run_For (100, Count);
+      Check ("... good ones count again at once",
+             Count (Receiver.New_Channels) in 7 .. 9);
 
       --  Loss and return.
       Link.Transmit (Link.Off);
@@ -161,7 +169,15 @@ is
       Link.Set_Widths (Moved);
       Link.Transmit (Link.Sending);
       Run_For (3_000, Count, Receiver.New_Channels);
-      Check ("the own one is found again", Receiver.Is_Locked);
+      Check ("the own one is found again",
+             Count (Receiver.New_Channels) = 1 and then Receiver.Is_Locked);
+
+      Link.Power_Up;                           --  the chip alone
+      Run_For (3_000, Count);
+      Check ("the radio has lost its settings: reported as signal loss",
+             Count (Receiver.Signal_Lost) = 1);
+      Run_For (12_000, Count, Receiver.New_Channels);
+      Check ("... and cured by setting it up again", Receiver.Is_Locked);
    end Check_Radio_Link;
 
    procedure Check_Bitbang is

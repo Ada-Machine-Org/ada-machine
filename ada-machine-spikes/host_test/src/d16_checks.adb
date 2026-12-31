@@ -397,6 +397,16 @@ is
              and then Count (Receiver.New_Channels) in 54 .. 57
              and then Link.Replies_Heard + Link.Replies_Missed = 0,
              Count (Receiver.New_Channels)'Image);
+      Link.Set_Sixteen (False);
+      Run_For (2_000, Count);
+      Check ("... the transmitter now sends 1 to 8 only: signal loss, once",
+             Count (Receiver.New_Channels) <= 1
+             and then Count (Receiver.Signal_Lost) = 1
+             and then Receiver.Is_Locked);
+      Link.Set_Sixteen (True);
+      Run_For (100, Count);
+      Check ("... 1 to 16 again: values again",
+             Count (Receiver.New_Channels) in 4 .. 6);
    end Check_Variant;
 
    procedure Run (All_Ok : out Boolean) is

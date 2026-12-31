@@ -3,7 +3,10 @@
 --  find the transmitter, hop with it, answer with telemetry, notice when it
 --  is gone. Poll never waits for the radio; call it at least every 100 us
 --  or so, because its call is what timestamps a packet. Only Start and
---  Start_Binding take long (47 ms, 1 ms), for calibration.
+--  Start_Binding take long (47 ms, 1 ms), for calibration; and Poll itself,
+--  every Renew_After seconds that it searches in vain: it then sets up the
+--  radio anew, which may have lost its settings, for example by a dip of the
+--  supply that the processor survived.
 --
 --  Time comes in through three formals instead of Machine.Generic_Clock:
 --  that contract's "Ticks_Per_Second : Positive" cannot express the 2 MHz
@@ -30,11 +33,12 @@ is
    type Event is
      (None,
       New_Channels,     --  Current_Channels has fresh values
-      Signal_Lost,      --  nothing heard for Hold_Ms: act on it (failsafe)
+      Signal_Lost,      --  no values for Hold_Ms: act on it (failsafe)
       Bound,            --  Current_Binding is complete; store it
       Radio_Fault);     --  the chip does not answer; Radio_Status says more
 
-   Hold_Ms : constant := 1_000;
+   Hold_Ms     : constant := 1_000;
+   Renew_After : constant := 10;       --  seconds
 
    --  Both reset the radio first. Start listens for the transmitter of B.
    --  Start_Binding listens for any that is binding, and finds out the

@@ -63,6 +63,13 @@ is
                                        --  or since when we are in this phase
    Last_Good : Ticks := 0;             --  end of the last good packet
 
+   Flowing     : Boolean := False;     --  values came, and lately
+   Last_Values : Ticks := 0;           --  when
+
+   --  Channels that Searching has listened on in vain, one after the other.
+   subtype Search_Count is Natural range 0 .. Renew_After;
+   Searched  : Search_Count := 0;
+
    --  Tuning: go through the offsets, note the first and last one heard.
    Offset_Step  : constant := 4;
    First_Offset : constant := -124;
@@ -197,9 +204,12 @@ is
          --  The radio stays in receive mode: another packet may follow.
          return;
       end if;
+      Searched := 0;
       Take_Channels (P, Extra, Values, Fresh);
       if Fresh then
          What := New_Channels;
+         Flowing := True;
+         Last_Values := At_Time;
       end if;
       --  The timing holds even if a channel value did not.
       --  The chip's scale goes a little below what the frame can hold.
@@ -275,16 +285,23 @@ is
 
    --  ---- Public ----
 
-   procedure Start (B : Protocol.Full_Binding) is
+   procedure Set_Up is
    begin
-      Bind := B.Common;
-      Extra := B.Details;
       Prepare (Bind.Id.A, Modem (Extra));
       Set_Offset (Bind.Offset);
       for H in Hop_Index loop
          Radio.Calibrate
            (Radio.Channel_Number (Bind.Hops (H)), Calibrated (H), Condition);
       end loop;
+      Searched := 0;
+   end Set_Up;
+
+   procedure Start (B : Protocol.Full_Binding) is
+   begin
+      Bind := B.Common;
+      Extra := B.Details;
+      Flowing := False;
+      Set_Up;
       Search (0);
    end Start;
 
@@ -346,6 +363,11 @@ is
             if Waiting then
                Take_Data (P, T, What);
             elsif T - Due >= Search_Time then
+               if Searched < Search_Count'Last then
+                  Searched := Searched + 1;
+               else
+                  Set_Up;
+               end if;
                Search (Hop + 1);
             end if;
 
@@ -353,7 +375,6 @@ is
             if Waiting then
                Take_Data (P, T, What);
             elsif T - Last_Good >= Hold then
-               What := Signal_Lost;
                Search (Hop);
             elsif T - (Due + To_Ticks (Grace)) < Ticks'Last / 2 then
                Next_Slot (Answer => False);
@@ -368,6 +389,13 @@ is
                Next_Slot (Answer => False);
             end if;
       end case;
+
+      --  This may come while packets still do: with values that cannot be
+      --  used, or for other channels.
+      if Flowing and then T - Last_Values >= Hold then
+         Flowing := False;
+         What := Signal_Lost;
+      end if;
    end Poll;
 
    function Current_Channels return Channels is (Values);
