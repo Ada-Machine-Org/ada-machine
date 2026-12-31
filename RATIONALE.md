@@ -181,6 +181,8 @@ Beginners' integer pins (§12, D9) are not affected: `maker` numbers the pins of
 
 **Save says whether it worked.** An EEPROM cannot report a worn byte. `Save` therefore reads back what it has written. If that is wrong, the record before is still valid.
 
+**Saving without waiting.** 41 bytes take up to 0.15 seconds, and a receiver in flight has a packet every 9 ms. So a save can also be done in steps, one byte each, whenever the program has time. `Save` itself is a loop over the same steps: there is one way to write a record, and one to test. The caller holds what is going on in a variable of its own; a program that never saves in steps does not pay for it.
+
 **Why not one signature for flash too.** Flash is written in pages and erased in sectors of kilobytes, and on some chips the program stands still meanwhile, since it runs from the same flash. A byte-wise signature over it would have to erase a sector for every byte, or keep a copy of one in RAM, of which the caller would know nothing. So flash needs a signature that has the sector in it. The way to store a record will be another one too: append until the sector is full, then change to the next one. Both wait for their first user, spike 6's calibration.
 
 **The old format.** Receivers are updated over the serial line and keep their EEPROM. The new firmware reads a binding of the old format as long as there is no record, and never writes there: the record has places of its own, and the older firmware still finds its binding. This costs 160 bytes of flash and can be dropped when no such receiver is left.

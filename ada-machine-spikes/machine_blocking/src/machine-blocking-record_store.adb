@@ -2,22 +2,6 @@
 package body Machine.Blocking.Record_Store
   with SPARK_Mode
 is
-   use Machine.Blocking.Record_Rules;
-
-   --  Bytes of a place, counted from its first.
-   Turn_At     : constant Memory.Address := 0;
-   Format_At   : constant Memory.Address := 1;
-   Image_At    : constant Memory.Address := 2;
-   Checksum_At : constant Memory.Address := Place_Size - 2;
-   subtype Offset is Memory.Address range 0 .. Place_Size - 1;
-   subtype Checked_Offset is Offset range 0 .. Checksum_At - 1;
-
-   type Checked_Bytes is array (Checked_Offset) of Byte;
-   type Copy is record
-      Checked : Checked_Bytes;
-      Sum     : Checksum;
-   end record;
-
    function Offset_Of (N : Image_Index) return Checked_Offset is
      (Image_At + Memory.Address
         (Image_Index'Pos (N) - Image_Index'Pos (Image_Index'First)));
@@ -100,15 +84,14 @@ is
       T := Turn_Of (S);
    end Read_Copy;
 
+   --  Does not wait for the memory to get ready, neither before nor after.
    procedure Write (To : Memory.Address; Data : Byte) is
       Old : Byte;
    begin
       Memory.Read (To, Old);
       if Old /= Data then
          Memory.Start_Write (To, Data);
-         Wait_Until_Ready;
       end if;
-      While_Saving;
    end Write;
 
    --  The place with the newest record and a copy of it; T is No_Turn if
@@ -144,30 +127,54 @@ is
       Result := (if Valid then Found else Refused);
    end Load;
 
-   procedure Save (C : Content; Stored : out Boolean) is
+   procedure Begin_Save (W : out Saving; C : Content) is
       I : constant Image := To_Image (C);
-      P : Place;
-      S : Copy;
       T : Turn_Or_None;
-      R : Turn_Or_None;
    begin
-      Find (P, S, T);
-      if T /= No_Turn and then Holds (S, I) then
-         Stored := True;
+      W := (others => <>);
+      Find (W.To, W.Data, T);
+      if T = No_Turn or else not Holds (W.Data, I) then
+         W.To := Other (W.To);
+         Fill (W.Data, Next (T), I);
+         W.State := Busy;
+      end if;
+   end Begin_Save;
+
+   procedure Step (W : in out Saving) is
+      Ready   : Boolean;
+      O       : Offset;
+      Written : Copy;
+      T       : Turn_Or_None;
+   begin
+      if W.State /= Busy then
          return;
       end if;
+      Ready := Memory.Is_Ready;
+      if not Ready then
+         return;
+      end if;
+      if W.Next <= Place_Size then
+         O := (if W.Next < Place_Size then W.Next else Turn_At);
+         Write (Start_Of (W.To) + O,
+                (if W.Next = 0 then Byte (No_Turn) else Byte_At (W.Data, O)));
+         W.Next := W.Next + 1;
+      else
+         Read_Copy (W.To, Written, T);
+         W.State := (if T /= No_Turn and then Written = W.Data then Stored
+                     else Failed);
+      end if;
+   end Step;
 
-      P := Other (P);
-      T := Next (T);
-      Fill (S, T, I);
-      Write (Start_Of (P), Byte (No_Turn));
-      for O in Offset range 1 .. Offset'Last loop
-         Write (Start_Of (P) + O, Byte_At (S, O));
+   procedure Save (C : Content; Stored : out Boolean) is
+      W : Saving;
+   begin
+      Begin_Save (W, C);
+      while W.State = Busy loop
+         Wait_Until_Ready;
+         Step (W);
+         While_Saving;
       end loop;
-      Write (Start_Of (P), Byte (T));
-
-      Read_Copy (P, S, R);
-      Stored := R = T and then Holds (S, I);
+      Stored := W.State = Record_Store.Stored;
    end Save;
 
 end Machine.Blocking.Record_Store;

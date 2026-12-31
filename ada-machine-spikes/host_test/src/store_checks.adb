@@ -178,7 +178,7 @@ is
       Check ("nothing outside of the two places is written",
              (for all A in Address =>
                 A in First .. First + 17 or else Chip.Cells (A) = 16#FF#));
-      Check ("the watchdog is served after every byte", Calls = 10 * 1_001,
+      Check ("the watchdog is served after every step", Calls = 11 * 1_001,
              Calls'Image);
       Check ("the memory is never touched while it is busy", Chip.Mistakes = 0,
              Chip.Mistakes'Image);
@@ -264,6 +264,16 @@ is
 
    procedure Check_Checksum is
       use Machine.Blocking.Record_Rules;
+
+      --  As the polynomial says it, bit by bit.
+      function Slowly (C : Checksum; Data : Byte) return Checksum is
+         R : Checksum := C xor (Checksum (Data) * 256);
+      begin
+         for Bit in 1 .. 8 loop
+            R := (if R >= 16#8000# then (R * 2) xor 16#1021# else R * 2);
+         end loop;
+         return R;
+      end Slowly;
       C       : Checksum := Machine.Blocking.Record_Rules.Start;
       Ok      : Boolean := True;
       Swapped : Byte;
@@ -273,6 +283,13 @@ is
       end loop;
       Check ("checksum of ""123456789"" as published for this CRC",
              C = 16#29B1#);
+      for Sum in Checksum loop
+         for Data in Byte range 0 .. 3 loop
+            Ok := Ok
+              and then Update (Sum, Data * 85) = Slowly (Sum, Data * 85);
+         end loop;
+      end loop;
+      Check ("... and from every sum on as the polynomial says", Ok);
       Chip.Cells := (others => 16#FF#);
       Save (Sample (1), Ok);
       for A in Address range First + 2 .. First + 5 loop
@@ -379,6 +396,81 @@ is
       Check ("... and can be replaced", Stored and then O = Other_Format.Found
              and then Got = Sample (3));
    end Check_Formats;
+
+   procedure Check_Steps is
+      use type Store.Progress;
+      W       : Store.Saving;
+      Ok      : Boolean := True;
+      One     : Boolean := True;
+      Old     : Boolean := True;
+      New_One : Boolean := False;
+      Steps   : Natural := 0;
+      Writes  : Natural;
+      Before  : Chip.Contents;
+   begin
+      Check ("in steps: nothing is going on at first",
+             Store.State_Of (W) /= Store.Busy);
+      Chip.Cells := (others => 16#FF#);
+      Chip.Power_Up;
+      Save (Sample (1), Ok);
+      Save (Sample (2), Ok);
+      Before := Chip.Cells;
+      Chip.Writes := 0;
+      Store.Begin_Save (W, Sample (3));
+      Check ("... the beginning writes nothing",
+             Store.State_Of (W) = Store.Busy and then Chip.Writes = 0
+             and then Chip.Cells = Before);
+      while Store.State_Of (W) = Store.Busy and then Steps < 1_000 loop
+         Writes := Chip.Writes;
+         Store.Step (W);
+         Steps := Steps + 1;
+         One := One and then Chip.Writes <= Writes + 1;
+         if Load_Is (Sample (3)) then
+            New_One := True;
+         else
+            Old := Old and then not New_One and then Load_Is (Sample (2));
+         end if;
+      end loop;
+      Check ("... one byte at a time, and the old record until the last one",
+             Ok and then One and then Old and then Steps = 11,
+             Steps'Image & " steps");
+      Check ("... then the new one",
+             Store.State_Of (W) = Store.Stored and then Load_Is (Sample (3)));
+
+      --  No waiting: without the question whether it is ready, the mock would
+      --  stay busy for ever, and a Step that writes would be a mistake.
+      Store.Begin_Save (W, Sample (4));
+      Store.Step (W);
+      Writes := Chip.Writes;
+      Store.Step (W);
+      Store.Step (W);
+      Check ("... a step does nothing while the memory is busy",
+             Chip.Writes = Writes and then Chip.Mistakes = 0);
+
+      --  Given up in the middle, for example by a reset.
+      for N in 1 .. 12 loop
+         Store.Step (W);
+      end loop;
+      Ok := Store.State_Of (W) = Store.Busy and then Load_Is (Sample (3));
+      Save (Sample (5), Ok);
+      Check ("... broken off: the old record, and the next Save works",
+             Ok and then Load_Is (Sample (5)));
+
+      Chip.Writes := 0;
+      Store.Begin_Save (W, Sample (5));
+      Check ("... nothing to do for what is there already",
+             Store.State_Of (W) = Store.Stored and then Chip.Writes = 0);
+
+      Chip.Worn (First + 3) := True;
+      Chip.Worn (First + 12) := True;
+      Store.Begin_Save (W, Sample (6));
+      while Store.State_Of (W) = Store.Busy loop
+         Store.Step (W);
+      end loop;
+      Chip.Worn := (others => False);
+      Check ("... a worn byte is noticed",
+             Store.State_Of (W) = Store.Failed and then Load_Is (Sample (5)));
+   end Check_Steps;
 
    ------------------
    -- The bindings --
@@ -601,6 +693,7 @@ is
       Check_Damage;
       Check_Wear;
       Check_Formats;
+      Check_Steps;
       Auto_D8;
       Auto_D16;
       D8_Only;

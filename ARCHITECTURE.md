@@ -349,7 +349,7 @@ end Machine.Blocking.UART;              --  chained (§7.1); line kinds + Timed_
 
 Busy-waits (optionally [WFI](GLOSSARY.md#g-wfi)-sleeps where the MCU HAL provides a `Sleep_Hint` hook). Works on every runtime including AVR [ZFP](GLOSSARY.md#g-zfp). This is what L5 and most simple applications use.
 
-**Records that survive a loss of power.** `Machine.Blocking.Record_Store` keeps one record of the application over `Machine.NVM.Generic_Byte_Memory`: `Load` and `Save`, with the conversion from and to bytes supplied by the application. It is an adapter like the others here: it waits, and adds what the hardware does not have, a checksum and two places written in turn.
+**Records that survive a loss of power.** `Machine.Blocking.Record_Store` keeps one record of the application over `Machine.NVM.Generic_Byte_Memory`: `Load` and `Save`, with the conversion from and to bytes supplied by the application. It is an adapter like the others here: it waits, and adds what the hardware does not have, a checksum and two places written in turn. A program that must not wait for the milliseconds that each byte takes calls `Begin_Save` and then `Step`, which writes one byte and never waits.
 
 ### 8.2 `machine_async` — interrupt/DMA-driven, completion-signaled
 

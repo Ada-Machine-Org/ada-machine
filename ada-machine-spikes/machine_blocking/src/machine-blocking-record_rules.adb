@@ -4,12 +4,12 @@ package body Machine.Blocking.Record_Rules
 is
    procedure Lemma_Never_None (T, Busy, Done : Turns) is null;
 
+   --  The eight steps, one for each bit, taken together: T is what the upper
+   --  byte has become after them, and where the polynomial's ones were added.
    function Update (C : Checksum; Data : Byte) return Checksum is
-      R : Checksum := C xor (Checksum (Data) * 256);
+      Upper : constant Byte := Byte (C / 256) xor Data;
+      T     : constant Checksum := Checksum (Upper xor (Upper / 16));
    begin
-      for Bit in 1 .. 8 loop
-         R := (if R >= 16#8000# then (R * 2) xor 16#1021# else R * 2);
-      end loop;
-      return R;
+      return (C * 256) xor (T * 4_096) xor (T * 32) xor T;
    end Update;
 end Machine.Blocking.Record_Rules;
