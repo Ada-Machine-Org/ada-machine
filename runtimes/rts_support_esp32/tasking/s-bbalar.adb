@@ -43,11 +43,12 @@ package body System.BB.Alarm is
 
    Divider : constant := APB_Hz / Timer_Hz;
 
-   Farthest : constant := 2 ** 62;
-   --  How far ahead an alarm may be, in ticks: 73 000 years. The chip takes
-   --  one that is almost 2 ** 64 ahead for one that has passed, and raises the
-   --  interrupt at once. The Technical Reference Manual does not say so, and
-   --  QEMU does not do it.
+   Farthest : constant := 2 ** 50;
+   --  How far ahead an alarm may be, in ticks: 17 years. The chip takes one
+   --  that is almost 2 ** 64 ahead for one that has passed, and raises the
+   --  interrupt at once; the Technical Reference Manual does not say so. QEMU
+   --  does the same from about 2 ** 54 on, as it calculates with nanoseconds in 64
+   --  bits.
 
    Config_Alarm : constant := 2 ** 10;
    Config       : constant Register :=
