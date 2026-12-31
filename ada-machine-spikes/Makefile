@@ -98,7 +98,7 @@
 # buses) in test mode; the ELFs land in bin/test/ (bin/{spi,i2c}/test/ for
 # spike2_avr) next to the normal ones, with separate obj/ dirs. spike4_g474
 # has no test mode (no UART in stm32g474_hal, no sensor). `make test` also
-# runs the log-decoder self-test (tools/).
+# runs the self-tests of tools/decode_log.py and tools/avr_isp.py.
 #
 # ESP32-C3 (TODO.md #15 Step 1): spike3_esp_board is an ESP-IDF project whose Ada
 # part (an Alire crate on espidf_gnat_runtime, Jorvik on FreeRTOS) is linked into
@@ -223,7 +223,7 @@ GNATPROVE_FLAGS := -j0 --level=1 --output=oneline --output-header
 WRITE_CONFIG = $(ALR) build --stop-after=generation
 
 .PHONY: $(CONFORMANCE_CRATES:%=gnatprove-%-conformance) all cross cross-gcc cross-test cross-test-avr cross-test-rp2040 sim-avr sim-avr-diag sim-rx sim-rp2040 check-wokwi-token \
-        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 test-decoder list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
+        cross-esp32c3 cross-test-esp32c3 esp32c3-prepare sim-esp32c3 cross-esp8266 esp8266-prepare cross-esp8266-spike6 test-decoder test-avr-isp list test clean gnatprove spike2_avr-i2c gnatprove-spike2_avr-i2c \
         $(BOARD_CRATES) \
         $(CRATES) $(addprefix clean-,$(CRATES)) $(addprefix gnatprove-,$(CRATES))
 
@@ -412,7 +412,7 @@ $(BOARD_CRATES) $(AVR_CRATES):
 spike2_avr-i2c:
 	$(GNAT_LLVM) spike2_avr -X BME280_BUS=I2C
 
-test: host_test tasking_test test-decoder
+test: host_test tasking_test test-decoder test-avr-isp
 	./host_test/bin/host_test
 	./tasking_test/bin/tasking_test
 
@@ -420,6 +420,11 @@ test: host_test tasking_test test-decoder
 # plus the test-mode runner's verdict) decoded by tools/decode_log.py.
 test-decoder: host_test
 	python3 tools/test_decode_log.py ./host_test/bin/dump_log_stream
+
+# tools/avr_isp.py against spike 7's firmware on a simulated ATmega328P,
+# through a pseudo-terminal.
+test-avr-isp: host_test
+	python3 tools/test_avr_isp.py ./host_test/bin/isp_over_pipe
 
 clean:
 	@for c in $(CRATES); do \
