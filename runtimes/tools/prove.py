@@ -97,8 +97,10 @@ def closure(leaf, units):
 
 def messages(name, work, project, level, units, folders, jobs, env=None):
     """Runs GNATprove -> set of unproved checks, number of checks"""
+    #  A level gives each prover 1 or 5 seconds, and a slower machine then fails
+    #  to prove what another one just managed
     cmd = ['gnatprove', '-P', f'{work}/{project}.gpr', f'--level={level}',
-           f'-j{jobs}', '--report=fail', '--output=oneline', '--checks-as-errors=off',
+           '--timeout=20', f'-j{jobs}', '--report=fail', '--output=oneline', '--checks-as-errors=off',
            '-u'] + units
     r = subprocess.run(cmd, capture_output=True, text=True, env=env)
     text = r.stdout + r.stderr

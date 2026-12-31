@@ -8,12 +8,25 @@ package body Function_Client with
 is
    use Ada.Numerics.Elementary_Functions;
 
+   ------------
+   -- Square --
+   ------------
+
+   --  In one step, the proof of Length_Of takes all the time it has at level 1
+
+   function Square (X : Acceleration) return Float is (X * X) with
+     Post => Square'Result in 0.0 .. 10_000.0;
+
    ---------------
    -- Length_Of --
    ---------------
 
    function Length_Of (X, Y, Z : Acceleration) return Float is
-     (Sqrt (X * X + Y * Y + Z * Z));
+      Sum : constant Float := Square (X) + Square (Y) + Square (Z);
+   begin
+      pragma Assert (Sum in 0.0 .. 30_000.0);
+      return Sqrt (Sum);
+   end Length_Of;
 
    ---------------
    -- Course_To --
