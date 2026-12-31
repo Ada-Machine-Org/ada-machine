@@ -11,7 +11,8 @@
  *   fly       the EEPROM that phase left behind; transmitter off, on, with
  *             other values, off, on
  *   unbound   erased EEPROM, no jumper
- *   no radio  another chip, or none, answers on the bus
+ *   no radio  another chip, or none, answers on the bus: with a binding,
+ *             without one, and while binding
  *
  * Wiring: spike5_rx_f801/src/rx_wiring.ads. A change there must be made in
  * the pin table below too.
@@ -458,11 +459,14 @@ static void run(avr_cycle_count_t cycles)
 	}
 }
 
-static void blinks(const char *why)
+static void blinks(const char *why, unsigned per_second)
 {
+	run(MS(200));                                 /* the radio's reset */
+	led.changes = 0;
 	run(MS(2000));
-	check(led.changes >= 7 && led.changes <= 9 && pulses() == 0,
-	      "%s: blinks (%u changes in 2 s), no pulses", why, led.changes);
+	unsigned flashes = (led.changes + 1) / 2;
+	check(flashes + 1 >= 2 * per_second && flashes <= 2 * per_second + 1 && pulses() == 0,
+	      "%s: %u flashes in 2 s, no pulses", why, flashes);
 }
 
 int main(int argc, char **argv)
@@ -543,9 +547,13 @@ int main(int argc, char **argv)
 	check_pulses("transmitter back");
 
 	power_up("unbound", erased, 0, 0x80);
-	blinks("no binding stored");
+	blinks("no binding stored", 2);
 	power_up("no radio", bound, 0, 0x00);
-	blinks("radio does not answer");
+	blinks("radio does not answer", 10);
+	power_up("no radio, unbound", erased, 0, 0x00);
+	blinks("radio does not answer, nothing bound", 10);
+	power_up("no radio, binding", erased, 1, 0x00);
+	blinks("radio does not answer, jumper set", 10);
 
 	check(driven_inputs == 0, "the radio's outputs are never driven by the MCU");
 	printf(failures ? "sim-rx: %d checks FAILED\n" : "sim-rx: all checks passed\n", failures);

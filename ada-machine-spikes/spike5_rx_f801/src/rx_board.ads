@@ -47,6 +47,10 @@ is
    --  would be a short circuit.
    procedure Setup (Bind_Jumper : out Boolean);
 
+   --  Reset the radio chip and see whether it is there. Start and
+   --  Start_Binding of the Receiver do this too.
+   procedure Check_Radio (Answers : out Boolean);
+
    --  Output these values, one pulse per channel every 20 ms, until told
    --  otherwise; and: no pulses.
    procedure Drive_Servos (Values : FrSky_D8.Channels);

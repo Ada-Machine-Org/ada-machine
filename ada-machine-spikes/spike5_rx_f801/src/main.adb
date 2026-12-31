@@ -7,8 +7,10 @@
 --  In operation the LED is on while the transmitter is heard. When it has
 --  been silent for a second the servo pulses stop (failsafe); motor
 --  controllers take that as "off". There are none before the first packet
---  either. A receiver without a binding, or whose radio does not answer,
---  blinks and outputs nothing.
+--  either.
+--
+--  A receiver that cannot work outputs nothing and blinks: two short flashes
+--  a second if nothing is bound, ten if the radio chip does not answer.
 with ATmega328P.Delays;
 with Binding_Store;
 with FrSky_D8;
@@ -20,21 +22,28 @@ procedure Main
 is
    use type Receiver.Event;
 
-   procedure Blink_Forever
+   type Fault is (Not_Bound, No_Radio);
+
+   procedure Blink_Forever (Why : Fault)
      with No_Return;
 
-   procedure Blink_Forever is
+   procedure Blink_Forever (Why : Fault) is
+      On  : constant Machine.Milliseconds :=
+        (case Why is when Not_Bound => 100, when No_Radio => 50);
+      Off : constant Machine.Milliseconds :=
+        (case Why is when Not_Bound => 400, when No_Radio => 50);
    begin
       Stop_Servos;
       loop
          LED.Set (High);
-         ATmega328P.Delays.Delay_Ms (100);
+         ATmega328P.Delays.Delay_Ms (On);
          LED.Set (Low);
-         ATmega328P.Delays.Delay_Ms (400);
+         ATmega328P.Delays.Delay_Ms (Off);
       end loop;
    end Blink_Forever;
 
    Bind_Jumper : Boolean;
+   Answers     : Boolean;
    Binding     : FrSky_D8.Binding;
    Valid       : Boolean;
    What        : Receiver.Event;
@@ -46,7 +55,9 @@ begin
    else
       Binding_Store.Load (Binding, Valid);
       if not Valid then
-         Blink_Forever;
+         --  A dead radio is the worse news, and binding would not cure it.
+         Check_Radio (Answers);
+         Blink_Forever (if Answers then Not_Bound else No_Radio);
       end if;
       Receiver.Start (Binding);
    end if;
@@ -66,7 +77,7 @@ begin
             Binding_Store.Save (Receiver.Current_Binding);
             LED.Set (Low);
          when Receiver.Radio_Fault =>
-            Blink_Forever;
+            Blink_Forever (No_Radio);
       end case;
    end loop;
 end Main;

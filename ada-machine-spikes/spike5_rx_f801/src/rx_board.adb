@@ -100,6 +100,14 @@ is
       Critical_Section.Enable_Interrupts;
    end Setup;
 
+   procedure Check_Radio (Answers : out Boolean) is
+      use type Radio.Device_Status;
+      Status : Radio.Device_Status := Radio.Ok;
+   begin
+      Radio.Initialize (Status);
+      Answers := Status = Radio.Ok;
+   end Check_Radio;
+
    procedure Drive_Servos (Values : FrSky_D8.Channels) is
       W    : Pulses.Widths;
       Mask : Critical_Section.Mask_State;

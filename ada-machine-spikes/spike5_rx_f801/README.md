@@ -37,7 +37,8 @@ Flashing replaces the original firmware, and we know of no way to read that out 
 - **Bind:** short channel 8 to GND, power up, start binding on the transmitter. The LED is on, and goes off when the binding is stored (1 to 4 seconds). Remove the jumper, power up again.
 - **Fly:** the LED is on while the transmitter is heard.
 - **Failsafe:** no servo pulses before the first packet, and none once the transmitter has been silent for a second. What a servo or motor controller does without a signal is its own affair: try it out.
-- **Blinking:** nothing is bound, or the radio chip does not answer.
+- **Two flashes a second:** nothing is bound.
+- **Ten flashes a second, a flicker:** the radio chip does not answer. It is dead, or a line to it is broken. Binding cannot help.
 
 Not there yet: CPPM and S-Bus output, hub telemetry, the analogue telemetry inputs, RSSI output, the original's
 boot loader on channel 2 ([TODO.md #16](../../TODO.md)).
