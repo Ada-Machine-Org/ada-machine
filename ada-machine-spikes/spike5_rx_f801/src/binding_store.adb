@@ -9,18 +9,20 @@ is
 
    --  Image: tag, id (2), offset, hop table, the protocol's details (0 to 2),
    --  checksum.
-   Tag         : Byte renames Protocol.Tag;
    First_Hop   : constant := 5;
    First_Extra : constant := First_Hop + Hop_Count;
-   Extras      : constant Natural := Natural (Protocol.Stored_Details);
-   Image_Size  : constant Natural := First_Extra + Extras;
-   subtype Image is Byte_Array (1 .. Image_Size);
+   subtype Image_Size is Positive
+     range First_Extra .. First_Extra + Details_Image'Length;
+   subtype Image is Byte_Array (1 .. Image_Size'Last);
+
+   function Size_For (F : Family) return Image_Size is
+     (First_Extra + Natural (Protocol.Stored_Details (F)));
 
    --  Not 0 for an empty image, and not 16#FF# for an erased EEPROM.
-   function Checksum (I : Image) return Byte is
+   function Checksum (I : Image; Size : Image_Size) return Byte is
       Sum : Byte := 16#55#;
    begin
-      for N in 1 .. Image_Size - 1 loop
+      for N in 1 .. Size - 1 loop
          Sum := Sum + I (N);
       end loop;
       return Sum;
@@ -35,15 +37,23 @@ is
    end Wait_Until_Ready;
 
    procedure Load (B : out Protocol.Full_Binding; Valid : out Boolean) is
-      I : Image := (others => 0);
-      E : Details_Image := (others => 0);
+      I    : Image := (others => 0);
+      E    : Details_Image := (others => 0);
+      F    : Family;
+      Size : Image_Size;
    begin
       B := (others => <>);
       Wait_Until_Ready;
       for N in I'Range loop
          Read (EEPROM.Address (N - 1), I (N));
       end loop;
-      Valid := I (1) = Tag and then I (Image_Size) = Checksum (I);
+      Valid := Is_Tag (I (1));
+      if not Valid then
+         return;
+      end if;
+      F := To_Family (I (1));
+      Size := Size_For (F);
+      Valid := I (Size) = Checksum (I, Size);
       if Valid then
          B.Common.Id := (A => FrSky.Address (I (2)),
                          B => FrSky.Address (I (3)));
@@ -53,30 +63,32 @@ is
             B.Common.Hops (H) :=
               Radio_Channel (I (First_Hop + Natural (H)));
          end loop;
-         for N in 1 .. Extras loop
+         for N in 1 .. Size - First_Extra loop
             E (N) := I (First_Extra + N - 1);
          end loop;
-         Protocol.To_Details (E, B.Details, Valid);
+         Protocol.To_Details (F, E, B.Details, Valid);
       end if;
    end Load;
 
    procedure Save (B : Protocol.Full_Binding) is
-      E   : constant Details_Image := Protocol.To_Image (B.Details);
-      I   : Image := (others => 0);
-      Old : Byte;
+      E    : constant Details_Image := Protocol.To_Image (B.Details);
+      F    : constant Family := Protocol.Family_Of (B.Details);
+      Size : constant Image_Size := Size_For (F);
+      I    : Image := (others => 0);
+      Old  : Byte;
    begin
-      I (1) := Tag;
+      I (1) := To_Tag (F);
       I (2) := Byte (B.Common.Id.A);
       I (3) := Byte (B.Common.Id.B);
       I (4) := Byte'Mod (B.Common.Offset);
       for H in Hop_Index loop
          I (First_Hop + Natural (H)) := Byte (B.Common.Hops (H));
       end loop;
-      for N in 1 .. Extras loop
+      for N in 1 .. Size - First_Extra loop
          I (First_Extra + N - 1) := E (N);
       end loop;
-      I (Image_Size) := Checksum (I);
-      for N in I'Range loop
+      I (Size) := Checksum (I, Size);
+      for N in 1 .. Size loop
          Wait_Until_Ready;
          Read (EEPROM.Address (N - 1), Old);
          if Old /= I (N) then

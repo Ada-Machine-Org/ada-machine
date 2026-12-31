@@ -57,24 +57,31 @@ is
    Packet_Length : constant := 20;
    subtype Packet_Index is Positive range 1 .. Packet_Length;
    subtype Packet is Byte_Array (Packet_Index);
-   function Last_Byte (Length : Byte) return Packet_Index is
+
+   --  Beyond FrSky.Binding there is nothing to learn.
+   type Details is null record;
+   function Family_Of (D : Details) return Family is (Family_D8);
+
+   function Last_Byte (Length : Byte; D : Details) return Packet_Index is
      (if Length = Packet_Length - 3 then Packet_Length else 1);
 
-   function Is_Intact (P : Packet) return Boolean is
+   function Is_Intact (P : Packet; D : Details) return Boolean is
      (P (1) = Packet_Length - 3 and then P (20) >= 16#80#);
 
-   function Raw_Signal (P : Packet) return Raw_Signal_Strength is (P (19));
+   function Raw_Signal (P : Packet; D : Details) return Raw_Signal_Strength is
+     (P (19));
 
    --  ---- While binding ----
 
    type Bind_Signal is (D8_Any);       --  one setting of the radio hears all
    function Is_Bind_Packet (P : Packet; S : Bind_Signal) return Boolean is
-     (Is_Intact (P) and then Is_Bind_Start (P (Bind_Start'Range)));
+     (Is_Bind_Start (P (Bind_Start'Range)));
+   function Expected (S : Bind_Signal) return Details is (null record);
 
-   --  Beyond FrSky.Binding there is nothing to learn.
-   type Details is null record;
+   function Stored_Details (F : Family) return Details_Count is (0);
    function To_Image (D : Details) return Details_Image is (0, 0);
-   procedure To_Details (I     : Details_Image;
+   procedure To_Details (F     : Family;
+                         I     : Details_Image;
                          D     : out Details;
                          Valid : out Boolean);
 
@@ -90,8 +97,7 @@ is
    type Slot_Counter is mod 188;
    function Is_Own (P : Packet; Id : Transmitter_Id; D : Details)
      return Boolean is
-     (Is_Intact (P) and then Address (P (2)) = Id.A
-      and then Address (P (3)) = Id.B);
+     (Address (P (2)) = Id.A and then Address (P (3)) = Id.B);
    function Slot (P : Packet) return Slot_Counter is
      (Slot_Counter'Mod (P (4)));
    function Is_Telemetry_Slot (S : Slot_Counter) return Boolean is
@@ -105,7 +111,7 @@ is
       Counter : Slot_Counter      := 0;        --  the current slot's number
       To_Echo : Telemetry_Counter := 0;
    end record;
-   procedure Follow (P : Packet; L : in out Link);
+   procedure Follow (P : Packet; D : Details; L : in out Link);
    procedure Next_Slot (L : in out Link);
    function Step (L : Link) return Hop_Index is (1);
    function Is_Reply_Slot (L : Link) return Boolean is
@@ -122,8 +128,9 @@ is
 
    procedure Take_Channels (P      : Packet;
                             D      : Details;
-                            Values : in out Channels;
-                            Fresh  : out Boolean);
+                            Values : in out Channel_Banks;
+                            Fresh  : out Bank_Set);
+   function Outputs (D : Details) return Bank is (Lower);
 
    --  ---- Telemetry ----
 
@@ -142,15 +149,19 @@ is
                          L      : in out Link;
                          RSSI   : RSSI_dBm;
                          A1, A2 : Analogue_Value;
-                         Reply  : out Telemetry_Frame);
+                         Reply  : out Telemetry_Frame;
+                         Last   : out Frame_Index);
 
    --  A packet is on air for 7.2 ms of its slot, so 1.8 ms pass between the
    --  end of one and the start of the next. A slot without a packet, and one
    --  with a reply, is over this long after a packet would have ended.
-   Grace : constant Microseconds := 1_000;
+   function Grace (D : Details) return Microseconds is (1_000);
+   function Own_Slots (D : Details) return Boolean is (True);
+   function A1_Is_Voltage (D : Details) return Boolean is (False);
    function Wants_Reply (D : Details) return Boolean is (True);
    function Reply_After (D : Details) return Microseconds is (1_380);
-   function Listen_After (D : Details) return Microseconds is (Grace);
+   function Listen_After (D : Details) return Microseconds is
+     (Grace (D));
 
    --  ---- Radio ----
 

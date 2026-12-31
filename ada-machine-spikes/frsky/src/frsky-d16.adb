@@ -21,8 +21,8 @@ is
       return Sum;
    end Checksum_Of;
 
-   function Is_Intact (P : Packet) return Boolean is
-      Last : constant Packet_Index := Last_Byte (P (1));
+   function Is_Intact (P : Packet; D : Details) return Boolean is
+      Last : constant Packet_Index := Last_Byte (P (1), D);
    begin
       return Last > 1
         and then Checksum_Of (P (4 .. Last - 4))
@@ -134,7 +134,8 @@ is
                                     Unused    => 0)),
       2 => Byte (D.Number));
 
-   procedure To_Details (I     : Details_Image;
+   procedure To_Details (F     : Family;
+                         I     : Details_Image;
                          D     : out Details;
                          Valid : out Boolean)
    is
@@ -145,7 +146,7 @@ is
             Outputs   => V.Outputs,
             Telemetry => V.Telemetry,
             Number    => Receiver_Number (I (2)));
-      Valid := V.Unused = 0;
+      Valid := F = Family_D16 and then V.Unused = 0;
    end To_Details;
 
    --  ---- In operation ----
@@ -155,7 +156,7 @@ is
    function To_Sequence (B : Byte) return Sequence is (Sequence_Of (B));
    function To_Byte (S : Sequence) return Byte is (Byte_Of (S));
 
-   procedure Follow (P : Packet; L : in out Link) is
+   procedure Follow (P : Packet; D : Details; L : in out Link) is
    begin
       L.Step := Hop_Index'Mod
         (Integer (P (5) / 64) + 4 * Integer (P (6) mod 64));
@@ -170,8 +171,8 @@ is
 
    procedure Take_Channels (P      : Packet;
                             D      : Details;
-                            Values : in out Channels;
-                            Fresh  : out Boolean)
+                            Values : in out Channel_Banks;
+                            Fresh  : out Bank_Set)
    is
       In_Failsafe : constant Boolean := (P (8) and Failsafe_Values) /= 0;
 
@@ -182,13 +183,12 @@ is
       procedure Take (C : Channel; High, Low : Byte) is
          From : constant Bank := (if High >= 8 then Upper else Lower);
       begin
-         if From = D.Outputs then
-            Values (C) := Zero_Is + Pulse (High mod 8) * 256 + Pulse (Low);
-            Fresh := True;
-         end if;
+         Values (From) (C) :=
+           Zero_Is + Pulse (High mod 8) * 256 + Pulse (Low);
+         Fresh (From) := True;
       end Take;
    begin
-      Fresh := False;
+      Fresh := (others => False);
       if not In_Failsafe then
          --  Three bytes carry a pair of channels.
          for Pair in 0 .. 3 loop
@@ -211,7 +211,8 @@ is
                          L      : in out Link;
                          RSSI   : RSSI_dBm;
                          A1, A2 : Analogue_Value;
-                         Reply  : out Telemetry_Frame)
+                         Reply  : out Telemetry_Frame;
+                         Last   : out Frame_Index)
    is
       Sum : Checksum;
    begin
@@ -228,6 +229,7 @@ is
       Reply (14) := Byte (Sum / 256);
       Reply (15) := Byte (Sum mod 256);
       L.Send_RSSI := not L.Send_RSSI;
+      Last := Reply'Last;
    end Make_Reply;
 
    --  ---- Radio ----
@@ -247,7 +249,9 @@ is
 
    function Modem (D : Details) return Modem_Settings is
       M : Modem_Settings :=
-        (case D.Made_For is when LBT => Modem_LBT_V1, when FCC => Modem_FCC_V1);
+        (case D.Made_For is
+            when LBT => Modem_LBT_V1,
+            when FCC => Modem_FCC_V1);
    begin
       if D.Speaks = V2 then
          M.PKTCTRL0 := 16#05#;

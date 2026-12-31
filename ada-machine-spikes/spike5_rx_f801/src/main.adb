@@ -82,7 +82,7 @@ begin
             Drive_Servos (Receiver.Current_Channels);
             T := ATmega328P.Timer1.Now;
             LED.Set (if Restarted and then In_Gap (T) then Low else High);
-            if Rx_Protocol.Shows_Voltage then
+            if Receiver.Shows_Voltage then
                Measure_Supply;
             end if;
             Hang_Test.Values_Arrived;

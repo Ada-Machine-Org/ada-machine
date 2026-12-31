@@ -18,6 +18,9 @@ is
    Search_Time : constant Ticks := 1_000 * Ms;
    --  Bind packets follow each other every 9 ms.
    Tuning_Time : constant Ticks := 25 * Ms;
+   --  Bind packets that end before all is learnt: the transmitter's user has
+   --  stopped, perhaps to choose another protocol. Start over.
+   Learning_Time : constant Ticks := 2_000 * Ms;
 
    --  Register values common to all protocols, transmitters and receivers.
    --  The others follow from Modem_Settings.
@@ -49,7 +52,7 @@ is
    Bind       : Binding;
    Extra      : Protocol.Details;
    Bind_To    : Protocol.Bind_Signal := Protocol.Bind_Signal'First;
-   Values     : Channels := Centred;
+   Values     : Channel_Banks := (others => Centred);
    Strength   : RSSI_dBm := RSSI_dBm'First;
    Partner    : Protocol.Link;         --  what the transmitter said last
    Ana1, Ana2 : Analogue_Value := 0;
@@ -63,8 +66,11 @@ is
                                        --  or since when we are in this phase
    Last_Good : Ticks := 0;             --  end of the last good packet
 
-   Flowing     : Boolean := False;     --  values came, and lately
-   Last_Values : Ticks := 0;           --  when
+   --  For each bank: values came, and lately; and when.
+   Flowing     : Bank_Set := (others => False);
+   Last_Values : array (Bank) of Ticks := (others => 0);
+   Missed      : Boolean := True;      --  the last slot's packet
+   Untold      : Boolean := False;     --  New_Channels, held back by Poll
 
    --  Channels that Searching has listened on in vain, one after the other.
    subtype Search_Count is Natural range 0 .. Renew_After;
@@ -129,20 +135,16 @@ is
       Last : Packet_Index;
    begin
       P := (others => 0);
-      if One_Length then
-         Radio.Read_FIFO (Byte_Array (P), Condition);
-      else
-         --  Never read more than there is: the FIFO's answer is undefined.
+      --  Never read more than there is: the FIFO's answer is undefined.
+      Radio.Read_FIFO
+        (Byte_Array (P (Packet_Index'First .. Packet_Index'First)),
+         Condition);
+      Last := Last_Byte (P (Packet_Index'First), Extra);
+      if Last > Packet_Index'First then
          Radio.Read_FIFO
-           (Byte_Array (P (Packet_Index'First .. Packet_Index'First)),
-            Condition);
-         Last := Last_Byte (P (Packet_Index'First));
-         if Last > Packet_Index'First then
-            Radio.Read_FIFO
-              (Byte_Array (P (Packet_Index'First + 1 .. Last)), Condition);
-         end if;
+           (Byte_Array (P (Packet_Index'First + 1 .. Last)), Condition);
       end if;
-      Intact := Is_Intact (P);
+      Intact := Is_Intact (P, Extra);
    end Read_Packet;
 
    --  ---- Slots ----
@@ -151,6 +153,7 @@ is
    begin
       Hop := On;
       Due := Now;
+      Missed := True;
       State := Searching;
       Listen (Bind.Hops (Hop), Calibrated (Hop));
    end Search;
@@ -169,10 +172,12 @@ is
    --  frame takes longer than the wait, and that moment is now.
    procedure Prepare_Reply is
       Reply : Frame;
+      Last  : Frame_Index;
    begin
       Radio.Command (SFTX, Condition);
-      Make_Reply (Bind.Id, Partner, Strength, Ana1, Ana2, Reply);
-      Radio.Write_FIFO (Byte_Array (Reply), Condition);
+      Make_Reply (Bind.Id, Partner, Strength, Ana1, Ana2, Reply, Last);
+      Radio.Write_FIFO
+        (Byte_Array (Reply (Frame_Index'First .. Last)), Condition);
       State := Reply_Due;
       Reply_If_Due;
    end Prepare_Reply;
@@ -184,7 +189,7 @@ is
       Hop := Hop + Step (Partner);
       Next_Slot (Partner);
       Due := Due + Slot_Time;
-      if not (Own_Slots and then Is_Reply_Slot (Partner)) then
+      if not (Own_Slots (Extra) and then Is_Reply_Slot (Partner)) then
          State := Listening;
          Listen (Bind.Hops (Hop), Calibrated (Hop));
       elsif Answer then
@@ -198,28 +203,29 @@ is
    end Next_Slot;
 
    procedure Take_Data (P : Packet; At_Time : Ticks; What : in out Event) is
-      Fresh : Boolean;
+      Fresh : Bank_Set;
    begin
-      if not Is_Own (P, Bind.Id, Extra) then
-         --  The radio stays in receive mode: another packet may follow.
-         return;
-      end if;
       Searched := 0;
+      Missed := False;
       Take_Channels (P, Extra, Values, Fresh);
-      if Fresh then
+      for B in Bank loop
+         if Fresh (B) then
+            Flowing (B) := True;
+            Last_Values (B) := At_Time;
+         end if;
+      end loop;
+      if Fresh (Outputs (Extra)) then
          What := New_Channels;
-         Flowing := True;
-         Last_Values := At_Time;
       end if;
       --  The timing holds even if a channel value did not.
       --  The chip's scale goes a little below what the frame can hold.
       Strength  := RSSI_dBm
         (Radio.dBm'Max
-           (Signal_Strength (Radio.Signal_Code (Raw_Signal (P))), -128));
-      Follow (P, Partner);
+           (Signal_Strength (Radio.Signal_Code (Raw_Signal (P, Extra))), -128));
+      Follow (P, Extra, Partner);
       Due       := At_Time;
       Last_Good := At_Time;
-      if Own_Slots or else not Wants_Reply (Extra) then
+      if Own_Slots (Extra) or else not Wants_Reply (Extra) then
          Next_Slot (Answer => Wants_Reply (Extra));
       else
          Radio.Command (SIDLE, Condition);
@@ -237,6 +243,16 @@ is
       Set_Offset (Offset);
       Listen (Bind_Channel, Bind_Calibration);
    end Try_Offset;
+
+   --  Go through the offsets with the radio set for Bind_To.
+   procedure Start_Tuning is
+   begin
+      Extra := Expected (Bind_To);
+      Heard := False;
+      Silence := 0;
+      State := Tuning;
+      Try_Offset (First_Offset);
+   end Start_Tuning;
 
    procedure Next_Offset (Packet_Heard : Boolean) is
    begin
@@ -256,9 +272,11 @@ is
          Bind.Offset :=
            Frequency_Offset ((Integer (Low) + Integer (High)) / 2);
          State := Learning;
+         Bind.Id := (others => <>);
+         Have := (others => False);
          Try_Offset (Bind.Offset);
       elsif Trial >= Last_Offset then
-         Silence := 0;                         --  nobody is binding yet
+         --  Nobody is binding yet, or in another way.
          if Protocol.Bind_Signal'Last > Protocol.Bind_Signal'First then
             Bind_To :=
               (if Bind_To = Protocol.Bind_Signal'Last
@@ -267,14 +285,16 @@ is
             Radio.Command (SIDLE, Condition);
             Set_Modem (Modem_To_Bind (Bind_To));
          end if;
-         Try_Offset (First_Offset);
+         Start_Tuning;
       else
          Try_Offset (Trial + Offset_Step);
       end if;
    end Next_Offset;
 
-   procedure Take_Bind_Packet (P : Packet; What : in out Event) is
+   procedure Take_Bind_Packet (P : Packet; At_Time : Ticks;
+                               What : in out Event) is
    begin
+      Due := At_Time;
       Learn (P, Bind_To, Bind, Extra, Have);
       if (for all F of Have => F) then
          State := Stopped;
@@ -300,7 +320,8 @@ is
    begin
       Bind := B.Common;
       Extra := B.Details;
-      Flowing := False;
+      Flowing := (others => False);
+      Untold := False;
       Set_Up;
       Search (0);
    end Start;
@@ -308,61 +329,63 @@ is
    procedure Start_Binding is
    begin
       Bind := (others => <>);
-      Have := (others => False);
-      Heard := False;
-      Silence := 0;
+      Flowing := (others => False);
+      Untold := False;
       Bind_To := Protocol.Bind_Signal'First;
       Prepare (Bind_Address, Modem_To_Bind (Bind_To));
       Radio.Calibrate
         (Radio.Channel_Number (Bind_Channel), Bind_Calibration, Condition);
-      State := Tuning;
-      Try_Offset (First_Offset);
+      Start_Tuning;
    end Start_Binding;
 
-   procedure Poll (What : out Event) is
-      T       : constant Ticks := Now;
-      Waiting : Boolean := False;         --  a packet, now in P
-      P       : Packet := (others => 0);
-      Signal  : Machine.GPIO.Level;
+   --  A packet waits to be read. Used is False if it is of no use here.
+   procedure Take_Packet (T : Ticks; What : in out Event; Used : out Boolean)
+     with Pre => State in Tuning | Learning | Searching | Listening
+   is
+      P : Packet;
    begin
-      What := None;
-      if Condition /= Ok then
-         State := Stopped;
-         What := Radio_Fault;
-         return;
-      end if;
-      Signal := GDO0.Get;
-      if State in Tuning | Learning | Searching | Listening
-        and then Signal = Machine.GPIO.High
-      then
-         Read_Packet (P, Waiting);
-         if not Waiting then                   --  debris: empty the FIFO
-            Radio.Command (SIDLE, Condition);
-            Radio.Command (SFRX, Condition);
-            Radio.Command (SRX, Condition);
+      Read_Packet (P, Used);
+      if not Used then                         --  debris: empty the FIFO
+         Radio.Command (SIDLE, Condition);
+         Radio.Command (SFRX, Condition);
+         Radio.Command (SRX, Condition);
+      elsif State in Tuning | Learning then
+         Used := Is_Bind_Packet (P, Bind_To);
+         if Used then
+            if State = Tuning then
+               Next_Offset (Packet_Heard => True);
+            else
+               Take_Bind_Packet (P, T, What);
+            end if;
+         end if;
+      else
+         --  If not, the radio stays in receive mode: another may follow.
+         Used := Is_Own (P, Bind.Id, Extra);
+         if Used then
+            Take_Data (P, T, What);
          end if;
       end if;
+   end Take_Packet;
 
+   --  No packet: is it time for something?
+   procedure Go_On (T : Ticks) is
+   begin
       case State is
          when Stopped =>
             null;
 
          when Tuning =>
-            if Waiting and then Is_Bind_Packet (P, Bind_To) then
-               Next_Offset (Packet_Heard => True);
-            elsif T - Due >= Tuning_Time then
+            if T - Due >= Tuning_Time then
                Next_Offset (Packet_Heard => False);
             end if;
 
          when Learning =>
-            if Waiting and then Is_Bind_Packet (P, Bind_To) then
-               Take_Bind_Packet (P, What);
+            if T - Due >= Learning_Time then
+               Start_Tuning;
             end if;
 
          when Searching =>
-            if Waiting then
-               Take_Data (P, T, What);
-            elsif T - Due >= Search_Time then
+            if T - Due >= Search_Time then
                if Searched < Search_Count'Last then
                   Searched := Searched + 1;
                else
@@ -372,11 +395,10 @@ is
             end if;
 
          when Listening =>
-            if Waiting then
-               Take_Data (P, T, What);
-            elsif T - Last_Good >= Hold then
+            if T - Last_Good >= Hold then
                Search (Hop);
-            elsif T - (Due + To_Ticks (Grace)) < Ticks'Last / 2 then
+            elsif T - (Due + To_Ticks (Grace (Extra))) < Ticks'Last / 2 then
+               Missed := True;
                Next_Slot (Answer => False);
             end if;
 
@@ -389,22 +411,66 @@ is
                Next_Slot (Answer => False);
             end if;
       end case;
+   end Go_On;
+
+   procedure Poll (What : out Event) is
+      T      : constant Ticks := Now;
+      Signal : Machine.GPIO.Level;
+      Used   : Boolean := False;
+   begin
+      What := None;
+      if Condition /= Ok then
+         State := Stopped;
+         What := Radio_Fault;
+         return;
+      end if;
+      if State in Tuning | Learning | Searching | Listening then
+         Signal := GDO0.Get;
+         if Signal = Machine.GPIO.High then
+            Take_Packet (T, What, Used);
+         end if;
+      end if;
+      if not Used then
+         Go_On (T);
+      end if;
+
+      --  A reply that is due in a moment would wait for what the caller does
+      --  with new values: tell of them when it is out.
+      if What = New_Channels and then State = Reply_Due then
+         Untold := True;
+         What := None;
+      elsif Untold and then State /= Reply_Due then
+         Untold := False;
+         What := New_Channels;
+      end if;
 
       --  This may come while packets still do: with values that cannot be
       --  used, or for other channels.
-      if Flowing and then T - Last_Values >= Hold then
-         Flowing := False;
-         What := Signal_Lost;
-      end if;
+      for B in Bank loop
+         if Flowing (B) and then T - Last_Values (B) >= Hold then
+            Flowing (B) := False;
+            if B = Outputs (Extra) then
+               What := Signal_Lost;
+            end if;
+         end if;
+      end loop;
    end Poll;
 
-   function Current_Channels return Channels is (Values);
+   function Current_Channels return Channels is (Values (Outputs (Extra)));
+   function Current_Reception return Reception is
+     ((Values      => Values,
+       Sixteen     => Flowing (Upper),
+       Frame_Lost  => Missed,
+       In_Failsafe => not (Flowing (Lower) or else Flowing (Upper))));
+   function Hears_Sixteen return Boolean is (Flowing (Upper));
    function Current_Binding return Protocol.Full_Binding is
      ((Common => Bind, Details => Extra));
    function Is_Locked return Boolean is
      (State in Listening | Reply_Due | Reply_Sent);
    function RSSI return RSSI_dBm is (Strength);
    function Radio_Status return Radio.Device_Status is (Condition);
+   function Speaks return Family is (Family_Of (Extra));
+   function Shows_Voltage return Boolean is (A1_Is_Voltage (Extra));
 
    procedure Set_Analogue (A1, A2 : Analogue_Value) is
    begin

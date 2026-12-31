@@ -19,15 +19,16 @@ is
       Have (Fragment (Start)) := True;
    end Learn;
 
-   procedure To_Details (I     : Details_Image;
+   procedure To_Details (F     : Family;
+                         I     : Details_Image;
                          D     : out Details;
                          Valid : out Boolean) is
    begin
       D := (null record);
-      Valid := True;                           --  nothing is stored
+      Valid := F = Family_D8;                  --  nothing is stored
    end To_Details;
 
-   procedure Follow (P : Packet; L : in out Link) is
+   procedure Follow (P : Packet; D : Details; L : in out Link) is
    begin
       L := (Counter => Slot (P), To_Echo => Echo (P));
    end Follow;
@@ -71,15 +72,17 @@ is
 
    procedure Take_Channels (P      : Packet;
                             D      : Details;
-                            Values : in out Channels;
-                            Fresh  : out Boolean)
+                            Values : in out Channel_Banks;
+                            Fresh  : out Bank_Set)
    is
       New_Values : Channels;
+      Valid      : Boolean;
    begin
-      Decode (P, New_Values, Fresh);
-      if Fresh then
-         Values := New_Values;
+      Decode (P, New_Values, Valid);
+      if Valid then
+         Values (Lower) := New_Values;
       end if;
+      Fresh := (Lower => Valid, Upper => False);
    end Take_Channels;
 
    function Telemetry (Id     : Transmitter_Id;
@@ -100,9 +103,11 @@ is
                          L      : in out Link;
                          RSSI   : RSSI_dBm;
                          A1, A2 : Analogue_Value;
-                         Reply  : out Telemetry_Frame) is
+                         Reply  : out Telemetry_Frame;
+                         Last   : out Frame_Index) is
    begin
       Reply := Telemetry (Id, A1, A2, RSSI, L.To_Echo);
+      Last := Reply'Last;
    end Make_Reply;
 
 end FrSky.D8;

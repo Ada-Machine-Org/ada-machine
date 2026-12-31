@@ -71,7 +71,8 @@ is
    procedure Check_Radio (Answers : out Boolean);
 
    --  Take the last measurement of the supply voltage, if there is one, for
-   --  the telemetry, and start the next. Does not wait.
+   --  the telemetry, and start the next. Does not wait. Of use only if
+   --  Receiver.Shows_Voltage.
    procedure Measure_Supply;
 
    --  Output these values, one pulse per channel every 20 ms, until told

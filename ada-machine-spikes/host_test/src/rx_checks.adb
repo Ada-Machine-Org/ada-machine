@@ -6,7 +6,8 @@ with Machine.Blocking.Bitbang_SPI;
 with Machine.Blocking.Generic_SPI_Master, Machine.Blocking.Generic_Delays;
 with Machine.GPIO.Generic_Digital_Out, Machine.GPIO.Generic_Digital_In;
 with Machine.SPI.Generic_Chip_Select;
-with CC2500, FrSky.Receiver, FrSky.D8.Protocol;
+with CC2500, FrSky.Receiver, FrSky.Generic_Protocol;
+with FrSky.D8.Protocol, FrSky.Auto.Protocol;
 with Mock_D8_Link;
 with Pulse_Train;
 with Vital_Signs;
@@ -16,7 +17,7 @@ package body Rx_Checks
 is
    package Link renames Mock_D8_Link;
    use type Link.Microseconds;
-   use type FrSky.Transmitter_Id, FrSky.RSSI_dBm;
+   use type FrSky.Transmitter_Id, FrSky.RSSI_dBm, FrSky.Family;
 
    package Bus is new Machine.Blocking.Generic_SPI_Master (Link.Exchange);
    package CS_Pin is new Machine.GPIO.Generic_Digital_Out (Link.Set_CS);
@@ -26,9 +27,7 @@ is
      (Link.Delay_Us, Link.Delay_Ms);
    package Radio is new CC2500 (Bus, CS, Wait);
    package GDO0 is new Machine.GPIO.Generic_Digital_In (Link.GDO0);
-   package Receiver is new FrSky.Receiver
-     (FrSky.D8.Protocol, Radio, GDO0, Link.Ticks, 1_000, Link.Now);
-   use type Receiver.Event, Radio.Device_Status;
+   use type Radio.Device_Status;
 
    Ok_So_Far : Boolean := True;
 
@@ -39,26 +38,41 @@ is
       Ok_So_Far := Ok_So_Far and Ok;
    end Check;
 
-   type Tally is array (Receiver.Event) of Natural;
-
-   --  Poll until Stop_At happens or the time is up; count the events.
-   procedure Run_For (Ms : Link.Microseconds; Count : out Tally;
-                      Stop_At : Receiver.Event := Receiver.None)
-   is
-      Deadline : constant Link.Microseconds := Link.Time + Ms * 1_000;
-      What     : Receiver.Event;
-   begin
-      Count := (others => 0);
-      while Link.Time < Deadline loop
-         Receiver.Poll (What);
-         Count (What) := Count (What) + 1;
-         exit when What /= Receiver.None and then What = Stop_At;
-      end loop;
-   end Run_For;
+   --  With each protocol of the firmware that a D8 transmitter can bind.
+   generic
+      Name : String;
+      with package Protocol is new FrSky.Generic_Protocol (<>);
+   procedure Check_Radio_Link;
 
    procedure Check_Radio_Link is
+      package Receiver is new FrSky.Receiver
+        (Protocol, Radio, GDO0, Link.Ticks, 1_000, Link.Now);
+      use type Receiver.Event;
+
+      procedure Check (What : String; Ok : Boolean; Got : String := "") is
+      begin
+         Rx_Checks.Check (Name & ": " & What, Ok, Got);
+      end Check;
+
+      type Tally is array (Receiver.Event) of Natural;
+
+      --  Poll until Stop_At happens or the time is up; count the events.
+      procedure Run_For (Ms : Link.Microseconds; Count : out Tally;
+                         Stop_At : Receiver.Event := Receiver.None)
+      is
+         Deadline : constant Link.Microseconds := Link.Time + Ms * 1_000;
+         What     : Receiver.Event;
+      begin
+         Count := (others => 0);
+         while Link.Time < Deadline loop
+            Receiver.Poll (What);
+            Count (What) := Count (What) + 1;
+            exit when What /= Receiver.None and then What = Stop_At;
+         end loop;
+      end Run_For;
+
       Count  : Tally;
-      B      : FrSky.D8.Protocol.Full_Binding;
+      B      : Protocol.Full_Binding;
       Start  : Link.Microseconds;
       Before : Natural;
       Reply  : Byte_Array (1 .. 18);
@@ -77,14 +91,15 @@ is
       Link.Set_Id (16#D7#, 16#2D#);
       Link.Set_Audible_Offsets (20, 60);
       Receiver.Start_Binding;
-      Run_For (2_000, Count);
+      Run_For (8_000, Count);
       Check ("nobody binding: keeps trying",
              Count (Receiver.Bound) = 0
              and then Count (Receiver.Radio_Fault) = 0);
       Link.Transmit (Link.Binding);
-      Run_For (6_000, Count, Receiver.Bound);
+      Run_For (10_000, Count, Receiver.Bound);
       B := Receiver.Current_Binding;
       Check ("binds", Count (Receiver.Bound) = 1);
+      Check ("knows that it is D8", Receiver.Speaks = FrSky.Family_D8);
       Check ("learns the transmitter's id", B.Common.Id = (16#D7#, 16#2D#));
       Check ("learns the hop table",
              (for all I in B.Common.Hops'Range =>
@@ -96,6 +111,9 @@ is
       Link.Set_Widths (Moved);
       Link.Transmit (Link.Sending);
       Receiver.Start (B);
+      Check ("before the first packet: failsafe, for a serial output",
+             Receiver.Current_Reception.In_Failsafe
+             and then Receiver.Current_Reception.Frame_Lost);
       Run_For (2_000, Count, Receiver.New_Channels);
       Check ("finds the transmitter within 2 s", Receiver.Is_Locked);
       Check ("decodes all channels",
@@ -123,6 +141,11 @@ is
              and then Reply (8) in Link.Last_Echo - 1 .. Link.Last_Echo);
       Check ("every hop used its own calibration",
              Link.Uncalibrated_Hops = 0, Link.Uncalibrated_Hops'Image);
+
+      Check ("a serial output gets eight channels, good ones",
+             not Receiver.Current_Reception.Sixteen
+             and then not Receiver.Current_Reception.Frame_Lost
+             and then not Receiver.Current_Reception.In_Failsafe);
 
       --  Interference.
       Link.Lose (60);
@@ -180,6 +203,9 @@ is
       Run_For (12_000, Count, Receiver.New_Channels);
       Check ("... and cured by setting it up again", Receiver.Is_Locked);
    end Check_Radio_Link;
+
+   procedure Check_D8 is new Check_Radio_Link ("D8", FrSky.D8.Protocol);
+   procedure Check_Auto is new Check_Radio_Link ("Auto", FrSky.Auto.Protocol);
 
    procedure Check_Bitbang is
       --  A device that shifts out Reply while it shifts Seen in, mode 0.
@@ -338,7 +364,8 @@ is
 
    procedure Run (All_Ok : out Boolean) is
    begin
-      Check_Radio_Link;
+      Check_D8;
+      Check_Auto;
       Check_Bitbang;
       Check_Pulses;
       Check_Vital_Signs;

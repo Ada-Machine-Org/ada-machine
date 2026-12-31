@@ -8,7 +8,8 @@
 --    * The receiver answers with telemetry, among it its signal strength.
 --
 --  FrSky.Generic_Protocol is the signature of what differs; FrSky.D8 and
---  FrSky.D16 conform to it. FrSky.Receiver is the state machine for both.
+--  FrSky.D16 conform to it, and FrSky.Auto, which is both and finds out while
+--  binding. FrSky.Receiver is the state machine for all of them.
 with Machine; use Machine;
 package FrSky
   with Pure, SPARK_Mode
@@ -78,14 +79,29 @@ is
 
    --  ---- Output ----
 
-   --  Channel values are pulse widths in units of 2/3 us.
+   --  Channel values come in banks of eight, 1 to 8 and 9 to 16. A Channel is
+   --  one of a bank; this receiver has servo outputs for one of the two.
    type Channel is range 1 .. 8;
+   type Bank is (Lower, Upper);
+   type Bank_Set is array (Bank) of Boolean;
+
+   --  The values are pulse widths in units of 2/3 us.
    type Pulse is range 0 .. 4_095;
    Shortest : constant Pulse := 1_200;         --  800 us
    Longest  : constant Pulse := 3_300;         --  2200 us
    subtype Servo_Pulse is Pulse range Shortest .. Longest;
    type Channels is array (Channel) of Servo_Pulse;
    Centred : constant Channels := (others => 2_250);           --  1500 us
+   type Channel_Banks is array (Bank) of Channels;
+
+   --  What a serial output for all channels, such as S-Bus, has to tell.
+   type Reception is record
+      Values      : Channel_Banks;       --  the last ones; Centred if never
+      Sixteen     : Boolean;             --  the upper bank arrives as well
+      Frame_Lost  : Boolean;             --  the last slot's packet
+      In_Failsafe : Boolean;             --  no values for a second, or never:
+                                         --  do not use Values
+   end record;
 
    --  ---- Telemetry ----
 
@@ -103,6 +119,16 @@ is
    subtype Raw_Signal_Strength is Byte;
 
    --  ---- Storage ----
+
+   --  Which protocol a binding is for: its first byte when stored.
+   type Family is (Family_D16, Family_D8) with Size => 8;
+   for Family use (Family_D16 => 16#16#, Family_D8 => 16#D8#);
+   function To_Tag (F : Family) return Byte is (Family'Enum_Rep (F));
+   function Is_Tag (B : Byte) return Boolean is
+     (for some F in Family => To_Tag (F) = B);
+   function To_Family (Tag : Byte) return Family is
+     (if Tag = To_Tag (Family_D8) then Family_D8 else Family_D16)
+     with Pre => Is_Tag (Tag);
 
    --  A protocol can keep up to two bytes beyond Binding in a stored one.
    subtype Details_Image is Byte_Array (1 .. 2);

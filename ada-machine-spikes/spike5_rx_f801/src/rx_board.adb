@@ -117,9 +117,7 @@ is
          end if;
       end if;
 
-      if Rx_Protocol.Shows_Voltage then
-         Supply.Start;
-      end if;
+      Supply.Start;
       Timer1.Enable;
       if not Bind then
          Timer1.Start_Compare (After => Timer1.Ticks_Per_Ms);

@@ -84,9 +84,22 @@ is
    subtype Packet_Index is Positive range 1 .. 35;
    subtype Packet is Byte_Array (Packet_Index);
 
+   type Receiver_Number is range 0 .. 255 with Size => 8;
+
+   --  What binding tells beyond FrSky.Binding. Whether the transmitter sends
+   --  8 or 16 channels is not among it; the packets in operation show that.
+   type Details is record
+      Made_For  : Region          := LBT;
+      Speaks    : Version         := V1;
+      Number    : Receiver_Number := 0;
+      Outputs   : Bank            := Lower;
+      Telemetry : Boolean         := True;
+   end record;
+   function Family_Of (D : Details) return Family is (Family_D16);
+
    Long_Packet  : constant Byte := 32;
    Short_Packet : constant Byte := 29;
-   function Last_Byte (Length : Byte) return Packet_Index is
+   function Last_Byte (Length : Byte; D : Details) return Packet_Index is
      (if Length = Long_Packet then 35
       elsif Length = Short_Packet then 32
       else 1);
@@ -96,25 +109,11 @@ is
    type Checksum is mod 2 ** 16;
    function Checksum_Of (Data : Byte_Array) return Checksum;
 
-   function Is_Intact (P : Packet) return Boolean;
-   function Raw_Signal (P : Packet) return Raw_Signal_Strength is
+   function Is_Intact (P : Packet; D : Details) return Boolean;
+   function Raw_Signal (P : Packet; D : Details) return Raw_Signal_Strength is
      (if P (1) = Long_Packet then P (34) else P (31));
 
    --  ---- While binding ----
-
-   type Receiver_Number is range 0 .. 255 with Size => 8;
-
-   --  Channel values come in banks of eight, 1 to 8 and 9 to 16. While
-   --  binding, the transmitter tells which one this receiver outputs.
-   type Bank is (Lower, Upper);
-
-   type Details is record
-      Made_For  : Region          := LBT;
-      Speaks    : Version         := V1;
-      Number    : Receiver_Number := 0;
-      Outputs   : Bank            := Lower;
-      Telemetry : Boolean         := True;
-   end record;
 
    --  As stored: a Stored_Variant, and the receiver number.
    type Unused_Bits is mod 2 ** 4;
@@ -133,8 +132,10 @@ is
       Telemetry at 0 range 3 .. 3;
       Unused    at 0 range 4 .. 7;
    end record;
+   function Stored_Details (F : Family) return Details_Count is (2);
    function To_Image (D : Details) return Details_Image;
-   procedure To_Details (I     : Details_Image;
+   procedure To_Details (F     : Family;
+                         I     : Details_Image;
                          D     : out Details;
                          Valid : out Boolean);
 
@@ -142,6 +143,10 @@ is
    --  differ in length. The FCC ones differ in data rate.
    type Bind_Signal is (LBT, FCC_V1, FCC_V2);
    function Is_Bind_Packet (P : Packet; S : Bind_Signal) return Boolean;
+   function Expected (S : Bind_Signal) return Details is
+     (Made_For => (case S is when LBT => LBT, when FCC_V1 | FCC_V2 => FCC),
+      Speaks   => (case S is when LBT | FCC_V1 => V1, when FCC_V2 => V2),
+      others   => <>);
    procedure Learn (P    : Packet;
                     S    : Bind_Signal;
                     B    : in out Binding;
@@ -190,17 +195,21 @@ is
       Received  : Sequence;
       Send_RSSI : Boolean   := True;           --  or else the voltage
    end record;
-   procedure Follow (P : Packet; L : in out Link);
+   procedure Follow (P : Packet; D : Details; L : in out Link);
    procedure Next_Slot (L : in out Link) is null;
    function Step (L : Link) return Hop_Index is (L.Step);
 
    --  Values are pulse widths in units of 2/3 us; 1024 is 1500 us. In a
    --  failsafe packet some are not for now, so all are left out.
    --  This receiver does not store failsafe values.
+   --
+   --  A transmitter that sends 16 channels sends the two banks in turn, one
+   --  in each packet. One that sends 8 sends the lower bank only.
    procedure Take_Channels (P      : Packet;
                             D      : Details;
-                            Values : in out Channels;
-                            Fresh  : out Boolean);
+                            Values : in out Channel_Banks;
+                            Fresh  : out Bank_Set);
+   function Outputs (D : Details) return Bank is (D.Outputs);
 
    --  ---- Telemetry ----
 
@@ -224,7 +233,8 @@ is
                          L      : in out Link;
                          RSSI   : RSSI_dBm;
                          A1, A2 : Analogue_Value;
-                         Reply  : out Telemetry_Frame);
+                         Reply  : out Telemetry_Frame;
+                         Last   : out Frame_Index);
 
    function Is_Reply_Slot (L : Link) return Boolean is (False);
    function Wants_Reply (D : Details) return Boolean is (D.Telemetry);
@@ -237,7 +247,9 @@ is
      (case D.Made_For is when LBT => 1_450, when FCC => 900);
    function Listen_After (D : Details) return Microseconds is
      (case D.Made_For is when LBT => 3_700, when FCC => 4_250);
-   Grace : constant Microseconds := 3_000;
+   function Grace (D : Details) return Microseconds is (3_000);
+   function Own_Slots (D : Details) return Boolean is (False);
+   function A1_Is_Voltage (D : Details) return Boolean is (True);
 
    --  ---- Radio ----
 

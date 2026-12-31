@@ -8,6 +8,9 @@
 --  radio anew, which may have lost its settings, for example by a dip of the
 --  supply that the processor survived.
 --
+--  All channels that arrive are kept, also those that no servo output is for:
+--  see Current_Reception.
+--
 --  Time comes in through three formals instead of Machine.Generic_Clock:
 --  that contract's "Ticks_Per_Second : Positive" cannot express the 2 MHz
 --  needed here where Integer has 16 bits, as on AVR (TODO.md #16).
@@ -33,7 +36,7 @@ is
    type Event is
      (None,
       New_Channels,     --  Current_Channels has fresh values
-      Signal_Lost,      --  no values for Hold_Ms: act on it (failsafe)
+      Signal_Lost,      --  none came for Hold_Ms: act on it (failsafe)
       Bound,            --  Current_Binding is complete; store it
       Radio_Fault);     --  the chip does not answer; Radio_Status says more
 
@@ -48,11 +51,18 @@ is
 
    procedure Poll (What : out Event);
 
+   --  For the servo outputs: the bank that the transmitter's model has set
+   --  for this receiver.
    function Current_Channels return Channels;
+   --  Everything, for a serial output. Not an event: ask when a frame is due.
+   function Current_Reception return Reception;
+   function Hears_Sixteen return Boolean;     --  Current_Reception.Sixteen
    function Current_Binding  return Protocol.Full_Binding;
    function Is_Locked        return Boolean;
    function RSSI             return RSSI_dBm;
    function Radio_Status     return Radio.Device_Status;
+   function Speaks           return Family;
+   function Shows_Voltage    return Boolean;  --  the transmitter shows A1 so
 
    --  Sent as A1 and A2 with the telemetry from now on.
    procedure Set_Analogue (A1, A2 : Analogue_Value);

@@ -1,9 +1,17 @@
 --  SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 --  FrSky.Generic_Protocol -- signature of a protocol, as FrSky.Receiver and
---  a store for bindings need it. No code; FrSky.D8.Protocol and
---  FrSky.D16.Protocol are instances.
+--  a store for bindings need it. No code; FrSky.D8.Protocol,
+--  FrSky.D16.Protocol and FrSky.Auto.Protocol are instances.
+--
+--  What differs from protocol to protocol is asked with the Details, since
+--  FrSky.Auto knows only from them which one it is. Where there is one answer
+--  only, the compiler sees it, and the question costs nothing.
 with Machine; use Machine;
 generic
+   --  What binding yields beyond FrSky.Binding.
+   type Details is private;
+   with function Family_Of (D : Details) return Family;
+
    --  ---- Packets ----
 
    --  A packet as read from the radio: a length byte, what it announces, and
@@ -11,25 +19,24 @@ generic
    --  several lengths, the type has room for the longest.
    type Packet_Index is range <>;
    type Packet is array (Packet_Index) of Byte;
-   One_Length : Boolean;               --  every packet fills the type
    --  The last status byte of the packet that begins with this length byte;
    --  Packet_Index'First if no packet of this protocol does.
-   with function Last_Byte (Length : Byte) return Packet_Index;
+   with function Last_Byte (Length : Byte; D : Details) return Packet_Index;
    --  Arrived as it was sent. The other functions are asked about intact
    --  packets only.
-   with function Is_Intact (P : Packet) return Boolean;
-   with function Raw_Signal (P : Packet) return Raw_Signal_Strength;
+   with function Is_Intact (P : Packet; D : Details) return Boolean;
+   with function Raw_Signal (P : Packet; D : Details)
+     return Raw_Signal_Strength;
 
    --  ---- Binding ----
 
-   --  What binding yields beyond FrSky.Binding, and what a stored binding
-   --  keeps of it: the first Stored_Details bytes of its image.
-   type Details is private;
-   Tag            : Byte;              --  tells whose stored binding it is
-   Stored_Details : Details_Count;
-   --  Valid is False for an image that To_Image does not make.
+   --  A stored binding keeps the first Stored_Details bytes of the Details'
+   --  image. Valid is False for an image that To_Image does not make, and for
+   --  a family that is not this protocol's.
+   with function Stored_Details (F : Family) return Details_Count;
    with function To_Image (D : Details) return Details_Image;
-   with procedure To_Details (I     : Details_Image;
+   with procedure To_Details (F     : Family;
+                              I     : Details_Image;
                               D     : out Details;
                               Valid : out Boolean);
 
@@ -37,6 +44,8 @@ generic
    --  every variant of the protocol; binding then goes through all of these.
    type Bind_Signal is (<>);
    with function Modem_To_Bind (S : Bind_Signal) return Modem_Settings;
+   --  What is known from listening for S, before a packet tells more.
+   with function Expected (S : Bind_Signal) return Details;
    with function Is_Bind_Packet (P : Packet; S : Bind_Signal) return Boolean;
    --  Take what a bind packet tells. Have says which fragments are there and
    --  starts all False; when all are True, B and D are complete.
@@ -54,23 +63,25 @@ generic
 
    --  What the last packet said, as far as the next slots depend on it.
    type Link is private;
-   with procedure Follow (P : Packet; L : in out Link);
+   with procedure Follow (P : Packet; D : Details; L : in out Link);
    with procedure Next_Slot (L : in out Link);
    with function Step (L : Link) return Hop_Index;
                                        --  in the hop table, per slot
 
-   --  Fresh if the packet had values for the eight channels.
+   --  Fresh says for which channels the packet had values.
    with procedure Take_Channels (P      : Packet;
                                  D      : Details;
-                                 Values : in out Channels;
-                                 Fresh  : out Boolean);
+                                 Values : in out Channel_Banks;
+                                 Fresh  : out Bank_Set);
+   --  The bank for the servo outputs, as set in the transmitter's model.
+   with function Outputs (D : Details) return Bank;
 
    --  ---- Telemetry ----
 
    --  Either some slots are the receiver's, with a radio channel of their
    --  own; or the reply follows the packet in the same slot and on the same
    --  channel.
-   Own_Slots : Boolean;
+   with function Own_Slots (D : Details) return Boolean;
    with function Is_Reply_Slot (L : Link) return Boolean;
                                        --  asked if Own_Slots
    with function Wants_Reply (D : Details) return Boolean;
@@ -81,19 +92,21 @@ generic
 
    --  The transmitter shows A1 as the receiver's voltage, in steps of 0.1 V.
    --  Otherwise its user decides what A1 is.
-   A1_Is_Voltage : Boolean;
+   with function A1_Is_Voltage (D : Details) return Boolean;
 
    type Frame_Index is range <>;
    type Frame is array (Frame_Index) of Byte;
+   --  The reply is Reply (Reply'First .. Last).
    with procedure Make_Reply (Id     : Transmitter_Id;
                               L      : in out Link;
                               RSSI   : RSSI_dBm;
                               A1, A2 : Analogue_Value;
-                              Reply  : out Frame);
+                              Reply  : out Frame;
+                              Last   : out Frame_Index);
 
    --  A slot is given up this long after its packet's end was due: late
    --  enough for jitter, early enough to be on the next channel in time.
-   Grace : Microseconds;
+   with function Grace (D : Details) return Microseconds;
 package FrSky.Generic_Protocol
   with Pure, SPARK_Mode
 is
@@ -101,7 +114,4 @@ is
       Common  : Binding;
       Details : Generic_Protocol.Details;
    end record;
-
-   --  For the main program, which does not see an instance's formals.
-   Shows_Voltage : constant Boolean := A1_Is_Voltage;
 end FrSky.Generic_Protocol;
