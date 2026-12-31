@@ -5,13 +5,16 @@ stdlib only, macOS and Linux).
 
     avr_isp.py --port PORT identify
     avr_isp.py --port PORT read [--flash FILE] [--eeprom FILE]
-    avr_isp.py --port PORT write IMAGE.hex --erase
-    avr_isp.py check IMAGE.hex
+    avr_isp.py --port PORT write IMAGE.hex --erase [--with-boot-loader]
+    avr_isp.py check IMAGE.hex [--with-boot-loader]
 
 identify  shows signature, fuses and lock bits. Changes nothing.
 read      copies flash and EEPROM into binary files. Changes nothing.
 write     erases the chip, writes the image, reads it back and compares.
 check     looks at the image only, without a programmer.
+
+--with-boot-loader  the image has a boot loader at 0x7800, with a program or
+          without. Written only if the fuses make the chip start there.
 
 Fuses and lock bits are never written; the programmer refuses that too.
 
@@ -25,7 +28,11 @@ import sys
 import termios
 import time
 
+import avr_image
+
 FLASH_SIZE = 32 * 1024
+LOADER_START = avr_image.LOADER_START
+MARK_START = avr_image.MARK_START
 EEPROM_SIZE = 1024
 PAGE = 128
 BLOCK = 128                     # read at once
@@ -318,7 +325,7 @@ class Fuses:
 
     def misfits(self):
         """What does not fit spike 5 on the RX-F801: 16 MHz crystal, 3.3 V,
-        no boot loader, no watchdog, channel 2 at PB0."""
+        channel 2 at PB0, a watchdog that the program sets itself."""
         found = []
         if not self.is_crystal_of_16_mhz:
             found.append("the clock is not the 16 MHz crystal (%s): all times "
@@ -327,8 +334,8 @@ class Fuses:
         if self.is_divided_by_8:
             found.append("the clock is divided by 8: all times would be wrong")
         if self.is_watchdog_always_on:
-            found.append("the watchdog is always on, and the program does not "
-                         "serve it: the chip would restart all the time")
+            found.append("the watchdog is always on, from 16 ms after every "
+                         "start: the program was not made for that")
         if self.brown_out == "4.3 V":
             found.append("the brown-out detector holds the chip in reset "
                          "below 4.3 V, so at 3.3 V it never starts")
@@ -346,17 +353,43 @@ def show_misfits(fuses):
         print("Neither this tool nor the programmer can change fuses.")
     else:
         print("These fuses fit spike 5 on the RX-F801.")
+
+
+def read_boot_section(programmer, fuses):
+    """None if it cannot be read."""
+    if fuses.is_read_protected:
+        return None
+    return b"".join(programmer.read_flash(at, BLOCK) for at in
+                    range(fuses.boot_section, FLASH_SIZE, BLOCK))
+
+
+def is_empty(data):
+    return data.count(255) == len(data)
+
+
+def show_start(fuses, boot_section):
+    """Where the chip starts, and what is there now."""
+    if not fuses.starts_in_boot_section:
+        return
+    print("The chip starts at 0x%04X, in the boot section." %
+          fuses.boot_section, end=" ")
+    if boot_section is None:
+        print("What is there cannot be read:\nthe lock bits protect it.")
+    elif not is_empty(boot_section):
+        print("There is a boot loader,\nor something else, now.")
+    else:
+        show_empty_boot_section(fuses)
+
+
+def show_empty_boot_section(fuses):
     # An empty word, FFFF, acts as SBRS R31,7: go on with the next word, or
     # with the one after it, always the same, since nothing changes R31. The
     # boot section starts at an even word, and an even number of words lies
     # before the end of the flash. So both ways lead to exactly the end, and
     # from there to address 0. Each takes one clock per word.
-    if fuses.starts_in_boot_section:
-        print("The chip starts at 0x%04X, in the boot section. As long as that "
-              "is empty,\nas after an erase, the processor runs through it to "
-              "address 0. This works,\nand takes %.2f ms at 16 MHz."
-              % (fuses.boot_section,
-                 (FLASH_SIZE - fuses.boot_section) / 2 / 16_000))
+    print("It is empty: the processor\nruns through it to address 0. This "
+          "works, and takes %.2f ms at 16 MHz."
+          % ((FLASH_SIZE - fuses.boot_section) / 2 / 16_000))
 
 
 # ---- Images ----------------------------------------------------------------
@@ -406,29 +439,62 @@ def read_hex(path):
     return data
 
 
-def load_image(path):
+def is_jump(low, high):
+    """JMP or RJMP"""
+    word = low | high << 8
+    return word & 0xFE0E == 0x940C or word & 0xF000 == 0xC000
+
+
+def load_image(path, with_boot_loader=False):
     """The flash contents from address 0 on, in whole pages, without the
-    empty ones at the end: a file made from a whole flash has them."""
+    empty ones at the end: a file made from a whole flash has them. With a
+    boot loader, the program may be missing."""
     data = read_hex(path)
     if not data:
         raise Unfit(path + ": no data in it")
     if max(data) >= FLASH_SIZE:
         raise Unfit("%s: data at 0x%X, but the flash ends at 0x%X"
                     % (path, max(data), FLASH_SIZE - 1))
+    size = len(data)
+    if with_boot_loader:
+        start = [data.get(LOADER_START + k, 0xFF) for k in (0, 1)]
+        # What compiled programs begin with: a jump, or CLR R1.
+        if not is_jump(*start) and start != [0x11, 0x24]:
+            raise Unfit("%s: nothing at 0x%04X that looks like the beginning "
+                        "of a boot loader" % (path, LOADER_START))
+        if min(data) >= LOADER_START:
+            data[0] = data[1] = 0xFF
     if 0 not in data or 1 not in data:
-        raise Unfit(path + ": nothing at address 0, where the chip starts")
+        raise Unfit(path + ": nothing at address 0, where a program starts")
     last = max(address for address, value in data.items()
                if value != 0xFF or address < 2)
     image = bytearray(b"\xff" * ((last // PAGE + 1) * PAGE))
     for address, value in data.items():
         if address <= last:
             image[address] = value
-    # The reset vector: JMP or RJMP.
-    first = image[0] | image[1] << 8
-    if first & 0xFE0E != 0x940C and first & 0xF000 != 0xC000:
+    # The reset vector
+    if not is_jump(image[0], image[1]) and not (
+            with_boot_loader and is_empty(image[:LOADER_START])):
         raise Unfit(path + ": no jump at address 0, so this is not a program "
                            "for an AVR")
-    return bytes(image), len(data)
+    return bytes(image), size
+
+
+def show_image(options):
+    image = options.image
+    print("%s: %d bytes, %d %% of the flash" % (
+        options.hex, options.size, 100 * options.size // FLASH_SIZE))
+    if options.with_boot_loader and is_empty(image[:LOADER_START]):
+        print("It has a boot loader at 0x%04X, and no program: the loader "
+              "will wait for one." % LOADER_START)
+    elif options.with_boot_loader:
+        print("It has a boot loader at 0x%04X and a program." % LOADER_START)
+        if not image.startswith(avr_image.COMPLETE, MARK_START):
+            print("There is no mark at 0x%04X that the program is complete. "
+                  "The boot loader\nrx_f801_boot would not start it."
+                  % MARK_START)
+    elif avr_image.is_sealed(image):
+        print("The boot loader rx_f801_boot would take it.")
 
 
 # ---- The commands ----------------------------------------------------------
@@ -461,6 +527,7 @@ def do_identify(programmer, _):
     fuses = programmer.fuses()
     print("\n".join(fuses.describe()))
     show_misfits(fuses)
+    show_start(fuses, read_boot_section(programmer, fuses))
 
 
 def read_all(programmer, read, size, what):
@@ -506,19 +573,27 @@ def compare(programmer, image, first, last):
             k = next(k for k in range(PAGE) if found[k] != wanted[k])
             raise Failure("wrong after writing: at 0x%04X there is %02X and "
                           "not %02X" % (at + k, found[k], wanted[k]))
-        progress("Comparing", at + PAGE, last)
 
 
 def write_image(programmer, image):
-    """Page 0 comes last, when all others are known to be right."""
+    """Page 0 comes when all others are known to be right. If there is a
+    boot loader, the page after which it starts the program comes last."""
     pages = [at for at in range(PAGE, len(image), PAGE)
-             if image[at:at + PAGE] != b"\xff" * PAGE]
+             if not is_empty(image[at:at + PAGE])]
+    last = [0] if image[:PAGE] != b"\xff" * PAGE else []
+    if len(image) > LOADER_START and MARK_START in pages:
+        pages.remove(MARK_START)
+        last.append(MARK_START)
     for k, at in enumerate(pages, 1):
         programmer.write_page(at, image[at:at + PAGE])
         progress("Writing", k, len(pages))
-    compare(programmer, image, PAGE, len(image))
-    programmer.write_page(0, image[:PAGE])
-    compare(programmer, image, 0, PAGE)
+    for at in range(0, len(image), PAGE):
+        if at not in last:
+            compare(programmer, image, at, at + PAGE)
+            progress("Comparing", at + PAGE, len(image))
+    for at in last:
+        programmer.write_page(at, image[at:at + PAGE])
+        compare(programmer, image, at, at + PAGE)
 
 
 def erase_again(programmer):
@@ -543,9 +618,28 @@ def do_write(programmer, options):
                       "was changed")
     fuses = programmer.fuses()
     show_misfits(fuses)
-    if fuses.starts_in_boot_section and len(image) > fuses.boot_section:
-        raise Failure("the program reaches into the boot section, where this "
-                      "chip starts. Nothing was changed")
+    if options.with_boot_loader:
+        if not fuses.starts_in_boot_section \
+                or fuses.boot_section != LOADER_START:
+            raise Failure("the fuses make this chip start at 0x%04X and not "
+                          "at 0x%04X, where the image has its boot loader. "
+                          "Nothing was changed" % (
+                              fuses.boot_section
+                              if fuses.starts_in_boot_section else 0,
+                              LOADER_START))
+    elif fuses.starts_in_boot_section:
+        if len(image) > fuses.boot_section:
+            raise Failure("the program reaches into the boot section, where "
+                          "this chip starts. If that is a boot loader, add "
+                          "--with-boot-loader. Nothing was changed")
+        now = read_boot_section(programmer, fuses)
+        if now is None or not is_empty(now):
+            print("WARNING: %s in the boot section of this chip. It will be "
+                  "erased with everything\nelse, and the image has none. "
+                  "After this, the chip takes programs from a programmer\n"
+                  "only, and no longer over its serial line."
+                  % ("there may be a boot loader" if now is None
+                     else "there is something, probably a boot loader,"))
     print("Erasing. The EEPROM is %s." % (
         "kept" if fuses.is_eeprom_kept else "erased too"), flush=True)
     try:
@@ -558,6 +652,10 @@ def do_write(programmer, options):
         raise Failure("stopped.\nWhat was on the chip is gone. "
                       + erase_again(programmer))
     print("Written and compared: %d bytes." % options.size)
+    if options.with_boot_loader:
+        print("The chip starts with the boot loader at 0x%04X." % LOADER_START)
+    elif fuses.starts_in_boot_section:
+        show_start(fuses, b"")
 
 
 def main(arguments=None):
@@ -576,16 +674,20 @@ def main(arguments=None):
     p.add_argument("hex", metavar="IMAGE.hex")
     p.add_argument("--erase", action="store_true",
                    help="has to be given: what is on the chip will be lost")
+    write = p
     p = commands.add_parser("check", help="look at an image only")
     p.add_argument("hex", metavar="IMAGE.hex")
+    for p in (p, write):
+        p.add_argument("--with-boot-loader", action="store_true",
+                       help="the image has a boot loader at 0x7800")
     options = parser.parse_args(arguments)
 
     programmer = None
     try:
         if options.command in ("write", "check"):
-            options.image, options.size = load_image(options.hex)
-            print("%s: %d bytes, %d %% of the flash" % (
-                options.hex, options.size, 100 * options.size // FLASH_SIZE))
+            options.image, options.size = load_image(
+                options.hex, options.with_boot_loader)
+            show_image(options)
         if options.command == "check":
             return 0
         if options.command == "write" and not options.erase:

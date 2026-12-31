@@ -21,6 +21,8 @@ import threading
 import time
 import tty
 
+import avr_image
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "avr_isp.py")
 FIRMWARE = os.path.abspath(sys.argv[1])
@@ -159,6 +161,9 @@ with tempfile.TemporaryDirectory() as folder:
     with open(path("old.bin"), "wb") as f:
         f.write(old)
     OLD = "flash=" + path("old.bin")
+    with open(path("empty.bin"), "wb") as f:
+        f.write(b"\xff" * FLASH)
+    EMPTY = "flash=" + path("empty.bin")
 
     # identify
     r = Run(["identify"], OLD)
@@ -174,7 +179,7 @@ with tempfile.TemporaryDirectory() as folder:
              and "from 0x7E00, 512 bytes" in r.out
              and "2.7 V" in r.out and "Lock bits      EF" in r.out
              and "do NOT fit" in r.out and "crystal" in r.out)
-    r = Run(["identify"], "low=255 high=218 extended=255")
+    r = Run(["identify"], "low=255 high=218 extended=255 " + EMPTY)
     r.expect("identify the RX-F801 as it was found", 0, "fit spike 5",
              also="do NOT" not in r.out and "starts at 0x7800" in r.out
              and "This works" in r.out and "0.06 ms" in r.out)
@@ -184,6 +189,12 @@ with tempfile.TemporaryDirectory() as folder:
              and "channel 2" in r.out
              and "erasing keeps the EEPROM   yes" in r.out
              and "from 0x7000, 4096 bytes" in r.out)
+    r = Run(["identify"], OLD + " high=218")
+    r.expect("identify a chip with a boot loader", 0, "There is a boot loader",
+             also="is empty" not in r.out and r.flash == old)
+    r = Run(["identify"], OLD + " high=218 lock=252")
+    r.expect("identify, boot section not readable", 0, "cannot be read",
+             also="is empty" not in r.out)
     Run(["identify"], "restart_after=2").expect(
         "programmer restarted after its first answer", 0, "1E 95 0F")
     Run(["identify"], "there=false").expect(
@@ -232,6 +243,72 @@ with tempfile.TemporaryDirectory() as folder:
     r.expect("a whole flash with an empty boot section", 0,
              "Written and compared", 1,
              r.flash == program.ljust(FLASH, b"\xff") and r.pages == 16)
+
+    # A boot loader
+    loader = b"\x11\x24" + bytes(rnd.randrange(256) for _ in range(1900))
+    combined = (program.ljust(0x7780, b"\xff")
+                + b"Ada ok\r\n".ljust(128, b"\xff") + loader)
+    both = hex_file(combined, "both.hex")
+    with_loader = ["--erase", "--with-boot-loader"]
+    r = Run(["write", both, "--erase"], OLD + " high=218")
+    r.expect("a boot loader, without the option", 1, "add --with-boot-loader",
+             also="Nothing was changed" in r.err and r.flash == old)
+    r = Run(["write", both] + with_loader, OLD + " high=218")
+    r.expect("a boot loader and a program", 0, "Written and compared", 1,
+             r.flash == combined.ljust(FLASH, b"\xff") and r.pages == 16 + 1 + 15
+             and "WARNING" not in r.out and "is empty" not in r.out
+             and "starts with the boot loader" in r.out)
+    alone = hex_file(loader, "loader.hex", 0x7800)
+    r = Run(["write", alone] + with_loader, OLD + " high=218")
+    r.expect("a boot loader alone", 0, "will wait for one", 1,
+             r.flash == (b"\xff" * 0x7800 + loader).ljust(FLASH, b"\xff")
+             and r.pages == 15)
+    for high, start in ((222, 0x7E00), (216, 0x7000), (219, 0), (209, 0)):
+        r = Run(["write", both] + with_loader, OLD + " high=%d" % high)
+        r.expect("a boot loader, but the chip starts at 0x%04X" % start, 1,
+                 "start at 0x%04X and not at 0x7800" % start,
+                 also="Nothing was changed" in r.err and r.flash == old)
+    r = Run(["write", both] + with_loader,
+            OLD + " high=218 restart_after=3000")
+    r.expect("a boot loader, programmer restarted", 1, "The chip is empty now",
+             2, r.flash == b"\xff" * FLASH)
+    r = Run(["write", both] + with_loader, OLD + " high=218 lost_after=3500")
+    r.expect("a boot loader, chip lost", 1, "do not use the device", 1,
+             r.flash[:128] == b"\xff" * 128)
+    r = Run(["write", both] + with_loader, OLD + " high=218 bad_cell=30600")
+    r.expect("a boot loader, its mark does not hold", 1,
+             "wrong after writing: at 0x7788", 2, r.flash == b"\xff" * FLASH)
+    r = Run(["write", both] + with_loader, OLD + " high=218 bad_cell=1")
+    r.expect("a boot loader, page 0 does not hold: no mark", 1,
+             "wrong after writing: at 0x0001", 2, r.pages < 32)
+    r = Run(write, OLD + " high=218")
+    r.expect("a program over a boot loader", 0, "WARNING: there is something", 1,
+             r.flash == program.ljust(FLASH, b"\xff")
+             and r.out.index("WARNING") < r.out.index("Erasing")
+             and "It is empty" in r.out)
+    r = Run(write, OLD + " high=218 lock=252")
+    r.expect("a program over what cannot be read", 0,
+             "WARNING: there may be a boot", 1)
+    r = Run(write, EMPTY + " high=218")
+    r.expect("a program, no boot loader before", 0, "It is empty", 1,
+             "WARNING" not in r.out)
+    for name, data in (("none", program), ("empty", program.ljust(FLASH, b"\xff")),
+                       ("rubbish", program.ljust(0x7800, b"\xff") + b"\1\2")):
+        r = Run(["write", hex_file(data, "n.hex")] + with_loader,
+                OLD + " high=218")
+        r.expect("the option, but no boot loader: " + name, 2,
+                 "beginning of a boot loader", also=r.flash == old)
+    Run(["check", both, "--with-boot-loader"], port=False).expect(
+        "check a boot loader and a program", 0, "at 0x7800 and a program")
+    Run(["check", hex_file(program.ljust(0x7800, b"\xff") + loader, "n.hex"),
+         "--with-boot-loader"], port=False).expect(
+        "check a program without the mark", 0, "not start it")
+    Run(["check", alone], port=False).expect(
+        "check a boot loader without the option", 2, "nothing at address 0")
+    marked = hex_file(avr_image.seal(program.ljust(16 * 128, b"\xff")), "m.hex")
+    Run(["check", marked], port=False).expect(
+        "check an update", 0, "The boot loader rx_f801_boot would")
+
     r = Run(write, OLD + " signature=38166")            # 95 16
     r.expect("write to another chip", 1, "Nothing was changed",
              also=r.flash == old)
