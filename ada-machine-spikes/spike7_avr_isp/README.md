@@ -5,7 +5,9 @@ ATmega328P that works with **3.3 V**. Its first use is the receiver of [spike 5]
 whose radio chip takes 3.6 V at most. The tool for the computer is [`tools/avr_isp.py`](../tools/avr_isp.py).
 The design is described in [SPIKES.md, Appendix G](../../SPIKES.md#appendix-g--spike-7-an-esp8266-devkit-as-avr-programmer).
 
-> **This firmware has not run on hardware yet.** It has run against simulated chips only.
+> **Reading has worked on hardware** (December 2026): on the bare devkit it answered as described below, and it has
+> identified and read an RX-F801 (signature `1E 95 0F`, fuses low `FF`, high `DA`, extended `FF`, lock bits `FF`).
+> Erasing and writing have run against simulated chips only.
 
 ## What it does not do
 
@@ -76,7 +78,7 @@ python3 tools/avr_isp.py --port PORT read --flash original.bin --eeprom original
 python3 tools/avr_isp.py --port PORT write IMAGE.hex --erase
 ```
 
-- **`identify`** shows signature, fuses and lock bits with their meaning, and what of them does not fit spike 5. It changes nothing in the chip's memory. It does restart the chip.
+- **`identify`** shows signature, fuses and lock bits with their meaning, and what of them does not fit spike 5. It changes nothing in the chip's memory. It does restart the chip. If the fuses let the chip start in the boot section, as on our RX-F801, spike 5 works nevertheless: the processor runs through the empty section to address 0 in less than 0.2 ms. `write` keeps it empty: it erases, and refuses an image that reaches into it.
 - **`read`** needs one of the two files or both, and does not overwrite any. If the lock bits protect the chip, it says so and writes none. The contents can include settings and identifiers of the owner, on a receiver at least the binding to a transmitter: do not pass them on without a look.
 - **`write`** erases, writes, reads back and compares. Page 0 comes last, after all others have been compared. If something goes wrong, it erases the chip again: an empty page 0 alone does not stop an AVR, which runs through empty flash into whatever comes next. If that does not work either, it says so. Then do not use the device before a `write` has succeeded.
 - **`check IMAGE.hex`** looks at an image only: checksums, size, and whether a jump is at address 0.

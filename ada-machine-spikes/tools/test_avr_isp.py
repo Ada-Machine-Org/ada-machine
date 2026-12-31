@@ -174,6 +174,10 @@ with tempfile.TemporaryDirectory() as folder:
              and "from 0x7E00, 512 bytes" in r.out
              and "2.7 V" in r.out and "Lock bits      EF" in r.out
              and "do NOT fit" in r.out and "crystal" in r.out)
+    r = Run(["identify"], "low=255 high=218 extended=255")
+    r.expect("identify the RX-F801 as it was found", 0, "fit spike 5",
+             also="do NOT" not in r.out and "starts at 0x7800" in r.out
+             and "This works" in r.out and "0.06 ms" in r.out)
     r = Run(["identify"], "low=191 high=193 extended=252")
     r.expect("identify other unfit fuses", 0, "do NOT fit",
              also="watchdog is always on" in r.out and "4.3 V" in r.out

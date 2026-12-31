@@ -272,7 +272,7 @@ The AZ-Envy of AZ-Delivery has an ESP8266, an SHT30 (temperature, humidity; I²C
 
 The receiver of spike 5 needs a programmer that works with 3.3 V. An ESP8266 devkit has that voltage, a USB socket and enough pins. This spike makes it one: it speaks STK500 version 1 to the computer and the serial programming interface of the ATmega328P on the other side. What it asks: can a program that can do damage be written so that the compiler and the prover exclude the damage?
 
-**Status: proved, and tested against simulated chips. It has not run on hardware.** Wiring, use and first run: the [spike's README](ada-machine-spikes/spike7_avr_isp/README.md).
+**Status: proved, and tested against simulated chips. On hardware, it has identified and read an RX-F801; it has not erased or written one.** Wiring, use and first run: the [spike's README](ada-machine-spikes/spike7_avr_isp/README.md).
 
 **Stack.** `spike7_avr_isp` → `avr_isp`, `esp8266_hal` → `machine`, and `machine_blocking`. The image comes from `spike7_avr_isp_board` (`make cross-esp8266-spike7`).
 

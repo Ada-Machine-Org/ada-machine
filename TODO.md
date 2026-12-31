@@ -1384,10 +1384,9 @@ Proved, tested against simulated sensors; both images have run on an AZ-Envy and
       non-volatile storage (#16).
 
 ### 21. AVR programmer on an ESP8266 devkit (spike 7, Appendix G)
-Proved, and tested against simulated chips; has not run on hardware.
-- [ ] **First run**, step by step in the
-      [spike's README](ada-machine-spikes/spike7_avr_isp/README.md#first-run): bare devkit, RESET
-      connected to GND, then `identify` and `read` on a receiver. An erase only after that.
+Proved, and tested against simulated chips. Has identified and read an RX-F801.
+- [x] **First run** on the bare devkit; `identify` and `read` on a receiver.
+- [ ] **First erase and write.**
 - [ ] **What only a real chip can answer:**
   1. Does it send back the first byte of every instruction, and not only of the first? If not, a
      lost chip is still noticed, but a disturbed clock only after a page and not at once.

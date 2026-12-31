@@ -326,11 +326,6 @@ class Fuses:
                          % self.clock())
         if self.is_divided_by_8:
             found.append("the clock is divided by 8: all times would be wrong")
-        if self.starts_in_boot_section:
-            found.append("the chip starts at 0x%04X, in the boot section, and "
-                         "not at address 0. After an erase nothing is there; "
-                         "the processor then runs through empty flash and "
-                         "gets to address 0 only by luck" % self.boot_section)
         if self.is_watchdog_always_on:
             found.append("the watchdog is always on, and the program does not "
                          "serve it: the chip would restart all the time")
@@ -344,13 +339,24 @@ class Fuses:
 
 def show_misfits(fuses):
     found = fuses.misfits()
-    if not found:
+    if found:
+        print("These fuses do NOT fit spike 5 on the RX-F801:")
+        for text in found:
+            print("  - " + text)
+        print("Neither this tool nor the programmer can change fuses.")
+    else:
         print("These fuses fit spike 5 on the RX-F801.")
-        return
-    print("These fuses do NOT fit spike 5 on the RX-F801:")
-    for text in found:
-        print("  - " + text)
-    print("Neither this tool nor the programmer can change fuses.")
+    # An empty word, FFFF, acts as SBRS R31,7: go on with the next word, or
+    # with the one after it, always the same, since nothing changes R31. The
+    # boot section starts at an even word, and an even number of words lies
+    # before the end of the flash. So both ways lead to exactly the end, and
+    # from there to address 0. Each takes one clock per word.
+    if fuses.starts_in_boot_section:
+        print("The chip starts at 0x%04X, in the boot section. As long as that "
+              "is empty,\nas after an erase, the processor runs through it to "
+              "address 0. This works,\nand takes %.2f ms at 16 MHz."
+              % (fuses.boot_section,
+                 (FLASH_SIZE - fuses.boot_section) / 2 / 16_000))
 
 
 # ---- Images ----------------------------------------------------------------
