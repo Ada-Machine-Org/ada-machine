@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Takes the place of these peripherals of platforms/cpus/stm32f4.repl. SPI2 is
+// gone, because it wants the DMA of Renode:
+// replaces usart2 i2c1 spi1 dma1 dma2 spi2
+
+usart2: Strict.StrictUSART2 @ sysbus 0x40004400
+    IRQ -> nvic@38
+
+i2c1: Strict.StrictI2C1 @ sysbus 0x40005400
+
+spi1: Strict.StrictSPI1 @ sysbus 0x40013000
+
+dma1: Strict.StrictDMA @ sysbus 0x40026000
+    number: 1
+    usart2: usart2
+    [0-7] -> nvic@[11-17,47]
+
+dma2: Strict.StrictDMA @ sysbus 0x40026400
+    number: 2
+    [0-7] -> nvic@[56-60,68-70]
+
+gpioPortA:
+    4 -> spi1@0

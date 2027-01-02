@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The demos and proofs for the STM32F4. tools/README.md explains the keys.
+
+runtime = "stm32f4"
+pac = "stm32_pac"
+device = "stm32f407"
+settings = { Device = "stm32f407" }
+
+[demos.hello]
+main = "hello"
+profile = "light"
+seconds = 0.5
+expect.uart2 = ['^hello from registers of USART2$']
+
+#  Each demo runs with the peripherals of Renode, and as *_strict with those in
+#  models/strict.cs. Some are only for the latter: see simulator.py
+
+[demos.serial]
+main = "serial"
+profile = "light"
+seconds = 2
+input.uart2 = "test 123\n"
+expect.uart2 = ['^serial: ready$', '^received: test 123$', '^DONE$']
+
+[demos.serial_strict]
+main = "serial"
+profile = "light"
+seconds = 2
+strict = true
+input.uart2 = "test 123\n"
+expect.uart2 = ['^serial: ready$', '^received: test 123$', '^DONE$']
+
+[demos.serial_f446]
+main = "serial"
+profile = "light"
+seconds = 2
+device = "stm32f446"
+settings = { Device = "stm32f446", SYSCLK_MHz = 168 }
+strict = true
+input.uart2 = "test 123\n"
+expect.uart2 = ['^serial: ready$', '^received: test 123$', '^DONE$']
+
+[demos.serial_events]
+main = "serial_events"
+profile = "light_tasking"
+seconds = 2
+input.uart2 = "test 123\n"
+expect.uart2 = ['^serial with an interrupt: ready$', '^nothing yet$', '^received: test 123$', '^DONE$']
+refuse.uart2 = ['FAILED']
+
+[demos.serial_events_strict]
+main = "serial_events"
+profile = "light_tasking"
+seconds = 2
+strict = true
+input.uart2 = "test 123\n"
+expect.uart2 = ['^serial with an interrupt: ready$', '^nothing yet$', '^received: test 123$', '^DONE$']
+refuse.uart2 = ['FAILED']
+
+[demos.reconfigure]
+main = "reconfigure"
+profile = "light_tasking"
+seconds = 1
+strict = true
+expect.uart2 = ['after 8 bytes$', 'after 12 bytes$', '^DONE$']
+
+[demos.dma]
+main = "dma"
+profile = "light"
+seconds = 1
+expect.uart2 = [
+  '^stream 0 copies$', '^stream 1 copies$', '^stream 2 copies$', '^stream 3 copies$',
+  '^stream 4 copies$', '^stream 5 copies$', '^stream 6 copies$', '^stream 7 copies$',
+  '^sent with a DMA\nsent with a DMA\nDONE$',
+]
+refuse.uart2 = ['FAILED']
+
+[demos.dma_strict]
+main = "dma"
+profile = "light"
+seconds = 1
+strict = true
+expect.uart2 = [
+  '^stream 0 copies$', '^stream 1 copies$', '^stream 2 copies$', '^stream 3 copies$',
+  '^stream 4 copies$', '^stream 5 copies$', '^stream 6 copies$', '^stream 7 copies$',
+  '^sent with a DMA\nsent with a DMA\nDONE$',
+]
+refuse.uart2 = ['FAILED']
+
+#  The DMA of Renode needs no time, so there the other task cannot run
+[demos.dma_events]
+main = "dma_events"
+profile = "light_tasking"
+seconds = 1
+strict = true
+expect.uart2 = ['^sent with a DMA and an interrupt\nsent with a DMA and an interrupt\nDONE$']
+refuse.uart2 = ['FAILED']
+
+[demos.dma_after_serial]
+main = "dma_after_serial"
+profile = "light"
+seconds = 1
+strict = true
+expect.uart2 = ['^DONE$']
+refuse.uart2 = ['FAILED']
+
+#  In the model of Renode, a byte needs 190 ns. On a chip, it is 22 us and more. So
+#  here the second byte could be there before STOP is set, and then the sensor does
+#  not notice the end. A faster processor has the time that it has on a chip.
+[demos.sensor_i2c]
+main = "sensor_i2c"
+profile = "light"
+seconds = 0.2
+mips = 1000
+expect.uart2 = ["@common/bme280_expected.toml", '^DONE$']
+refuse.uart2 = ['FAILED']
+
+[demos.sensor_i2c_strict]
+main = "sensor_i2c"
+profile = "light"
+seconds = 1
+strict = true
+expect.uart2 = ["@common/bme280_expected.toml", '^DONE$']
+refuse.uart2 = ['FAILED']
+
+[demos.sensor_spi]
+main = "sensor_spi"
+profile = "light"
+seconds = 1
+strict = true
+expect.uart2 = ["@common/bme280_expected.toml", '^DONE$']
+refuse.uart2 = ['FAILED']
+
+[demos.sensor_spi_f446]
+main = "sensor_spi"
+profile = "light"
+seconds = 1
+device = "stm32f446"
+settings = { Device = "stm32f446", SYSCLK_MHz = 168 }
+strict = true
+expect.uart2 = ["@common/bme280_expected.toml", '^DONE$']
+refuse.uart2 = ['FAILED']
+
+[demos.i2c_memory]
+main = "i2c_memory"
+profile = "light"
+seconds = 2
+strict = true
+expect.uart2 = [
+  '^write: good$', '^memory was busy: good$', '^read 1: good$', '^read 2: good$', '^read 3: good$',
+  '^read 4: good$', '^read 5: good$', '^read 6: good$', '^read after STOP: good$', '^no device: good$',
+  '^other controller: good$', '^bus error without a reason: good$', '^bus error: good$',
+  '^clock is held: good$', '^after the errors: good$', '^DONE$',
+]
+refuse.uart2 = ['FAILED']
+
+#  Not in SPARK: what needs the address of a register or of an array. See
+#  FINDINGS.md
+[proofs.light]
+not_in_spark = ["Locate_Register", "COPYGP"]
+units = ["proof_light.ads", "serial.adb", "sensor_i2c.adb", "sensor_spi.adb", "i2c_memory.adb", "dma.adb",
+         "dma_after_serial.adb"]
+profile = "light"
+level = 1
+
+[proofs.light_f446]
+not_in_spark = ["Locate_Register"]
+units = ["proof_light.ads", "sensor_spi.adb"]
+profile = "light"
+level = 1
+device = "stm32f446"
+settings = { Device = "stm32f446" }
+
+#  Messages that we can't avoid, see FINDINGS.md:
+#  - The runtime does not say which interrupts are reserved.
+#  - USART2: only the protected object uses it. But a register is not a
+#    synchronized object, and SPARK asks for Part_Of, which another package can't
+#    have.
+#  - HIFCR: the program clears the flags of a stream before it starts it, and the
+#    handler clears them at the end. Writing 0 does nothing, so this is no race.
+#  This list also hides a real race on these registers, so the proof says nothing
+#  about that. only_protected looks for the worst one in the driver.
+[proofs.tasking]
+only_protected = { "stm32_hal-interrupt_serial.adb" = ["U", "Basic"] }
+known = [
+  'this interrupt might be reserved',
+  'possible data race when accessing variable "stm32_pac\.usart\.usart2\.cr1"',
+  'task "(serial_events|reconfigure).*" accesses "stm32_pac\.usart\.usart2\.cr1"',
+  'possible data race when accessing variable "stm32_pac\.dma\.dma1\.hifcr"',
+  'task "dma_events.*" accesses "stm32_pac\.dma\.dma1\.hifcr"',
+]
+not_in_spark = ["Locate_Register"]
+units = ["proof_tasking.ads", "serial_events.adb", "reconfigure.adb", "dma_events.adb"]
+profile = "light_tasking"
+level = 1
