@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// SAMD21x18, as samd51.repl, and with the same pins. Addresses and interrupts:
+// data sheet DS40001882, "Memories" and "Nested Vector Interrupt Controller".
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    systickFrequency: 48000000
+    -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x40000
+
+ram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x8000
+
+pm: SAMD.PM @ sysbus 0x40000400
+
+gclk: SAMD.GCLK @ sysbus 0x40000C00
+
+dmac: SAMD.DMAC @ sysbus 0x41004800
+    window: true
+    [0-4] -> dmacInterrupt@[0-4]
+
+dmacInterrupt: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 5
+    -> nvic@6
+
+// PA18 selects the sensor at the SPI
+port: SAMD.PORT @ sysbus 0x41004400
+    18 -> sercom1@0
+
+sercom1: SAMD.SERCOM @ sysbus 0x42000C00
+    number: 1
+    pad0: 16
+    [0-3] -> interrupt1@[0-3]
+    [4, 5] -> dmac@[4, 3]
+
+interrupt1: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 4
+    -> nvic@10
+
+sercom2: SAMD.SERCOM @ sysbus 0x42001000
+    number: 2
+    pad0: 12
+    [0-3] -> interrupt2@[0-3]
+    [4, 5] -> dmac@[6, 5]
+
+interrupt2: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 4
+    -> nvic@11
+
+sercom3: SAMD.SERCOM @ sysbus 0x42001400
+    number: 3
+    pad0: 22
+    [0-3] -> interrupt3@[0-3]
+    [4, 5] -> dmac@[8, 7]
+
+interrupt3: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 4
+    -> nvic@12

@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// SAMD51x19: memories and interrupts of Renode 1.17.1, and the models in this
+// directory for what the demos use. Renode has the model SAMD5_UART
+// for a SERCOM, and nothing for I2C, SPI, DMAC, PORT and the clocks. All other
+// registers read as 0, and the log names each access. Addresses and interrupts:
+// data sheet DS60001507, "Memories" and "Nested Vector Interrupt Controller".
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    systickFrequency: 120000000
+    -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x80000
+
+ram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x30000
+
+mclk: SAMD.MCLK @ sysbus 0x40000800
+
+gclk: SAMD.GCLK @ sysbus 0x40001C00
+
+dmac: SAMD.DMAC @ sysbus 0x4100A000
+    [0-4] -> nvic@[31-35]
+
+// PA18 selects the sensor at the SPI
+port: SAMD.PORT @ sysbus 0x41008000
+    18 -> sercom1@0
+
+// At PA16 to PA19, for SPI
+sercom1: SAMD.SERCOM @ sysbus 0x40003400
+    number: 1
+    pad0: 16
+    [0-3] -> nvic@[50-53]
+    [4, 5] -> dmac@[7, 6]
+
+// At PA12 to PA15, for I2C
+sercom2: SAMD.SERCOM @ sysbus 0x41012000
+    number: 2
+    pad0: 12
+    [0-3] -> nvic@[54-57]
+    [4, 5] -> dmac@[9, 8]
+
+// At PA22 to PA25, as UART
+sercom3: SAMD.SERCOM @ sysbus 0x41014000
+    number: 3
+    pad0: 22
+    [0-3] -> nvic@[58-61]
+    [4, 5] -> dmac@[11, 10]

@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The demos and proofs for the SAMD51 and the SAMD21. tools/README.md explains
+# the keys.
+
+runtime = "samd51"
+pac = "samd_pac"
+device = "atsamd51j19a"
+settings = { Device = "samd51x19" }
+
+[demos.hello]
+main = "hello"
+profile = "light"
+seconds = 0.5
+expect.uart3 = ['^hello from registers of SERCOM3$']
+
+[demos.serial]
+main = "demo_serial"
+seconds = 1
+input = "test 123\n"
+expect.uart3 = ['^serial: ready$', '^received: test 123$', '^DONE$']
+expect.settings3 = ['^115385 baud$']
+
+[demos.interrupt]
+main = "demo_interrupt"
+profile = "light_tasking"
+seconds = 1
+input = "0123456789!\n"
+expect.uart3 = ['^interrupt: this line is longer than the queue$', '^received while asleep: 0123456789!$', '^DONE$']
+refuse.uart3 = ['FAILED']
+
+[demos.reconfigure]
+main = "demo_reconfigure"
+profile = "light_tasking"
+seconds = 1
+expect.uart3 = ['^after 15 bytes$', '^after 20 bytes$', '^DONE$']
+refuse.uart3 = ['FAILED']
+
+[demos.i2c]
+main = "demo_i2c"
+seconds = 2
+expect.uart3 = ['^without clock: Timeout$', '^configured: Ok$', '@common/bme280_expected.toml',
+                '^nobody: No_Acknowledge$', '^other controller: Arbitration_Lost$',
+                '^wrong START or STOP: Bus_Error$', '^SCL stays low: Timeout$', '^sensor: Ok$', '^DONE$']
+expect.settings2 = ['^100000 Hz, low 5000 ns, high 5000 ns$']
+
+[demos.spi]
+main = "demo_spi"
+seconds = 1
+expect.uart3 = ['^configured: Ok$', '@common/bme280_expected.toml', '^DONE$']
+expect.settings1 = ['^1000000 Hz, CPOL 1, CPHA 1$']
+
+[demos.dma]
+main = "demo_dma"
+seconds = 1
+expect.uart3 = ['^channel 0: Ok, equal$', '^channel 9: Ok, equal$', '^DMA$', '^sent: Ok$',
+                '^sent to nobody: Timeout$', '^channel 3 after that: Ok, equal$', '^DONE$']
+
+[demos.samd21_serial]
+main = "demo_serial"
+runtime = "samd21"
+device = "atsamd21j18a"
+settings = { Device = "samd21x18" }
+seconds = 1
+input = "test 123\n"
+expect.uart3 = ['^serial: ready$', '^received: test 123$', '^DONE$']
+expect.settings3 = ['^115385 baud$']
+
+[demos.samd21_interrupt]
+main = "demo_interrupt"
+profile = "light_tasking"
+runtime = "samd21"
+device = "atsamd21j18a"
+settings = { Device = "samd21x18" }
+seconds = 1
+input = "0123456789!\n"
+expect.uart3 = ['^interrupt: this line is longer than the queue$', '^received while asleep: 0123456789!$', '^DONE$']
+refuse.uart3 = ['FAILED']
+
+[demos.samd21_reconfigure]
+main = "demo_reconfigure"
+profile = "light_tasking"
+runtime = "samd21"
+device = "atsamd21j18a"
+settings = { Device = "samd21x18" }
+seconds = 1
+expect.uart3 = ['^after 15 bytes$', '^after 20 bytes$', '^DONE$']
+refuse.uart3 = ['FAILED']
+
+[demos.samd21_i2c]
+main = "demo_i2c"
+runtime = "samd21"
+device = "atsamd21j18a"
+settings = { Device = "samd21x18" }
+seconds = 2
+expect.uart3 = ['^without clock: Timeout$', '^configured: Ok$', '@common/bme280_expected.toml',
+                '^nobody: No_Acknowledge$', '^other controller: Arbitration_Lost$',
+                '^wrong START or STOP: Bus_Error$', '^SCL stays low: Timeout$', '^sensor: Ok$', '^DONE$']
+expect.settings2 = ['^100000 Hz, low 5000 ns, high 5000 ns$']
+
+[demos.samd21_spi]
+main = "demo_spi"
+runtime = "samd21"
+device = "atsamd21j18a"
+settings = { Device = "samd21x18" }
+seconds = 1
+expect.uart3 = ['^configured: Ok$', '@common/bme280_expected.toml', '^DONE$']
+expect.settings1 = ['^1000000 Hz, CPOL 1, CPHA 1$']
+
+[demos.samd21_dma]
+main = "demo_dma"
+runtime = "samd21"
+device = "atsamd21j18a"
+settings = { Device = "samd21x18" }
+seconds = 1
+expect.uart3 = ['^channel 0: Ok, equal$', '^channel 9: Ok, equal$', '^DMA$', '^sent: Ok$',
+                '^sent to nobody: Timeout$', '^channel 3 after that: Ok, equal$', '^DONE$']
+
+# Not in SPARK: what needs the address of an array or of a register, see FINDINGS.md
+[proofs.light]
+units = ["samd_instances.ads", "samd_hal-clocks.adb", "samd_hal-dma.adb", "samd_hal-dma_channels.adb",
+         "samd_hal-pins.adb", "demo_serial.adb", "demo_i2c.adb", "demo_spi.adb", "demo_dma.adb"]
+not_in_spark = ["DMA.Copy", "DMA.Set_Addresses", ".Get_Register"]
+level = 1
+
+# Messages that we can't avoid, see FINDINGS.md:
+# - The runtime does not say which interrupts are reserved.
+# - Registers of SERCOM3: only the protected object uses them. But a register is
+#   not a synchronized object, and SPARK asks for Part_Of, which another package
+#   can't have. This also hides a real race, so the proof says nothing about races
+#   on these registers. only_protected looks for the worst one in the driver.
+[proofs.interrupt]
+units = ["samd_interrupt_instances.ads", "serial_port.ads", "demo_interrupt.adb", "demo_reconfigure.adb"]
+known = [
+  'this interrupt might be reserved',
+  'possible data race when accessing variable "samd_pac\.sercom\.sercom3\.usart_int_intenset"',
+  'task ".*" accesses "samd_pac\.sercom\.sercom3\.usart_int_intenset"',
+]
+only_protected = { "samd_hal-serial_interrupt.adb" = ["U", "Polled", "Data_Register"] }
+profile = "light_tasking"
+level = 1
+
+[proofs.samd21]
+units = ["samd_instances.ads", "samd_hal-clocks.adb", "samd_hal-dma.adb", "samd_hal-dma_channels.adb",
+         "samd_hal-pins.adb", "demo_serial.adb", "demo_i2c.adb", "demo_spi.adb", "demo_dma.adb"]
+not_in_spark = ["DMA.Copy", "DMA.Set_Addresses", ".Get_Register"]
+runtime = "samd21"
+device = "atsamd21j18a"
+settings = { Device = "samd21x18" }
+level = 1
+
+[proofs.samd21_interrupt]
+units = ["samd_interrupt_instances.ads", "serial_port.ads", "demo_interrupt.adb", "demo_reconfigure.adb"]
+known = [
+  'this interrupt might be reserved',
+  'possible data race when accessing variable "samd_pac\.sercom\.sercom3\.usart_int_intenset"',
+  'task ".*" accesses "samd_pac\.sercom\.sercom3\.usart_int_intenset"',
+]
+only_protected = { "samd_hal-serial_interrupt.adb" = ["U", "Polled", "Data_Register"] }
+profile = "light_tasking"
+runtime = "samd21"
+device = "atsamd21j18a"
+settings = { Device = "samd21x18" }
+level = 1
