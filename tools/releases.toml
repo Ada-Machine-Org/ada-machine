@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# What tools/hal.py downloads if no other place is given: the packages with the
+# registers, and the runtimes.
+
+[pacs]
+url = "https://github.com/Ada-Machine-Org/ada-machine-svd/releases/download/2027.01.002"
+version = "2027.1.2"
+
+[pacs.sha256]
+avr_pac = "48aca1b00f12d58942054f883c0ade6902d8f82302d4303ed377b7ac479851f0"
+rp_pac = "0e4ceb37fee6e683d3d8177207a8b8981a48bd60438bb884a6d9c62eb8df8c80"
+samd_pac = "b76b0c09e71126701689ed9db349fb377769afce9fdea976942fced5b1021417"
+stm32_pac = "b9ff53cf45c67a43ff1506b7800b8aff9b0cdef2d05719b086aef3d38ac8643c"
+
+[runtimes]
+url = "https://github.com/Ada-Machine-Org/ada-machine-runtimes"
+commit = "1be23f1fdd6169a5a5c54d47280c4e1e5e0850e3"

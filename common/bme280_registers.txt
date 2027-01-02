@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The registers of the BME280 in every simulator: address of the first byte, then
+# the bytes, all in hexadecimal. They are the values of the model I2C.BME280 of
+# Renode 1.17.1 with Temperature 25, Humidity 60 and Pressure 1000, read with its
+# monitor. A register that is not here reads as 0.
+88 00 80 00 80 00 00 01 00 01 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 00 00
+D0 60
+E1 69 01 00 14 21 03 1E
+F7 FF F6 50 70 60 D0 7A 9E

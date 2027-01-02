@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# common/ has no demos of its own, only proofs. They need some runtime: GNATprove
+# takes the sizes of the types from it. An Integer has 32 bits on a Cortex-M and
+# 16 on an AVR, so both are tried.
+
+[proofs.word32]
+runtime = "rp2040"
+sources = ["common/src", "common/generated", "common/tests"]
+units = ["model_bus.adb", "model_sensors.ads", "hal-byte_queue.adb"]
+level = 1
+
+[proofs.word16]
+runtime = "avr"
+sources = ["common/src", "common/generated", "common/tests"]
+units = ["model_bus.adb", "model_sensors.ads", "hal-byte_queue.adb"]
+level = 1

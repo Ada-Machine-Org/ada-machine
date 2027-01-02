@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# What BME280_Check writes with the registers in bme280_registers.txt. A demo
+# takes these lines with "@common/bme280_expected.toml" in a list of expect.
+expect = [
+  '^BME280: found$',
+  '^calibration: 32768-32768 361 321 50 30$',
+  '^raw: 1048421 460301 31390$',
+  '^temperature in 0.01 C: 2500$',
+]
