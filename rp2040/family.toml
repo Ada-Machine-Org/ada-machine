@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The demos and proofs for the RP2040 and the RP2350. tools/README.md explains
+# the keys.
+
+runtime = "rp2040"
+pac = "rp_pac"
+device = "rp2040"
+
+[demos.hello]
+main = "hello"
+profile = "light"
+expect.uart0 = ['^hello from registers of UART0$']
+expect.console = ['^DONE$']
+
+[demos.serial]
+main = "demo_serial"
+input.uart0 = "what came in\n"
+expect.uart0 = ['^UART0 is ready$', '^what came in came back$']
+expect.console = ['^DONE$']
+
+[demos.serial_interrupt]
+main = "demo_interrupt"
+profile = "light_tasking"
+input.uart0 = "this text is longer than thirty-two bytes, so that it does not fit into the FIFO\n"
+expect.uart0 = [
+  '^1 of 6 lines with forty letters, or so$',
+  '^6 of 6 lines with forty letters, or so$',
+  '^this text is longer than thirty-two bytes, so that it does not fit into the FIFO came back$',
+  '^nothing lost$',
+]
+expect.console = ['^DONE$']
+
+[demos.reconfigure]
+main = "demo_reconfigure"
+profile = "light_tasking"
+expect.uart0 = ['^after 130 bytes$', '^after 136 bytes$', '^all lengths$']
+expect.console = ['^DONE$']
+
+[demos.i2c]
+main = "demo_i2c"
+seconds = 3
+expect.uart0 = [
+  "@common/bme280_expected.toml",
+  '^write 40 bytes: ok$',
+  '^read them back: ok$',
+  '^read without writing: ok$',
+  '^write to nobody: ok$',
+  '^read from nobody: ok$',
+  '^clock held low: ok$',
+  '^read after that: ok$',
+]
+expect.i2c0 = ['^S 76W 1 out Sr 76R 1 in P$']
+expect.i2c1 = ['^S 50W 41 out P$', '^S 50W 1 out Sr 50R 40 in P$', '^S 51W- P$', '^S 42W aborted P$']
+expect.console = ['^DONE$']
+refuse.uart0 = ['FAILED']
+
+[demos.spi]
+main = "demo_spi"
+expect.uart0 = ["@common/bme280_expected.toml", '^with DMA[^#]*^temperature in 0.01 C: 2500$']
+expect.console = ['^DONE$']
+refuse.uart0 = ['FAILED']
+
+[demos.dma]
+main = "demo_dma"
+expect.uart0 = [
+  '^channel 0: ok$',
+  '^channel 5: ok$',
+  '^channel 11: ok$',
+  '^this line is longer than the FIFO of the UART$',
+  '^UART with DMA: ok$',
+]
+expect.console = ['^DONE$']
+refuse.uart0 = ['FAILED']
+
+#  The same programs for the RP2350. rp2040/sim.cjs has no RP2350, so "run" builds
+#  these and then skips them.
+[demos.rp2350_serial_interrupt]
+main = "demo_interrupt"
+profile = "light_tasking"
+runtime = "rp2350"
+device = "rp2350"
+
+[demos.rp2350_i2c]
+main = "demo_i2c"
+runtime = "rp2350"
+device = "rp2350"
+
+[demos.rp2350_spi]
+main = "demo_spi"
+runtime = "rp2350"
+device = "rp2350"
+
+[demos.rp2350_dma]
+main = "demo_dma"
+runtime = "rp2350"
+device = "rp2350"
+
+[proofs.hello]
+units = ["hello.adb"]
+
+#  Not in SPARK, each with its reason in the source: the address of an array or a
+#  register as a number, a machine instruction, and two procedures with an array
+#  that the DMA writes.
+#  The known messages: the register objects have no Alignment, and the runtime
+#  does not say which interrupts are reserved. See FINDINGS.md.
+[proofs.drivers]
+units = [
+  "driver_instances.ads",
+  "rp_hal-chip.adb",
+  "rp_hal-pins.adb",
+  "rp_hal-resets.adb",
+]
+profile = "light_tasking"
+not_in_spark = ["DMA_Memory", "Data_Register", "Channel_0.Copy", "Channel_11.Copy", "Fast_Displays.Transfer"]
+known = [
+  '^rp_pac-uart\.ads:.*might not be an integral multiple of alignment',
+  'this interrupt might be reserved',
+]
+
+[proofs.rp2350_drivers]
+units = [
+  "driver_instances.ads",
+  "rp_hal-chip.adb",
+  "rp_hal-pins.adb",
+  "rp_hal-resets.adb",
+]
+profile = "light_tasking"
+runtime = "rp2350"
+device = "rp2350"
+not_in_spark = ["DMA_Memory", "Data_Register", "Channel_0.Copy", "Channel_11.Copy", "Fast_Displays.Transfer"]
+known = [
+  '^rp_pac-uart\.ads:.*might not be an integral multiple of alignment',
+  'this interrupt might be reserved',
+]
+
+[proofs.demos]
+units = ["board.adb", "demo_dma.adb", "demo_i2c.adb", "demo_serial.adb"]
+not_in_spark = ["DMA_Memory", "Data_Register", "First.Copy", "Middle.Copy", "Last.Copy"]
+
+#  The longest of all: it has the driver of the sensor twice
+[proofs.spi_demo]
+units = ["demo_spi.adb"]
+not_in_spark = ["DMA_Memory", "Sender.Copy", "Receiver.Copy", "Fast.Transfer"]
+
+#  With the main program: then GNATprove also looks for data races
+[proofs.interrupt_demo]
+units = ["interrupt_board.adb", "demo_interrupt.adb", "demo_reconfigure.adb"]
+profile = "light_tasking"
+only_protected = { "rp_hal-serial_interrupt.adb" = ["U", "Line", "Setting", "Clearing"] }
+known = [
+  '^rp_pac-uart\.ads:.*might not be an integral multiple of alignment',
+  #  The handler and the task use the same registers, but never at the same time:
+  #  both are in the protected object. The registers are not Atomic, and then SPARK
+  #  asks for Part_Of, which a package of somebody else cannot have. This also
+  #  hides a real race, so the proof says nothing about races on these registers.
+  #  only_protected looks for the worst one in the driver
+  'possible data race when accessing variable "(rp_pac\.uart\.uart0|interrupt_board\.console\.(setting|clearing))\.uart(dr|fr|imsc|icr)"',
+  'task "(demo_interrupt|demo_reconfigure|interrupt_board\.console\.port)" accesses "(rp_pac\.uart\.uart0|interrupt_board\.console\.(setting|clearing))\.',
+  'this interrupt might be reserved',
+]
