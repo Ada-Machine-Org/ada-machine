@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The demos and proofs for the AVR. tools/README.md explains the keys, and
+# simulator.py those that are only for the AVR.
+#
+# The drivers need avr_pac from the SVD repository at 1abeba0 or later, where
+# UBRR is a record on all chips: use --pacs until there is a release with it.
+
+runtime = "avr"
+pac = "avr_pac"
+device = "atmega328p"
+settings = { Device = "atmega328p" }
+optimize = "-Os"
+
+[demos.hello]
+main = "hello"
+device = "atmega1284p"
+settings = { Device = "atmega1284p" }
+simulator = "simavr"
+expect.uart = ['^hello from registers of USART0$']
+
+[demos.serial]
+main = "serial"
+board = { input0 = "48616c6c6f" }
+expect.uart0 = ['^read: Hallo$', '^DONE$']
+refuse.uart0 = ['FAILED']
+
+[demos.serial_all]
+main = "serial_all"
+device = "atmega2560"
+settings = { Device = "atmega2560" }
+board = { baud1 = 115200, baud2 = 115200, baud3 = 115200, loop1 = 1, loop2 = 1, loop3 = 1 }
+expect.uart0 = [
+  '^USART1: 256 bytes came back$',
+  '^USART2: 256 bytes came back$',
+  '^USART3: 256 bytes came back$',
+  '^DONE$',
+]
+
+[demos.interrupts]
+main = "interrupts"
+profile = "light_tasking"
+device = "atmega2560"
+settings = { Device = "atmega2560" }
+board = { baud1 = 19200, loop1 = 1 }
+seconds = 0.5
+expect.uart0 = [
+  '^hello from the interrupt of USART0$',
+  '^USART1: 200 bytes came back$',
+  '^DONE$',
+]
+refuse.uart0 = ['FAILED']
+
+[demos.reconfigure]
+main = "reconfigure"
+profile = "light_tasking"
+device = "atmega2560"
+settings = { Device = "atmega2560" }
+board = { baud1 = 1200 }
+seconds = 2
+expect.uart0 = ['^after 8 bytes$', '^after 12 bytes$', '^DONE$']
+
+[demos.sensor_i2c]
+main = "sensor_i2c"
+expect.uart0 = ["@common/bme280_expected.toml", '^BME280: found no acknowledge$', '^DONE$']
+expect.notes = ['^I2C: 400000 Hz$']
+
+[demos.sensor_i2c_2560]
+main = "sensor_i2c"
+device = "atmega2560"
+settings = { Device = "atmega2560" }
+expect.uart0 = ["@common/bme280_expected.toml", '^BME280: found no acknowledge$', '^DONE$']
+
+[demos.bus_errors]
+main = "bus_errors"
+board = { speed = 100000 }
+expect.uart0 = [
+  '^write a page: ok$',
+  '^at once again: no acknowledge$',
+  '^later: ok$',
+  '^the same bytes: ok$',
+  '^the last one: ok$',
+  '^a byte is refused: no acknowledge$',
+  '^the clock is held: timeout$',
+  '^another controller: arbitration lost$',
+  '^a disturbance: bus error$',
+  "@common/bme280_expected.toml",
+  '^DONE$',
+]
+refuse.uart0 = ['FAILED']
+
+[demos.sensor_spi]
+main = "sensor_spi"
+expect.uart0 = ["@common/bme280_expected.toml", '^DONE$']
+expect.notes = ['^SPI: 8000000 Hz$', '^SPI: 1000000 Hz$']
+
+[demos.spi_errors]
+main = "spi_errors"
+expect.uart0 = ['^controller: good$', '^no controller: good$', '^after Configure: good$', '^DONE$']
+refuse.uart0 = ['FAILED']
+
+[demos.timing]
+main = "timing"
+#  250 * 64 cycles, and less than 100 for a tick and the loop
+expect.pin = ['(^[01] after 160\d\d cycles\n){3}']
+#  260 us for 10 bits. simavr counts 11
+expect.uart0 = ['^a byte takes 2[5-9]\d us$', '^DONE$']
+refuse.uart0 = ['FAILED']
+
+[demos.mega0_serial]
+main = "mega0_serial"
+device = "atmega4809"
+settings = { Device = "atmega4809" }
+hertz = 3_333_333
+board = { baud1 = 115200, loop1 = 1 }
+seconds = 0.3
+expect.uart0 = ['^hello from an ATmega4809$', '^USART1: 256 bytes came back$', '^DONE$']
+
+#  The same program with the drivers and with plain addresses: compare the code.
+#  Without checks, because GNATprove has shown that none of them can fail.
+[demos.size_hal]
+main = "size_hal"
+switches = ["-gnatp"]
+expect.uart0 = ['^OK$']
+
+[demos.size_plain]
+main = "size_plain"
+switches = ["-gnatp"]
+expect.uart0 = ['^OK$']
+
+[proofs.atmega328p]
+units = ["classic_instances.ads"]
+
+[proofs.atmega2560]
+units = ["classic_instances.ads"]
+device = "atmega2560"
+settings = { Device = "atmega2560" }
+
+[proofs.interrupts]
+units = ["tasking_instances.ads", "interrupt_board.adb", "interrupts.adb", "reconfigure.adb"]
+profile = "light_tasking"
+device = "atmega2560"
+settings = { Device = "atmega2560" }
+#  The handler and the tasks use the same registers, but never at the same time:
+#  both are in the protected object. The registers are not synchronized objects,
+#  and then SPARK asks for Part_Of, which a package of somebody else can't have.
+#  This list also hides a real race, so this proof says nothing about races on
+#  these registers. only_protected looks for the worst one. And the runtime does
+#  not say which interrupts are reserved. See FINDINGS.md.
+known = [
+  'possible data race when accessing variable "avr_pac\.usart\.usart[01]\.ucsr[ab]"',
+  'task ".*" accesses "avr_pac\.usart\.usart[01]\.ucsr[ab]"',
+  'this interrupt might be reserved',
+]
+only_protected = { "avr_hal-buffered_serial.adb" = ["U", "Plain"] }
+
+[proofs.demos]
+units = ["serial.adb", "sensor_i2c.adb", "bus_errors.adb", "sensor_spi.adb", "spi_errors.adb",
+         "i2c_board.ads", "spi_board.ads", "board.ads"]
+
+[proofs.atmega4809]
+units = ["mega0_instances.ads"]
+device = "atmega4809"
+settings = { Device = "atmega4809" }
